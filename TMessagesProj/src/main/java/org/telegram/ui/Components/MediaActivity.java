@@ -307,11 +307,11 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         storiesTabsView.setMaxWidth(dp(320 + 2 * (DialogsActivity.MAIN_TABS_MARGIN + 4)));
         storiesTabs[0] = GlassTabView.createMainTab(context, getResourceProvider(), GlassTabView.TabAnimation.STORIES_SAVED, R.string.ProfileMyStoriesTab);
         storiesTabs[1] = GlassTabView.createMainTab(context, getResourceProvider(), GlassTabView.TabAnimation.STORIES_ARCHIVE, R.string.ProfileStoriesArchiveTab);
-        // NagramX: Apply to -> Bottom navigation (#interface-style) - same three-way indicator StatisticActivity's
+        // NagramX: MD3 bottom navigation (#interface-style) - same three-way indicator StatisticActivity's
         // own MainTabsLayout bar gives its tabs: Rounded's sliding highlight (see updateStoriesRoundedSelector
         // below), else the MD3 indicator, else unchanged Glass.
         storiesRoundedBottomNavigation = com.dazewell.gram.helpers.InterfaceStyleController.roundedBottomNavigation();
-        final boolean storiesMd3BottomNavigation = com.dazewell.gram.helpers.InterfaceStyleController.applyBottomNavigation();
+        final boolean storiesMd3BottomNavigation = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
         final int storiesNavigationIndicator = storiesRoundedBottomNavigation ? GlassTabView.NAVIGATION_INDICATOR_ROUNDED
             : storiesMd3BottomNavigation ? GlassTabView.NAVIGATION_INDICATOR_MD3 : GlassTabView.NAVIGATION_INDICATOR_GLASS;
         storiesTabsView.setRoundedNavigation(storiesRoundedBottomNavigation);
@@ -331,7 +331,7 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
             storiesTabsView.addView(storiesTabs[i]);
             storiesTabsView.setViewVisible(storiesTabs[i], true, false);
         }
-        // NagramX: follows Apply to -> Bottom navigation (#interface-style), same as the attach sheet and
+        // NagramX: follows MD3 bottom navigation (#interface-style), same as the attach sheet and
         // Statistics tab bars; this bar's shape (set below) stays its own.
         final BlurredBackgroundDrawable tabsBackground = glass.factory.create(storiesTabsView, BlurredBackgroundProviderImpl.sheetTabsBottomNavigation(currentAccount, getResourceProvider()));
         tabsBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));

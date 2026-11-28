@@ -1607,32 +1607,8 @@ object NaConfig {
             0 // 0: default; 1: Modern; 2: MD3
         )
     // NagramX (#interface-style): the main style choice is LiteMode.FLAG_LIQUID_GLASS.
-    // Per-surface MD3 masks are consumed only by render branches that already support them;
-    // MD3 colours must come from theme keys, not SwitchStyle/Monet.
-    val interfaceStyleApplyChatHeader =
-        addConfig(
-            "InterfaceStyleApplyChatHeader",
-            ConfigItem.configTypeBool,
-            true
-        )
-    val interfaceStyleApplyChatListTopBar =
-        addConfig(
-            "InterfaceStyleApplyChatListTopBar",
-            ConfigItem.configTypeBool,
-            true
-        )
-    val interfaceStyleApplyButtons =
-        addConfig(
-            "InterfaceStyleApplyButtons",
-            ConfigItem.configTypeBool,
-            true
-        )
-    val interfaceStyleApplyComposer =
-        addConfig(
-            "InterfaceStyleApplyComposer",
-            ConfigItem.configTypeBool,
-            true
-        )
+    // MD3 covers every surface; Rounded navigation is its only sub-option. MD3 colours must come
+    // from theme keys, not SwitchStyle/Monet.
     val composerLayoutStyle =
         addConfig(
             "ComposerLayoutStyle",
@@ -1644,12 +1620,6 @@ object NaConfig {
             "ComposerSendPlacement",
             ConfigItem.configTypeInt,
             0 // 0 at the end of the tools row, 1 beside the open field; anything else reads as 0
-        )
-    val interfaceStyleApplyBottomNavigation =
-        addConfig(
-            "InterfaceStyleApplyBottomNavigation",
-            ConfigItem.configTypeBool,
-            true
         )
     val interfaceStyleRoundedNavigation =
         addConfig(
@@ -1667,7 +1637,7 @@ object NaConfig {
         addConfig(
             "InterfaceStyleMatchClassicDayHeader",
             ConfigItem.configTypeBool,
-            false // off by default, unlike the Apply to rows: it replaces the 12.4.0 Classic look
+            false // off by default: it replaces the 12.4.0 Classic look
         )
     val ignoreUnreadCount =
         addConfig(

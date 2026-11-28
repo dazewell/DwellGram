@@ -72,7 +72,7 @@ public class MainTabsPreviewCell extends FrameLayout {
     }
 
     public void update() {
-        final boolean md3 = InterfaceStyleController.applyBottomNavigation();
+        final boolean md3 = InterfaceStyleController.isMaterialDesign3();
         final boolean rounded = InterfaceStyleController.roundedBottomNavigation();
         final boolean compact = MainTabsHelper.isMainTabsHideTitleStyle();
         final int margin = MainTabsHelper.getMainTabsMargin();

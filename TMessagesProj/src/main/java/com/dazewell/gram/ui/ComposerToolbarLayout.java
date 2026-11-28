@@ -320,7 +320,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
     }
 
     public void attachGlass(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundColorProvider colorProvider) {
-        if (InterfaceStyleController.applyComposer()) {
+        if (InterfaceStyleController.isMaterialDesign3()) {
             controls.clearGlass();
             return;
         }
@@ -509,7 +509,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
      * the panel scale. Paint only: cells, touch slots and padding keep the scaled layout.
      */
     public void setRestWeight(float weight) {
-        final float scale = InterfaceStyleController.applyComposer() ? 1f + (1f / glyphScale() - 1f) * weight : 1f;
+        final float scale = InterfaceStyleController.isMaterialDesign3() ? 1f + (1f / glyphScale() - 1f) * weight : 1f;
         startSlot.setChildDrawScale(scale);
         endSlot.setChildDrawScale(scale);
     }
@@ -632,7 +632,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
      * layout params it is given.
      */
     public static int height() {
-        if (InterfaceStyleController.applyComposer()) {
+        if (InterfaceStyleController.isMaterialDesign3()) {
             return Math.round(MD3_ROW_BASE + MD3_ROW_PER_SCALE * scale());
         }
         return Math.round(BASE_HEIGHT * scale());
@@ -646,7 +646,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
      * its send keeps the stock drawing.
      */
     public static int glassBandDp() {
-        if (InterfaceStyleController.applyComposer()) {
+        if (InterfaceStyleController.isMaterialDesign3()) {
             return 0;
         }
         return buttonSize();
@@ -654,7 +654,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
 
     /** The glyph factor applyIconBox multiplies ICON_GLYPH by, before any per-button optical correction. */
     private static float glyphScale() {
-        if (InterfaceStyleController.applyComposer()) {
+        if (InterfaceStyleController.isMaterialDesign3()) {
             return (MD3_GLYPH_BASE + MD3_GLYPH_PER_SCALE * scale()) / ICON_GLYPH;
         }
         return scale();
@@ -668,12 +668,12 @@ public final class ComposerToolbarLayout extends FrameLayout {
         float scale = scale();
         int packed = Math.max(minCellDp(scale), cellDp(scale));
         // NagramX: a lone glass circle must fit its cell before layout reserves the neighbouring gap.
-        return InterfaceStyleController.applyComposer() ? packed
+        return InterfaceStyleController.isMaterialDesign3() ? packed
                 : Math.max(packed, height() - 2 * (glassInset() + glassDrawInset()));
     }
 
     private static int cellDp(float scale) {
-        if (InterfaceStyleController.applyComposer()) {
+        if (InterfaceStyleController.isMaterialDesign3()) {
             return Math.round(MD3_ROW_BASE + MD3_ROW_PER_SCALE * scale - MD3_SPACING_SQUEEZE);
         }
         return Math.round(BASE_BUTTON_SIZE * scale * PACKING);
@@ -686,7 +686,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
      * floor with it instead of starving that glyph.
      */
     private static int minCellDp(float scale) {
-        if (InterfaceStyleController.applyComposer()) {
+        if (InterfaceStyleController.isMaterialDesign3()) {
             int widestGlyph = (int) Math.ceil((MD3_GLYPH_BASE + MD3_GLYPH_PER_SCALE * scale) * ComposerButtons.maxIconScale());
             return Math.max(MD3_CELL_FLOOR, widestGlyph);
         }
@@ -714,7 +714,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
     public static Drawable panelSelector(int color) {
         // NagramX (#interface-style): MD3 draws a state layer 8dp narrower than the row, and at least 4dp
         // narrower than the cell so neighbouring circles never touch.
-        if (InterfaceStyleController.applyComposer()) {
+        if (InterfaceStyleController.isMaterialDesign3()) {
             float radius = Math.min(MD3_STATE_BASE + MD3_STATE_PER_SCALE * scale(), buttonSize() - MD3_SPACING_SQUEEZE) / 2f;
             return Theme.createSelectorDrawable(color, Theme.RIPPLE_MASK_CIRCLE_20DP, AndroidUtilities.dp(radius));
         }
@@ -1021,7 +1021,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
             // The gap between two neighbouring bubbles, reserved in layout so the glass separates the
             // button cells. 2 x the box inset (8dp at 100%), scale-derived and frozen with the rest of
             // the geometry. MD3 has no bubbles to separate, only groups, and keeps that at a flat 8dp.
-            gapPx = InterfaceStyleController.applyComposer() ? AndroidUtilities.dp(MD3_GROUP_GAP) : 2 * AndroidUtilities.dp(geometryInsetDp);
+            gapPx = InterfaceStyleController.isMaterialDesign3() ? AndroidUtilities.dp(MD3_GROUP_GAP) : 2 * AndroidUtilities.dp(geometryInsetDp);
             // Vertical inset only. The row keeps glassInset() (4dp at 100%) of top and bottom padding so
             // its slots still measure to the unpacked cell (see the height comment above) and each bubble
             // sits lifted off the row edge vertically. The horizontal component is deliberately zero:
@@ -1035,9 +1035,9 @@ public final class ComposerToolbarLayout extends FrameLayout {
             // up with the input pill's hint start (the bubble edge still does). Accepted.
             // MD3: the enter view already holds the row 7dp off the screen edge; one more dp puts the first and
             // last targets on the composer's 8dp keyline.
-            int sidePadding = InterfaceStyleController.applyComposer() ? AndroidUtilities.dp(1) : 0;
+            int sidePadding = InterfaceStyleController.isMaterialDesign3() ? AndroidUtilities.dp(1) : 0;
             // MD3 cells are as tall as the row, so there is no vertical inset to keep.
-            int verticalPadding = InterfaceStyleController.applyComposer() ? 0 : AndroidUtilities.dp(geometryInsetDp);
+            int verticalPadding = InterfaceStyleController.isMaterialDesign3() ? 0 : AndroidUtilities.dp(geometryInsetDp);
             sidePaddingPx = sidePadding;
             verticalPaddingPx = verticalPadding;
             setPaddingRelative(sidePadding, verticalPadding, sidePadding, verticalPadding);
@@ -1068,7 +1068,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
         // gap more keeps the same spacing every other pair of capsules has.
         int appliedSendReserve(int px) {
             px = Math.max(0, px);
-            return px > 0 && !InterfaceStyleController.applyComposer() ? px + gapPx : px;
+            return px > 0 && !InterfaceStyleController.isMaterialDesign3() ? px + gapPx : px;
         }
 
         // The reserve rides the end padding, which onMeasure and onLayout already take the slots' room from.
@@ -1206,7 +1206,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
             // through middleViewportWidth and the reserved gaps stay correct. A lone fixed cell
             // already fills its circle; extra strip padding would enlarge only its neighbouring gaps.
             View middleLone = countOccupiedCells(middleContent) == 1 ? firstOccupied(middleContent) : null;
-            int middleInset = InterfaceStyleController.applyComposer()
+            int middleInset = InterfaceStyleController.isMaterialDesign3()
                     || middleLone != null && middleLone.getLayoutParams().width == cellPx ? 0 : middleContentSideInset();
             if (middleContent.getPaddingLeft() != middleInset || middleContent.getPaddingRight() != middleInset) {
                 middleContent.setPadding(middleInset, 0, middleInset, 0);
@@ -1339,7 +1339,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
         private void applyEndSlotGapMargins() {
             boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
             // MD3 has no bubble per group, so the attach group and the trailing buttons read as one run.
-            int contextGap = (occContext && occTrailing && !InterfaceStyleController.applyComposer()) ? gapPx : 0;
+            int contextGap = (occContext && occTrailing && !InterfaceStyleController.isMaterialDesign3()) ? gapPx : 0;
             // Context's trailing-in-array side: rightMargin in LTR, leftMargin in RTL.
             setBubbleMargins(trailingContextGroup, rtl ? contextGap : 0, rtl ? 0 : contextGap);
         }
@@ -1457,7 +1457,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
         // strip begins with a hairline centred in the gap between them, so the cut reads as a seam. The trailing
         // end gets one too while the strip overflows, the only time that end is a cut rather than open space.
         private void drawLeadingSeam(Canvas canvas) {
-            if (!InterfaceStyleController.applyComposer() || middleScrollView.getWidth() <= 0) {
+            if (!InterfaceStyleController.isMaterialDesign3() || middleScrollView.getWidth() <= 0) {
                 return;
             }
             final boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;

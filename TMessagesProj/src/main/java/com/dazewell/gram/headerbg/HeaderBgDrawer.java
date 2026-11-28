@@ -339,7 +339,7 @@ public final class HeaderBgDrawer implements NotificationCenter.NotificationCent
     // 0 when nothing should show; otherwise how far the selection-mode fade lets it through.
     private float alpha() {
         if (!settings.enabled || !hasPhoto || imageReceiver.getBitmapWidth() <= 0 || imageReceiver.getBitmapHeight() <= 0
-                || !InterfaceStyleController.applyChatHeader()) {
+                || !InterfaceStyleController.isMaterialDesign3()) {
             return 0f;
         }
         // Selection mode swaps in its own bar; fade with it instead of popping. The bar is created

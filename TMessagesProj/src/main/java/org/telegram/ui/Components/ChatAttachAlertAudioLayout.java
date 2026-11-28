@@ -515,7 +515,7 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
 
     public void setupBlurredSearchField(BlurredBackgroundDrawableViewFactory factory, boolean frostedSourceAvailable) {
         if (searchField != null) {
-            // NagramX (#interface-style): panel under Apply to -> Buttons, frost rule when a frosted source exists.
+            // NagramX (#interface-style): panel under MD3, frost rule when a frosted source exists.
             searchField.setupBlurredBackground(factory.create(searchField, BlurredBackgroundProviderImpl.attachSheetSearchPanel(parentAlert.currentAccount, resourcesProvider, frostedSourceAvailable)));
         }
         if (topPanelLayout != null) {

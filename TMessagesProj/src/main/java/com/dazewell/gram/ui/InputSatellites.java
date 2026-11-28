@@ -97,7 +97,7 @@ public final class InputSatellites {
     public void drawFill(Canvas canvas, View view) {
         // NagramX (#interface-style): the MD3 island is the surface under these controls, so they draw as plain
         // icon buttons on it rather than on a glass disc of their own.
-        if (factory == null || com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()) {
+        if (factory == null || com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             return;
         }
         for (int i = 0; i < fills.size(); i++) {

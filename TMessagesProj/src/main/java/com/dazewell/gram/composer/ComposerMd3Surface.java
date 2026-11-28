@@ -181,7 +181,7 @@ public final class ComposerMd3Surface {
     }
 
     public static ComposerMd3Surface createIfEnabled(Theme.ResourcesProvider resourcesProvider) {
-        return InterfaceStyleController.applyComposer() ? new ComposerMd3Surface(resourcesProvider) : null;
+        return InterfaceStyleController.isMaterialDesign3() ? new ComposerMd3Surface(resourcesProvider) : null;
     }
 
     /**
@@ -190,7 +190,7 @@ public final class ComposerMd3Surface {
      * pill's bottom, which is where the edit text ends with the tools row on.
      */
     public static int textClipInset() {
-        return InterfaceStyleController.applyComposer() ? dp(FIELD_INSET) : 0;
+        return InterfaceStyleController.isMaterialDesign3() ? dp(FIELD_INSET) : 0;
     }
 
     /** The strip's top, from the top view's top: its gap below the island edge, which sits islandPadding above. */
@@ -209,7 +209,7 @@ public final class ComposerMd3Surface {
      * Only the chat composer draws the strip; other enter views keep their top view where it was.
      */
     public static float topViewContentShift(boolean chatComposer) {
-        if (!chatComposer || !InterfaceStyleController.applyComposer()) {
+        if (!chatComposer || !InterfaceStyleController.isMaterialDesign3()) {
             return 0;
         }
         final boolean docked = InterfaceStyleController.dockedComposer();
@@ -650,8 +650,8 @@ public final class ComposerMd3Surface {
             }
         }
 
-        // The channel run has no field of its own, so the island itself takes the tone; so does the selection run unless MD3 Buttons nests its buttons as fields.
-        final float runFactor = Math.max(InterfaceStyleController.applyButtons() ? 0 : actionFactor, drawPill ? alpha * channelFactor : 0);
+        // The channel run has no field of its own, so the island itself takes the tone; so does the selection run unless its buttons are nested as fields (always, since this surface exists only under MD3).
+        final float runFactor = Math.max(InterfaceStyleController.isMaterialDesign3() ? 0 : actionFactor, drawPill ? alpha * channelFactor : 0);
         if (runFactor > 0) {
             fillPaint.setColor(Theme.multAlpha(fieldOverlay(), runFactor));
             canvas.drawPath(islandPath, fillPaint);
@@ -734,7 +734,7 @@ public final class ComposerMd3Surface {
             }
         }
 
-        final float runFactor = Math.max(InterfaceStyleController.applyButtons() ? 0 : actionFactor, drawPill ? alpha * channelFactor : 0);
+        final float runFactor = Math.max(InterfaceStyleController.isMaterialDesign3() ? 0 : actionFactor, drawPill ? alpha * channelFactor : 0);
         if (runFactor > 0) {
             // The same 3dp margin the field keeps inside the text row.
             rect.set(run.left + fieldSideInset(), run.top + islandPadding() + dp(FIELD_INSET),
@@ -951,7 +951,7 @@ public final class ComposerMd3Surface {
      * Only the chat's own enter view sits on the field; the Stories reply bar records too but has no MD3 surface.
      */
     public static int recordedDeleteStripeColor(Theme.ResourcesProvider resourcesProvider, boolean chatComposer, int stockColor) {
-        if (!chatComposer || !InterfaceStyleController.applyComposer()) {
+        if (!chatComposer || !InterfaceStyleController.isMaterialDesign3()) {
             return stockColor;
         }
         return recordedDeleteIconColor(resourcesProvider, true, stockColor);
@@ -959,7 +959,7 @@ public final class ComposerMd3Surface {
 
     /** The composer's icon tint flattened onto the field over an opaque island, so the can reads like the other composer icons. */
     public static int recordedDeleteIconColor(Theme.ResourcesProvider resourcesProvider, boolean chatComposer, int stockColor) {
-        if (!chatComposer || !InterfaceStyleController.applyComposer()) {
+        if (!chatComposer || !InterfaceStyleController.isMaterialDesign3()) {
             return stockColor;
         }
         final ComposerMd3Surface surface = new ComposerMd3Surface(resourcesProvider);
@@ -971,12 +971,12 @@ public final class ComposerMd3Surface {
     private static final int ACTION_BUTTON_RADIUS = ISLAND_RADIUS - 2;
 
     /**
-     * With MD3 Buttons on, the selection bar's two buttons become the run's fields, so the island is left untoned
+     * Under MD3 the selection bar's two buttons become the run's fields, so the island is left untoned
      * around them (see draw). Their fill is the field tone made opaque: a translucent one would show the drawable's
-     * own blur of the wallpaper instead of the island. Buttons are rebuilt with the chat when the setting changes.
+     * own blur of the wallpaper instead of the island. Buttons are rebuilt with the chat when the style changes.
      */
     private View nestActionButtons(View actionButtons) {
-        if (actionButtons instanceof org.telegram.ui.Components.chat.layouts.ChatActivityActionsButtonsLayout && InterfaceStyleController.applyButtons()) {
+        if (actionButtons instanceof org.telegram.ui.Components.chat.layouts.ChatActivityActionsButtonsLayout && InterfaceStyleController.isMaterialDesign3()) {
             final org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider tone = new org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider() {
                 @Override
                 public int getShadowColor() {

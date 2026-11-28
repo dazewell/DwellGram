@@ -12,21 +12,23 @@ style enum: `InterfaceStyleController.isMaterialDesign3()` derives MD3 from the
 existing Liquid Glass setting and support gate
 (`InterfaceStyleController.java:17-18`). The page writes Liquid Glass with
 `LiteMode.toggleFlag(...)` and reloads the interface
-(`InterfaceStyleActivity.java:483-489`).
+(`InterfaceStyleActivity.java:454-460`).
 
 The shared Blur strength row is visible in both styles because composer glass
-already consumes it (`InterfaceStyleActivity.java:336-338,528-531`;
-`ComposerGlassProvider.java:74-75`; `NaConfig.kt:1660-1664`). MD3-only rows are
-visible only after the Material Design 3 radio is selected
-(`InterfaceStyleActivity.java:340-358`). The Apply to rows expose Chat header,
-Chat list top bar, Buttons, Composer, and Bottom navigation;
-the Composer row is assigned only while `COMPOSER_STYLE_AVAILABLE` is true,
-which it now is (`InterfaceStyleActivity.java:345-347`;
-`InterfaceStyleController.java:33-36`). Like every other Apply to row, its
-stored default is on (`NaConfig.kt:1630-1634`). The Panel colors row, Match
+already consumes it (`InterfaceStyleActivity.java:323-325,610-617`;
+`ComposerGlassProvider.java:91,105`; `NaConfig.kt:1630-1635`). MD3 is one
+switch: every MD3 surface reads `InterfaceStyleController.isMaterialDesign3()`
+directly, and the five per-area Apply to toggles that used to sit under it were
+removed (`#interface-style`, md3-single-switch); their old pref keys are left
+unread, and a backup carrying them is skipped by `SettingsBackupHelper`'s type
+check. Rounded navigation is MD3's only sub-option; it shows in the Main tabs
+section while MD3 is selected and the bar isn't hidden
+(`InterfaceStyleActivity.java:357-359`; `NaConfig.kt:1624-1629`).
+`COMPOSER_STYLE_AVAILABLE` now gates only the docked layout
+(`InterfaceStyleController.java:21-26`). The Panel colors row, Match
 Classic and Day header color, shows only on MD3 with Classic or Day selected as
-the day theme and defaults off (`InterfaceStyleActivity.java:353-357`;
-`NaConfig.kt:1666-1670`); its render path is the next entry.
+the day theme and defaults off (`InterfaceStyleActivity.java:327-331`;
+`NaConfig.kt:1636-1641`); its render path is the next entry.
 
 MD3 panel dividers are gone (removed 2026-11-26). The hairlines under the
 chat-list header, the chat header and the docked composer took four draw-order
@@ -112,7 +114,7 @@ composer's opaque `ROLE_COMPOSER` fill is not the reference to follow, because
 under MD3 `ComposerMd3Surface` paints the frosted island instead.
 
 `messageMenuBackground`, `scrimMenuBackground` and `bulletin` are gated on
-`applyButtons()` and go flat under MD3 Buttons
+`isMaterialDesign3()` and go flat under MD3 Buttons
 (`BlurredBackgroundProviderImpl.java:213-214` message menu, `:225`/`:234-235`
 scrim menu, `:524` bulletin) — they are not examples of the "no gate" factories
 below, despite having sat in that list (`#interface-style`). Their caller lists
@@ -142,7 +144,7 @@ These factories have no gate. Their callers are what still looks like Glass:
   `CommunityEditActivity.java:163`). They are back-only bars over a hero
   avatar 36dp below the status bar, which a 56dp flat bar would cover, so under
   MD3 the back pill just loses its rim and shadow. The Recent actions bottom
-  bar uses `ComposerGlassProvider.channelButtons` (`ComposerGlassProvider.java:181`,
+  bar uses `ComposerGlassProvider.channelButtons` (`ComposerGlassProvider.java:191`,
   `ChannelAdminLogActivity.java:1494`). That bar is ROLE_BUTTON, opaque under
   Buttons, and keeps `bottomPanelChatActivity` otherwise. Using
   `chatHeaderPanel` rather than `chatHeaderSurface` is deliberate: Match Classic
@@ -165,7 +167,7 @@ These factories have no gate. Their callers are what still looks like Glass:
   are done — see the S7 entry below.)
 - `mainTabs` (`:21-35`): no caller is left ungated as of S9 below. Its two
   remaining direct callers, `MainTabsActivity.java:484` and
-  `MainTabsPreviewCell.java:114`, already branch on `applyBottomNavigation()`
+  `MainTabsPreviewCell.java:114`, already branch on `isMaterialDesign3()`
   themselves and use it as their own glass-off side; `StarGiftPreviewSheet`'s
   tab selector is a `GlassTabsView` subclass (`StarGiftPreviewSheet.java:918`),
   not a `mainTabs()` caller, and its model/backdrop/pattern pill was gated
@@ -244,16 +246,16 @@ These factories have no gate. Their callers are what still looks like Glass:
   bar's whole `AT_MOST` width (the screen) between the two tabs instead of a
   320dp pill. Checked the other two `mainTabs()` callers the same sync
   touched, `MainTabsPreviewCell` and `MainTabsActivity` - both already branch
-  on `applyBottomNavigation()` themselves before calling `mainTabs()` as
+  on `isMaterialDesign3()` themselves before calling `mainTabs()` as
   their own glass-off side, so neither bypasses the gate; see the corrected
   `mainTabs` bullet above for why `StarGiftPreviewSheet` was never one of
   these callers either.
 - The chat's @mention and bot-command panels moved to
-  `ComposerGlassProvider.ROLE_SUGGESTIONS` (`ChatActivity.java:4287`), gated by
-  Apply to → Composer.
-- Done (S8): `premiumButton` and `shadow` are gated on `applyButtons()` in
+  `ComposerGlassProvider.ROLE_SUGGESTIONS` (`ChatActivity.java:4287`), gated on
+  MD3.
+- Done (S8): `premiumButton` and `shadow` are gated on `isMaterialDesign3()` in
   place (PR #671). The gift note sheet's input island and under-keyboard
-  panel moved to a new `giftNoteComposerPanel`, gated on `applyComposer()`
+  panel moved to a new `giftNoteComposerPanel`, gated on `isMaterialDesign3()`
   instead (dazewell's call: the gift note sheet's input panel is the chat
   composer under another name) — split out of `bottomPanelChatActivity`
   rather than gating it in place, because `ComposerGlassProvider
@@ -293,7 +295,7 @@ These factories have no gate. Their callers are what still looks like Glass:
   (both its callers — `ChatAttachAlertContactsLayout.java:549`,
   `ChatAttachAlertQuickRepliesLayout.java:445` — are in scope). The attach
   header's own local `colorProvider` (`ChatAttachAlert.java:4210-4243`, never
-  shared) gets an `applyButtons()` branch after its existing bot-webapp
+  shared) gets an `isMaterialDesign3()` branch after its existing bot-webapp
   override, which still wins unconditionally. The File layout's search sits
   inside that same header `ActionBar` (`ChatAttachAlertDocumentLayout.java`
   uses the stock `ActionBarMenuItem` search-expand, not a separate provider),
@@ -309,7 +311,7 @@ These factories have no gate. Their callers are what still looks like Glass:
   search field above it, so both change together under the same gate.
 - Done (#interface-style, MD3 simple-action-bar slice): `simpleActionBar`
   and `frostedSheet` (`BlurredBackgroundProviderImpl.java:422-449`,
-  `:451-472`) are gated in place on `applyButtons()`, same call as
+  `:451-472`) are gated in place on `isMaterialDesign3()`, same call as
   `attachMenuSearch` — every caller is a floating pill (back/menu/done, a
   tab bar, a filter chip, a map button, a balance pill) on a simple-ActionBar
   screen, so none is left ungated. `currentAccount` is threaded through
@@ -347,9 +349,9 @@ transparent fill and sit over arbitrary media, so their remaining callers
 paint tool's own sub-toolbar, the poll-mode back button, and the
 text-selection popup) stay glass by design. The photo editor's own caption
 box, its mention and emoji backdrops, the move-caption pill and the tools
-pill moved to `photoViewerComposer` (`:387-403`, gated on `applyComposer()`),
+pill moved to `photoViewerComposer` (`:387-403`, gated on `isMaterialDesign3()`),
 and the send button's halo dropped its stroke via
-`photoViewerSendButtonRing` (`:409-416`), both under Apply to → Composer.
+`photoViewerSendButtonRing` (`:409-416`), both under MD3.
 `PhotoViewer.java`, `CaptionContainerView.java` and `CaptionPhotoViewer.java`
 caller lines move; re-grep before citing them.
 
@@ -467,9 +469,9 @@ from the shared palette, then runs the delegates (`ActionBarLayout.java:3100-313
 draw path. The MD3 chat-list top-bar gate leaves the existing 28dp stadium,
 theme colour, sizing and animation in place, but raises the borderless selected
 pill alpha through `InterfaceStyleController.filterTabSelectorAlpha(...)` when
-`applyChatListTopBar()` is true; `tabStyleStroke` still keeps the existing
+`isMaterialDesign3()` is true; `tabStyleStroke` still keeps the existing
 full-opacity stroked chip (`FilterTabsView.java:1644-1663`;
-`InterfaceStyleController.java:17-26,50-55`).
+`InterfaceStyleController.java:13-15,58-63`).
 
 Dialogs search tabs opt into the same alpha through their own
 `ViewPagerFixed.TabsView` flag. The flag defaults off, so the shared bubble
@@ -482,7 +484,7 @@ own `tabStyleStroke` behavior independently (`ScrollSlidingTextTabStrip.java:772
 
 ## Bottom navigation floats as an MD3 panel through the Liquid Glass pill's own slot
 
-The Bottom navigation setting reaches the real global navigation through
+MD3 bottom navigation reaches the real global navigation through
 `MainTabsActivity.createView()` and the shared geometry helper
 (`MainTabsActivity.java:352-374`, `:438-472`; `MainTabsHelper.java:14-36`).
 MD3 reuses the Liquid Glass attachment: the background sits on `tabsView`,
@@ -515,8 +517,8 @@ statistics provider. The wrapper passes touches in the side gaps through to the
 list (`MainTabsActivity.java:438-448`). Liquid Glass keeps its stadium pill and
 tab geometry.
 
-Rounded navigation, an MD3 sub-toggle shown only while Bottom navigation is on
-(`InterfaceStyleActivity.java:350-352`; `InterfaceStyleController.java:43-46`),
+Rounded navigation, MD3's only sub-option, shown in Main tabs while MD3 is selected and the bar isn't hidden
+(`InterfaceStyleActivity.java:357-359`; `InterfaceStyleController.java:51-53`),
 keeps this slot, lift and provider and changes shape and labels. Its whole-tab
 highlight is a different stadium from the dropped one. The panel radius
 becomes half its height, tabs abut 4dp inside it at 80dp each within the same cap
@@ -558,7 +560,7 @@ Two traps shaped it. A Chats tab plays its fill animation whenever it is first
 selected, `animated` or not (`GlassTabView.java:430-442`), so the cell is built once and
 `update()` pushes settings through the bar's own setters; rebuilding per bind replays it
 on every toggle. `rebuildFragments(0)` skips the top fragment (`ActionBarLayout.java:3374-3376`),
-so Hide titles and Hide contacts rebind the page themselves (`InterfaceStyleActivity.java:434-436`).
+so Hide titles and Hide contacts rebind the page themselves (`InterfaceStyleActivity.java:404-405`).
 
 A matching hero (chat header, list row, composer) was rejected: `HeaderBgDrawer` is
 private and `ChatActivity`-bound (`HeaderBgDrawer.java:108`), `ChatActivityEnterView` needs a
@@ -583,15 +585,14 @@ blurred pill, flat MD3 a plain surface (`FolderTabsPreviewCell.java:122-130`;
 
 *(Established 2026-10-04, during `#interface-style`.)*
 
-## Interface Style rows with no real-view preview: action bar, chat decoration, Apply to, blur
+## Interface Style rows with no real-view preview: action bar, chat decoration, blur
 
-Four rows have no preview because the real surface cannot be hosted without a fragment.
+Three rows have no preview because the real surface cannot be hosted without a fragment.
 The action-bar decoration is painted in `ActionBar.drawChild` against the title view's text
 bounds (`ActionBar.java:469`, `:487-491`, `:502`), so only a look-alike is possible, and the
 page's own bar already shows it. The chat decoration is drawn on the chat's backdrop by
 `SizeNotifierFrameLayout.checkSnowflake` (`SizeNotifierFrameLayout.java:562-569`), again
-look-alike only. The "Apply to" group restyles five different surfaces with no single view, and
-the two that can be hosted already have previews. Blur strength is a live `SlideIntChooseView`
+look-alike only. Blur strength is a live `SlideIntChooseView`
 (`InterfaceStyleActivity.java:79`, `SlideIntChooseView.java:48`), and a preview needs content
 scrolling behind a blurred surface. A switch or slider style preview duplicates the
 `ConfigCellTextCheck` switches and the blur seekbar the page already draws, since both read
@@ -601,9 +602,9 @@ the style on every draw (`Switch.java:625-626`, `SeekBarView.java:458`).
 
 ## MD3 Composer paints one island from ChatInputViewsContainer
 
-The Composer Apply to switch reaches the real chat through one draw hook.
+The MD3 composer reaches the real chat through one draw hook.
 `ChatActivity` gives its own `ChatInputViewsContainer` a `ComposerMd3Surface`
-only while `applyComposer()` is true, attaches its frost, and binds the enter
+only while `isMaterialDesign3()` is true, attaches its frost, and binds the enter
 view, the channel buttons and the selection bar to it (`ChatActivity.java:5413-5416`,
 `:9361-9363`). `dispatchDraw` then hands the frame to the surface instead of
 drawing the island and under-keyboard glass. It still sets both drawables'
@@ -637,7 +638,7 @@ hand out drawables with the Liquid Glass shader
 The *Composer style* select (Floating / Docked) sits at the top of Composer Toolbar, only while the
 MD3 composer applies (`ComposerLayoutActivity.java:391-395`, `:842`); it rebuilds the preview and leaves the chats
 to the reloadInterface posted on leaving. `InterfaceStyleController.dockedComposer()`
-(`InterfaceStyleController.java:40-41`) is read once in the surface's constructor (`ComposerMd3Surface.java:166`).
+(`InterfaceStyleController.java:25-27`) is read once in the surface's constructor (`ComposerMd3Surface.java:166`).
 Docked there is no morph: `sheetShape` is never created, `liftAboveStock()` returns a constant 2dp above the
 nav bar or keyboard (`:358`, `:381-383`), and `reachAboveStock()` goes negative because the panel sits below
 the stock pill (`:389-391`). `draw()` hands off to `drawDocked()` (`:473`, `:571`), which keeps the weighted
@@ -777,7 +778,7 @@ crowded for the send circle's capsule, which then sits above the toolbar beside 
 Where the send column sits is decided once, by `ComposerInlineRest.columnBottomDp` (`ComposerInlineRest.java:208`):
 the enter view lays the column out with it (`ChatActivityEnterView.java:4526`) and the MD3 surface aims its touch
 slot by it (`ComposerMd3Surface.java:728`). It answers "beside the field" while a glass row is crowded or, with
-*Send button* → Beside the field (`InterfaceStyleController.java:61`), while the composer is not folded
+*Send button* → Beside the field (`InterfaceStyleController.java:46-48`), while the composer is not folded
 (`ComposerInlineRest.java:192`). At rest that mode folds exactly like the default; opening moves the column's margin
 up at the flip and draws it back down by the fold's remaining share through `translationY` on the three column views
 (`ComposerInlineRest.java:410`, `:427`; `ChatActivityEnterView.java:2979`), and eases the tools row's send reserve
@@ -872,8 +873,8 @@ droplet `:1589`, redraw propagation `:1336`.
 
 ## MD3 Buttons reaches buttons through shared providers and targeted hooks
 
-The Buttons switch is read by two shared providers and a few targeted hooks, all flat under
-`applyButtons()`: opaque own theme colour, no stroke, no shadow.
+MD3 buttons are drawn by two shared providers and a few targeted hooks, all flat under
+`isMaterialDesign3()`: opaque own theme colour, no stroke, no shadow.
 `ComposerGlassProvider` ROLE_BUTTON feeds the side, action and channel buttons.
 The recording lock and view-once chips share their `Md3ButtonColorProvider` over
 `key_chat_messagePanelVoiceLockBackground` with the round-video recorder through

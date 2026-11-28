@@ -8,7 +8,7 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorPro
 import com.dazewell.gram.helpers.InterfaceStyleController;
 
 /**
- * NagramX: a themed glass button provider that goes flat when Interface Style's Buttons switch is on:
+ * NagramX: a themed glass button provider that goes flat under MD3:
  * its own theme colour at full opacity, no stroke, no shadow. Otherwise it returns exactly what
  * BlurredBackgroundColorProviderThemed would.
  * It deliberately does not implement BlurredBackgroundProvider, so the drawable keeps its default stroke
@@ -33,7 +33,7 @@ public class Md3ButtonColorProvider extends BlurredBackgroundColorProviderThemed
 
     @Override
     public int getBackgroundColor() {
-        if (InterfaceStyleController.applyButtons()) {
+        if (InterfaceStyleController.isMaterialDesign3()) {
             return ColorUtils.setAlphaComponent(Theme.getColor(backgroundColorId, resourcesProvider), 255);
         }
         return super.getBackgroundColor();
@@ -41,22 +41,22 @@ public class Md3ButtonColorProvider extends BlurredBackgroundColorProviderThemed
 
     @Override
     public int getShadowColor() {
-        return InterfaceStyleController.applyButtons() ? 0 : super.getShadowColor();
+        return InterfaceStyleController.isMaterialDesign3() ? 0 : super.getShadowColor();
     }
 
     @Override
     public int getStrokeColorTop() {
-        return InterfaceStyleController.applyButtons() ? 0 : super.getStrokeColorTop();
+        return InterfaceStyleController.isMaterialDesign3() ? 0 : super.getStrokeColorTop();
     }
 
     @Override
     public int getStrokeColorBottom() {
-        return InterfaceStyleController.applyButtons() ? 0 : super.getStrokeColorBottom();
+        return InterfaceStyleController.isMaterialDesign3() ? 0 : super.getStrokeColorBottom();
     }
 
     /** The glyph tint flat MD3 buttons share, the one the chat's side buttons already draw with; stockColor otherwise. */
     public static int glyphColor(Theme.ResourcesProvider resourcesProvider, int stockColor) {
-        return InterfaceStyleController.applyButtons() ? Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider) : stockColor;
+        return InterfaceStyleController.isMaterialDesign3() ? Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider) : stockColor;
     }
 
     /**
@@ -65,7 +65,7 @@ public class Md3ButtonColorProvider extends BlurredBackgroundColorProviderThemed
      * padded shape rather than the view bounds, so the shadow sits under what is actually drawn.
      */
     public static void elevate(android.view.View view, org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable drawable) {
-        if (InterfaceStyleController.applyButtons()) {
+        if (InterfaceStyleController.isMaterialDesign3()) {
             view.setOutlineProvider(drawable.getViewOutlineProvider());
             view.setTranslationZ(org.telegram.messenger.AndroidUtilities.dpf2(0.5f));
         }

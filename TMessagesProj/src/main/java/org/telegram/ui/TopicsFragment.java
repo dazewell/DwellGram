@@ -1434,7 +1434,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         topPanelLayout = new DialogsActivityTopPanelLayout(context);
         topPanelLayout.setPadding(dp(11), dp(21), dp(11), dp(21));
         // NagramX: flatten like the chat list's player/location panel under MD3 Chat list top bar.
-        final boolean naxFlatChatListTopBar = com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar();
+        final boolean naxFlatChatListTopBar = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
         BlurredBackgroundDrawable topPanelLayoutBackground = iBlur3FactoryLiquidGlass.create(topPanelLayout, BlurredBackgroundProviderImpl.dialogsTopPanel(currentAccount, resourceProvider));
         topPanelLayoutBackground.setRadius(dp(24));
         topPanelLayoutBackground.setPadding(naxFlatChatListTopBar ? 0 : dp(7));

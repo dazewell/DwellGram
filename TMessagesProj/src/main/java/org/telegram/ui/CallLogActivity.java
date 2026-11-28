@@ -841,7 +841,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		topPanelLayout.setOnAnimatedHeightChangedListener(this::checkUi_listViewPadding);
 
 		// NagramX: flatten like the chat list's player/location panel under MD3 Chat list top bar.
-		final boolean naxFlatChatListTopBar = com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar();
+		final boolean naxFlatChatListTopBar = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
 		topPanelLayout.setBlurredBackground(getBaseSimpleGlass().factory.create(topPanelLayout)
 			.setColorProvider(BlurredBackgroundProviderImpl.dialogsTopPanel(currentAccount, resourceProvider))
 			.setRadius(dp(24))

@@ -5382,7 +5382,7 @@ public class ChatActivity extends BaseFragment implements
         contentView.setOccupyStatusBar(!inBubbleMode && !isInsideContainer && !inPreviewMode);
 
         // NagramX: chat-only provider can flatten MD3 header chrome without changing other topPanelChatActivity consumers.
-        actionBar.setupGlass(glassBackgroundDrawableFactory, isReport() ? BlurredBackgroundProviderImpl.chatHeaderPanel(currentAccount, themeDelegate, glassBackgroundSourceFrostedRenderNode != null) : BlurredBackgroundProviderImpl.chatHeaderSurface(currentAccount, themeDelegate, glassBackgroundSourceFrostedRenderNode != null, actionBar), ChatObject.isForum(currentChat), com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader());
+        actionBar.setupGlass(glassBackgroundDrawableFactory, isReport() ? BlurredBackgroundProviderImpl.chatHeaderPanel(currentAccount, themeDelegate, glassBackgroundSourceFrostedRenderNode != null) : BlurredBackgroundProviderImpl.chatHeaderSurface(currentAccount, themeDelegate, glassBackgroundSourceFrostedRenderNode != null, actionBar), ChatObject.isForum(currentChat), com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3());
         actionBar.setChatAvatarContainer(avatarContainer);
         avatarContainer.setActionBar(actionBar);
         // NagramX: the Classic solid header needs light foregrounds the 12.4.0 palette no longer has.
@@ -5418,7 +5418,7 @@ public class ChatActivity extends BaseFragment implements
         // NagramX: this panel's own clip optimisation (enableInAppKeyboardOptimization, applied right
         // below by setUnderKeyboardBackgroundDrawable) cuts the glass shadow at the shape's own top
         // edge. Keep the old shadow only when the MD3 Composer is not drawing its own island instead.
-        if (!com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()) {
+        if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             underKeyboardBackgroundDrawable.setShadowParams(AndroidUtilities.dpf2(1), 0, AndroidUtilities.dpf2(1 / 3f));
         }
         chatInputViewsContainer.setUnderKeyboardBackgroundDrawable(underKeyboardBackgroundDrawable);
@@ -8694,7 +8694,7 @@ public class ChatActivity extends BaseFragment implements
             hashtagSearchTabs.setTabs(searchViewPager.createTabsView(true, ViewPagerFixed.SELECTOR_TYPE_BUBBLE_STYLE));
             hashtagSearchTabs.setPadding(0, dp(7.66f), 0, dp(7.66f));
             // NagramX: the tag strip follows the MD3 chat-header surface geometry.
-            final boolean naxFlatChatHeader = com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader();
+            final boolean naxFlatChatHeader = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
             hashtagSearchTabs.setBackground(glassBackgroundDrawableFactory.create(hashtagSearchTabs)
                 .setColorProvider(BlurredBackgroundProviderImpl.chatHeaderPanel(currentAccount, resourceProvider, glassBackgroundSourceFrostedRenderNode != null))
                 .setRadius(naxFlatChatHeader ? 0 : dp(18)).setPadding(naxFlatChatHeader ? 0 : dp(7f)));
@@ -9299,7 +9299,7 @@ public class ChatActivity extends BaseFragment implements
             ViewHelper.setPadding(button, 12, 0, 12, 0);
             // NagramX: the MD3 reply strip paints one card behind both buttons, so packed to the left they read as
             // loose text crowding the accent; split the spare width evenly and centre each button in its share.
-            final boolean md3Strip = com.dazewell.gram.helpers.InterfaceStyleController.applyComposer();
+            final boolean md3Strip = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
             button.setGravity(md3Strip ? Gravity.CENTER : Gravity.NO_GRAVITY);
             editView.addButton(button, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, md3Strip ? 1f : 0f));
 
@@ -9995,10 +9995,10 @@ public class ChatActivity extends BaseFragment implements
         checkUi_topPanelLayoutWidth();
         topPanelLayout.setBlurredBackground(glassBackgroundDrawableFactory.create(topPanelLayout)
             .setColorProvider(BlurredBackgroundProviderImpl.chatHeaderPanel(currentAccount, themeDelegate, glassBackgroundSourceFrostedRenderNode != null))
-            .setRadius(com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader() ? 0 : dp(18))
-            .setPadding(com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader() ? 0 : dp(7)));
+            .setRadius(com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : dp(18))
+            .setPadding(com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : dp(7)));
         // NagramX: MD3 top panels are full-width bars rather than inset Liquid Glass cards.
-        topPanelLayout.setFlatBackground(com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader());
+        topPanelLayout.setFlatBackground(com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3());
 
         if (chatMode == MODE_SEARCH) {
             animatorSearchResultAsListVisibility.setValue(true, false);
@@ -11724,7 +11724,7 @@ public class ChatActivity extends BaseFragment implements
         });
 
         // NagramX: topic tab chrome is part of the chat-header surface for Interface Style.
-        final boolean naxFlatChatHeader = com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader();
+        final boolean naxFlatChatHeader = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
         topicsTabs.setSideMenuBackgroundDrawable(glassBackgroundDrawableFactory.create(topicsTabs, BlurredBackgroundProviderImpl.chatHeaderPanel(currentAccount, themeDelegate, glassBackgroundSourceFrostedRenderNode != null)), naxFlatChatHeader);
         topicsTabs.setTopMenuBackgroundDrawable(glassBackgroundDrawableFactory.create(topicsTabs, BlurredBackgroundProviderImpl.chatHeaderPanel(currentAccount, themeDelegate, glassBackgroundSourceFrostedRenderNode != null)), naxFlatChatHeader);
 
@@ -13381,7 +13381,7 @@ public class ChatActivity extends BaseFragment implements
 
     // NagramX: MD3 uses a chosen 16dp pinned-content keyline; it does not track the dynamic title layout.
     private int naxPinnedContentLeftDp(int defaultDp) {
-        return com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader()
+        return com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()
             ? defaultDp - 7
             : defaultDp;
     }
@@ -13528,7 +13528,7 @@ public class ChatActivity extends BaseFragment implements
 
             pinnedMessageButton[a] = new PinnedMessageButton(getContext());
             pinnedMessageView.addView(pinnedMessageButton[a], LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 28, Gravity.TOP | Gravity.RIGHT, 0, 10,
-                com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader() ? NAX_MD3_PINNED_TRAILING_KEYLINE_DP : 14, 0));
+                com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? NAX_MD3_PINNED_TRAILING_KEYLINE_DP : 14, 0));
 
             pinnedMessageImageView[a] = new BackupImageView(getContext()) {
                 private SpoilerEffect spoilerEffect = new SpoilerEffect();
@@ -13584,13 +13584,13 @@ public class ChatActivity extends BaseFragment implements
         pinnedListButton.setScaleX(0.4f);
         pinnedListButton.setScaleY(0.4f);
         ThemeBind.selectorBackground(pinnedListButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff), null, ThemeBind.alpha(Theme.key_inappPlayerClose, 0x19), getResourceProvider());
-        if (com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader()) {
+        if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             // NagramX: keep the touch target while aligning the drawn icon with the header avatar.
             // Padding is 2 * keyline - (view width - glyph width); this asset is 24dp.
             pinnedListButton.setPadding(0, 0, dp(2 * NAX_MD3_PINNED_TRAILING_KEYLINE_DP - (36 - 24)), 0);
         }
         pinnedMessageView.addView(pinnedListButton, LayoutHelper.createFrame(36, 48, Gravity.RIGHT | Gravity.TOP, 0, 0,
-            com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader() ? 0 : 7, 0));
+            com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : 7, 0));
         pinnedListButton.setOnClickListener(v -> openPinnedMessagesList(false));
 
         closePinned = new ImageView(getContext());
@@ -13606,15 +13606,15 @@ public class ChatActivity extends BaseFragment implements
         pinnedProgress.setStrokeWidth(2f);
         pinnedProgress.setProgressColor(getThemedColor(Theme.key_chat_topPanelLine));
         pinnedMessageView.addView(pinnedProgress, LayoutHelper.createFrame(36, 48, Gravity.RIGHT | Gravity.TOP, 0, 0,
-            com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader() ? 0 : 2, 0));
+            com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : 2, 0));
 
         ThemeBind.selectorBackground(closePinned, Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff, 1, AndroidUtilities.dp(14)), null, ThemeBind.alpha(Theme.key_inappPlayerClose, 0x19), getResourceProvider());
-        if (com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader()) {
+        if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             // This asset is 12dp; start padding moves its centered drawing toward the trailing edge.
             closePinned.setPadding(dp(36 - 12 - 2 * NAX_MD3_PINNED_TRAILING_KEYLINE_DP), 0, 0, 0);
         }
         pinnedMessageView.addView(closePinned, LayoutHelper.createFrame(36, 48, Gravity.RIGHT | Gravity.TOP, 0, 0,
-            com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader() ? 0 : 2, 0));
+            com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : 2, 0));
         closePinned.setOnClickListener(v -> {
             if (getParentActivity() == null) {
                 return;
@@ -20073,7 +20073,7 @@ public class ChatActivity extends BaseFragment implements
             final GlassSource source = wallpaperBitmapProvider.updateSourceFromBackgroundViewDrawable(drawable);
             int statusBarColor = wallpaperBitmapProvider.getStatusBarColor(source);
             // NagramX: an MD3 header paints its own mostly opaque surface over the wallpaper, so icon contrast must follow that composite.
-            if (com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader()) {
+            if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                 statusBarColor = ColorUtils.compositeColors((isReport() ? BlurredBackgroundProviderImpl.chatHeaderPanel(currentAccount, themeDelegate, glassBackgroundSourceFrostedRenderNode != null) : BlurredBackgroundProviderImpl.chatHeaderSurface(currentAccount, themeDelegate, glassBackgroundSourceFrostedRenderNode != null, actionBar)).getBackgroundColor(), ColorUtils.setAlphaComponent(statusBarColor, 255));
             }
             // NagramX: the header photo's status bar probe paints over this same composite, which a frosted header makes translucent.
@@ -21498,7 +21498,7 @@ public class ChatActivity extends BaseFragment implements
                 } else if (child == actionBar) {
                     childTop -= getPaddingTop();
                     // NagramX: the 1dp drop suits the floating glass pill; a flat MD3 bar would bare a strip of wallpaper above it
-                    if (isInPreviewMode() && !com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader()) {
+                    if (isInPreviewMode() && !com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                         childTop += dp(1);
                     }
                 } else if (child == videoPlayerContainer) {
@@ -53569,7 +53569,7 @@ public class ChatActivity extends BaseFragment implements
                 * (1f - getHashtagTabsShownT());
 
             // NagramX: MD3 panels are full-width bars; keep only the forum side offset.
-            final boolean naxFlatChatHeader = com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader();
+            final boolean naxFlatChatHeader = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
             topPanelLayout.setPadding((naxFlatChatHeader ? 0 : dp(7)) + (int) sideMenu, naxFlatChatHeader ? 0 : dp(7), naxFlatChatHeader ? 0 : dp(7), naxFlatChatHeader ? 0 : dp(7));
         }
     }

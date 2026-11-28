@@ -133,7 +133,7 @@ disclaimer in the entry above:
 1. With the Neon launcher alias enabled, a new-message notification rendered
    the fixed `<application>` icon, not the alias icon (the entry above).
 2. Changing Nagram Settings › General › Notification Icon (then under
-   General; now `InterfaceStyleActivity.java:117-122`; `NaConfig.notificationIcon`,
+   General; now `InterfaceStyleActivity.java:109-114`; `NaConfig.notificationIcon`,
    a `ConfigCellSelectBox`) from its then-current value to
    one visibly different option, restarting the app, and sending a message
    produced no visible change in the status bar or shade. Only that one

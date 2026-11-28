@@ -360,7 +360,7 @@ public class ComposerLayoutActivity extends BaseFragment {
     private void buildItems(List<List<String>> zones) {
         items.clear();
         if (panelTab) {
-            if (InterfaceStyleController.applyComposer()) {
+            if (InterfaceStyleController.isMaterialDesign3()) {
                 items.add(new Item(TYPE_STYLE, GROUP_STYLE, null));
                 items.add(new Item(TYPE_INFO, GROUP_STYLE, null));
             }
@@ -1476,17 +1476,17 @@ public class ComposerLayoutActivity extends BaseFragment {
             ComposerGlassProvider bodyGlassColor = new ComposerGlassProvider(UserConfig.selectedAccount, null, false, ComposerGlassProvider.ROLE_COMPOSER);
             FrameLayout body = new FrameLayout(getContext());
             BlurredBackgroundDrawable bodyDrawable = glassFactory.create(body, bodyGlassColor);
-            bodyDrawable.setRadius(InterfaceStyleController.applyComposer() ? 0 : dp(ComposerGeometry.FIELD_ROW / 2f));
+            bodyDrawable.setRadius(InterfaceStyleController.isMaterialDesign3() ? 0 : dp(ComposerGeometry.FIELD_ROW / 2f));
             // The MD3 field stops short of a send circle beside it, whose drawn left edge is FIELD_ROW in from the end
             // once its own inset and margin cancel out, and otherwise runs the whole row.
-            body.setBackground(InterfaceStyleController.applyComposer()
+            body.setBackground(InterfaceStyleController.isMaterialDesign3()
                     ? ComposerMd3Surface.previewField(besideField ? dp(ComposerGeometry.FIELD_ROW) : 0) : bodyDrawable);
             body.setFocusable(false);
             body.setClickable(false);
             body.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             // The Glass pill stops a bubble gap short of a send disc beside it, as ComposerInlineRest.glassPillEdges
             // ends it in a chat, rather than running under the disc.
-            final int glassEnd = besideField && !InterfaceStyleController.applyComposer()
+            final int glassEnd = besideField && !InterfaceStyleController.isMaterialDesign3()
                     ? dp(sendFootprint()) + toolbar.bubbleGapPx() : 0;
             FrameLayout.LayoutParams bodyParams = (FrameLayout.LayoutParams) LayoutHelper.createFrame(
                     LayoutHelper.MATCH_PARENT, ComposerGeometry.FIELD_ROW, Gravity.TOP | Gravity.START);
@@ -1606,7 +1606,7 @@ public class ComposerLayoutActivity extends BaseFragment {
             } else {
                 drawWallpaper(canvas, wallpaper);
             }
-            if (InterfaceStyleController.applyComposer()) {
+            if (InterfaceStyleController.isMaterialDesign3()) {
                 if (md3Island == null) {
                     md3Island = ComposerMd3Surface.previewIsland(glassFactory, this);
                 }

@@ -1932,7 +1932,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         // NagramX: the camera overlay shares this provider so its controls follow the pause/once palette and theme refresh.
         public BlurredBackgroundColorProviderThemed getRecordingButtonColorProvider() {
             if (colorProvider == null) {
-                colorProvider = new com.dazewell.gram.ui.Md3ButtonColorProvider(resourcesProvider, Theme.key_chat_messagePanelVoiceLockBackground); // NagramX: the lock and view-once chips follow Interface Style's Buttons switch
+                colorProvider = new com.dazewell.gram.ui.Md3ButtonColorProvider(resourcesProvider, Theme.key_chat_messagePanelVoiceLockBackground); // NagramX: the lock and view-once chips go flat under MD3
             }
             return colorProvider;
         }
@@ -3907,7 +3907,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (audioVideoButtonContainerForbidden && !NekoConfig.useChatAttachMediaMenu.Bool()) {
                     tmpRectF.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
                     // NagramX: this custom painter bypasses ScaleType; keep its original outline box.
-                    if (composerToolbarEnabled && !com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()) {
+                    if (composerToolbarEnabled && !com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                         int left = (getMeasuredWidth() - dp(DEFAULT_HEIGHT)) / 2;
                         int top = (getMeasuredHeight() - dp(DEFAULT_HEIGHT)) / 2;
                         tmpRectF.set(left, top, left + dp(DEFAULT_HEIGHT), top + dp(DEFAULT_HEIGHT));
@@ -3927,7 +3927,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         padding = dp(10f);
         audioVideoSendButton.setPadding(padding, padding, padding, padding);
         // NagramX: retain the intrinsic glyph when the glass slot follows the toolbar scale.
-        if (composerToolbarEnabled && !com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()) {
+        if (composerToolbarEnabled && !com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             audioVideoSendButton.setScaleType(ImageView.ScaleType.CENTER);
             audioVideoSendButton.setPadding(0, 0, 0, 0);
         }
@@ -4016,7 +4016,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             // NagramX (#glass-lone-circle): the send disc stands at the toolbar's band instead of
             // the stock 38dp (dazewell read it smaller than the panel on device); MD3's island has
             // no band and keeps its own drawing.
-            if (!com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()) {
+            if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                 sendButton.setBackgroundCircleSize(dp(composerPrimarySize()));
             }
         }
@@ -4523,7 +4523,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (composerToolbarEnabled) {
             doneButton.setBackgroundInset(dpf2(composerPrimaryInset()));
             // NagramX: editing uses the same glass primary slot as send and record.
-            if (!com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()) {
+            if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                 doneButton.setBackgroundCircleSize(dp(composerPrimarySize()));
             }
         }
@@ -4536,12 +4536,12 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     // NagramX: measure the primary column at the same diameter the glass toolbar paints.
     private int composerPrimarySize() {
-        return composerToolbarEnabled && !com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()
+        return composerToolbarEnabled && !com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()
                 ? com.dazewell.gram.ui.ComposerToolbarLayout.glassBandDp() : DEFAULT_HEIGHT;
     }
 
     private int composerPrimaryInset() {
-        return composerToolbarEnabled && com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()
+        return composerToolbarEnabled && com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()
                 ? COMPOSER_PRIMARY_INSET : 0;
     }
 
@@ -11670,7 +11670,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (composerInlineRest != null) {
             if (composerInlineRest.layoutField(messageEditText, richDraftPreview,
                     TextUtils.isEmpty(messageEditText.getText()) && !(keyboardVisible || waitingForKeyboardOpen || isPopupShowing()) && !messageEditExpanded && !richDraftActive
-                            && (com.dazewell.gram.helpers.InterfaceStyleController.applyComposer() || !topViewShowed),
+                            && (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() || !topViewShowed),
                     inset, composerPrimaryLaidOutEndInset(), dp(composerFieldBottomDp()), composerPrimarySize(), animatorInputFieldHeight.getFactor(),
                     animatorInputFieldHeight.getToFactor())) {
                 applyComposerReplacementGeometry();
@@ -19723,7 +19723,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     public int getInputBubbleBottomLiftReduction() {
         // NagramX (#interface-style): the MD3 island draws its own padding under the tools row, so it keeps
         // the stock lift and floats clear of the inset below it.
-        if (!composerToolbarEnabled || com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()) {
+        if (!composerToolbarEnabled || com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             return 0;
         }
         // Subtract the two converted values rather than converting the difference: dp() rounds up, so

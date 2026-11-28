@@ -172,7 +172,7 @@ Sets the space between the message field and the toolbar row below it. Set it fr
 
 ### Interface style <!-- #interface-style --> <!-- #composer-transparency --> <!-- #rounded-navigation --> <!-- #message-menu-blur --> <!-- #glass-header-glare -->
 
-NagramX Settings → General → Interface Style picks Liquid Glass or Material Design 3 for headers, buttons, navigation and composer, with Apply to toggles. It also holds blur strength, typography, icons and layout options. Glass adds a subtle highlight below the chat-list header, controlled by Glare effects.
+NagramX Settings → General → Interface Style picks Liquid Glass or Material Design 3 for the whole interface: headers, buttons, navigation and composer. Under MD3, Rounded navigation (off by default) highlights the whole selected tab. It also holds blur strength, typography, icons and layout options. Glass adds a subtle highlight below the chat-list header, controlled by Glare effects.
 
 ### Quick schedule button <!-- #quick-schedule -->
 

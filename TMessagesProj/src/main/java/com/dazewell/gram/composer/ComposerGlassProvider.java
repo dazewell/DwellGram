@@ -25,7 +25,7 @@ public class ComposerGlassProvider extends BlurredBackgroundColorProviderThemed 
     public static final int ROLE_COMPOSER = 1;
     public static final int ROLE_BUTTON = 2;
     // NagramX: the @mention/#hashtag/inline-bot results panel and the bot "/" command list - they float
-    // above the chat list rather than sitting in the composer row, so under the same applyComposer() gate
+    // above the chat list rather than sitting in the composer row, so under the same isMaterialDesign3() gate
     // they drop the stroke and frost like the MD3 header (opaque without blur or a frosted source), but
     // keep their shadow (see getShadowColor()) and key off their own panel colour.
     public static final int ROLE_SUGGESTIONS = 3;
@@ -106,8 +106,7 @@ public class ComposerGlassProvider extends BlurredBackgroundColorProviderThemed 
     }
 
     private boolean isFlatMd3() {
-        return (role == ROLE_COMPOSER || role == ROLE_SUGGESTIONS) && InterfaceStyleController.applyComposer()
-                || role == ROLE_BUTTON && InterfaceStyleController.applyButtons();
+        return (role == ROLE_COMPOSER || role == ROLE_SUGGESTIONS || role == ROLE_BUTTON) && InterfaceStyleController.isMaterialDesign3();
     }
 
     // NagramX: light-theme shadow alpha bumped from the base class's 0x20000000 for the stronger 3D
@@ -186,11 +185,11 @@ public class ComposerGlassProvider extends BlurredBackgroundColorProviderThemed 
         return role == ROLE_SUGGESTIONS ? dpf2(1 / 3f) : dpf2(2 / 3f);
     }
 
-    // NagramX: the Recent actions bottom bar. Under Apply to -> Buttons it flattens like the chat's channel buttons;
+    // NagramX: the Recent actions bottom bar. Under MD3 it flattens like the chat's channel buttons;
     // otherwise it keeps upstream's bottom-panel glass, because ROLE_BUTTON's own glass fill and shadow differ from it.
     // Picked once at createView, like the admin log's flat-header flag; the Interface Style screen rebuilds fragments on a toggle.
     public static BlurredBackgroundProvider channelButtons(int currentAccount, Theme.ResourcesProvider resourcesProvider) {
-        return InterfaceStyleController.applyButtons()
+        return InterfaceStyleController.isMaterialDesign3()
                 ? new ComposerGlassProvider(currentAccount, resourcesProvider, true, ROLE_BUTTON)
                 : BlurredBackgroundProviderImpl.bottomPanelChatActivity(resourcesProvider);
     }
