@@ -41,7 +41,7 @@ public final class ReactionEditDate {
             return;
         }
         long dialogId = MessageObject.getDialogId(message);
-        if (!eligible(account, dialogId, message.id)) {
+        if (!eligible(account, dialogId, message)) {
             return;
         }
         String key = key(dialogId, message.id);
@@ -83,7 +83,7 @@ public final class ReactionEditDate {
             return;
         }
         long dialogId = MessageObject.getDialogId(message);
-        if (!eligible(account, dialogId, message.id)) {
+        if (!eligible(account, dialogId, message)) {
             return;
         }
         int[] kept = read(account, key(dialogId, message.id));
@@ -97,8 +97,11 @@ public final class ReactionEditDate {
         return NaConfig.INSTANCE.getReactionEditDateFix().Bool();
     }
 
-    private static boolean eligible(int account, long dialogId, int messageId) {
-        return account >= 0 && account < UserConfig.MAX_ACCOUNT_COUNT && messageId > 0
+    private static boolean eligible(int account, long dialogId, TLRPC.Message message) {
+        // Live location moves edit_date with every position update, which the content hash cannot see,
+        // so a kept date would freeze its "updated" time.
+        return account >= 0 && account < UserConfig.MAX_ACCOUNT_COUNT && message.id > 0
+                && !(message.media instanceof TLRPC.TL_messageMediaGeoLive)
                 && DialogObject.isUserDialog(dialogId)
                 && dialogId != UserConfig.getInstance(account).getClientUserId();
     }
