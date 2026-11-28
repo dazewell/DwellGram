@@ -55,6 +55,8 @@ Edits History (message menu, with *Save Edits History* on under N-Settings → E
 
 ### Real edit date after reactions <!-- #reaction-edit-date -->
 
+In private chats, Telegram moves an edited message's edit date to whenever someone adds or removes a reaction, so *edited at* shows the reaction instead. N-Settings → Experimental → *Keep real edit date after reactions* keeps the last real edit date this device saw and shows it. Off by default.
+
 ### Ayu Mode shortcut <!-- #ayu-mode --> <!-- #ayu-startup-fix -->
 
 A launcher shortcut (long-press the app icon, or pin it to your home screen) that enables unlocked Ghost toggles before the passcode screen and requests offline status for all signed-in accounts. Locking online sending on still allows later online updates. On by default; switch it off under N-Settings → General → Launcher shortcuts.
