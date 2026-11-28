@@ -42,7 +42,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
-import xyz.nextalone.nagram.NaConfig;
 import com.dazewell.gram.helpers.InterfaceStyleController;
 
 /**

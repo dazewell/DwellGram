@@ -650,7 +650,7 @@ public final class ComposerMd3Surface {
             }
         }
 
-        // The channel run has no field of its own, so the island itself takes the tone; so does the selection run unless MD3 Buttons nests its buttons as fields.
+        // The channel run has no field of its own, so the island itself takes the tone; so does the selection run unless its buttons are nested as fields (always, since this surface exists only under MD3).
         final float runFactor = Math.max(InterfaceStyleController.isMaterialDesign3() ? 0 : actionFactor, drawPill ? alpha * channelFactor : 0);
         if (runFactor > 0) {
             fillPaint.setColor(Theme.multAlpha(fieldOverlay(), runFactor));
@@ -971,9 +971,9 @@ public final class ComposerMd3Surface {
     private static final int ACTION_BUTTON_RADIUS = ISLAND_RADIUS - 2;
 
     /**
-     * With MD3 Buttons on, the selection bar's two buttons become the run's fields, so the island is left untoned
+     * Under MD3 the selection bar's two buttons become the run's fields, so the island is left untoned
      * around them (see draw). Their fill is the field tone made opaque: a translucent one would show the drawable's
-     * own blur of the wallpaper instead of the island. Buttons are rebuilt with the chat when the setting changes.
+     * own blur of the wallpaper instead of the island. Buttons are rebuilt with the chat when the style changes.
      */
     private View nestActionButtons(View actionButtons) {
         if (actionButtons instanceof org.telegram.ui.Components.chat.layouts.ChatActivityActionsButtonsLayout && InterfaceStyleController.isMaterialDesign3()) {

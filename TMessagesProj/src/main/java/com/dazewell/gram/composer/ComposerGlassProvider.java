@@ -106,8 +106,7 @@ public class ComposerGlassProvider extends BlurredBackgroundColorProviderThemed 
     }
 
     private boolean isFlatMd3() {
-        return (role == ROLE_COMPOSER || role == ROLE_SUGGESTIONS) && InterfaceStyleController.isMaterialDesign3()
-                || role == ROLE_BUTTON && InterfaceStyleController.isMaterialDesign3();
+        return (role == ROLE_COMPOSER || role == ROLE_SUGGESTIONS || role == ROLE_BUTTON) && InterfaceStyleController.isMaterialDesign3();
     }
 
     // NagramX: light-theme shadow alpha bumped from the base class's 0x20000000 for the stronger 3D
