@@ -8,6 +8,7 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.SerializedData;
+import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.Arrays;
@@ -131,10 +132,8 @@ public final class ReactionEditDate {
                 if (e == null) {
                     continue;
                 }
-                h = 31 * h + e.getClass().getName().hashCode();
-                h = 31 * h + e.offset;
-                h = 31 * h + e.length;
-                h = 31 * h + (e.url == null ? 0 : e.url.hashCode());
+                // Whole entity: custom emoji ids, quote collapse, code language and mention targets are all edits.
+                h = 31 * h + serializedHash(e);
             }
         }
         // Edits that keep the text and the file still count: caption above or below, spoiler, preview size, buttons.
@@ -150,14 +149,30 @@ public final class ReactionEditDate {
             h = 31 * h + (photo == null ? 0 : Long.hashCode(photo.id));
             h = 31 * h + (document == null ? 0 : Long.hashCode(document.id));
             h = 31 * h + (message.media != null && message.media.spoiler ? 1 : 0);
+            // Checklists, polls and the like carry their content in the media itself. Files are left to their ids,
+            // because a reload refreshes their file references without an edit.
+            if (photo == null && document == null && message.media != null && !(message.media instanceof TLRPC.TL_messageMediaEmpty)) {
+                h = 31 * h + serializedHash(message.media);
+            }
         }
         if (message.reply_markup != null) {
-            SerializedData data = new SerializedData(message.reply_markup.getObjectSize());
-            message.reply_markup.serializeToStream(data);
-            h = 31 * h + Arrays.hashCode(data.toByteArray());
-            data.cleanup();
+            h = 31 * h + serializedHash(message.reply_markup);
         }
         return h;
+    }
+
+    private static int serializedHash(TLObject object) {
+        try {
+            SerializedData data = new SerializedData(object.getObjectSize());
+            object.serializeToStream(data);
+            int h = Arrays.hashCode(data.toByteArray());
+            data.cleanup();
+            return h;
+        } catch (Exception e) {
+            // Runs inside MessageObject's constructor, so it must not throw. An identity hash never matches a kept one,
+            // which leaves the server's date in place.
+            return System.identityHashCode(object);
+        }
     }
 
     private static String key(long dialogId, int messageId) {
