@@ -92,22 +92,22 @@ public final class InterfaceStyleSolidHeader {
     }
 
     public static boolean chatHeader() {
-        return InterfaceStyleController.applyChatHeader() && active();
+        return active();
     }
 
     // Theme-independent, so a delegate can also undo the Classic colours when the theme switches away.
     public static boolean chatHeaderOptedIn() {
         return InterfaceStyleController.MATCH_CLASSIC_DAY_HEADER_AVAILABLE
-                && InterfaceStyleController.applyChatHeader()
+                && InterfaceStyleController.isMaterialDesign3()
                 && NaConfig.INSTANCE.getInterfaceStyleMatchClassicDayHeader().Bool();
     }
 
     public static boolean chatListTopBar() {
-        return InterfaceStyleController.applyChatListTopBar() && active();
+        return active();
     }
 
     private static boolean chatHeaderClassic() {
-        return InterfaceStyleController.applyChatHeader() && classic();
+        return classic();
     }
 
     public static boolean chatHeaderSelectionShowing(ActionBar actionBar) {
@@ -115,7 +115,7 @@ public final class InterfaceStyleSolidHeader {
     }
 
     private static boolean chatListTopBarClassic() {
-        return InterfaceStyleController.applyChatListTopBar() && classic();
+        return classic();
     }
 
     // Before 12.4.0 a Classic accent recoloured this header through the palette's own hue shift; reuse it.

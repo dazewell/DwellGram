@@ -57,10 +57,10 @@ public class BlurredBackgroundProviderImpl {
     // NagramX (#interface-style): gated overload for the attach sheet tab bar, the Statistics tabs
     // and MediaActivity's stories tabs. mainTabs() takes no account for checkBlurEnabled, so gating it in place would mean
     // threading one through its only other callers (MainTabsActivity, MainTabsPreviewCell), which
-    // already branch on applyBottomNavigation() themselves and use mainTabs() as their own
+    // already branch on isMaterialDesign3() themselves and use mainTabs() as their own
     // glass-off side.
     public static BlurredBackgroundProvider sheetTabsBottomNavigation(int currentAccount, Theme.ResourcesProvider resourcesProvider) {
-        if (!com.dazewell.gram.helpers.InterfaceStyleController.applyBottomNavigation()) {
+        if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             return mainTabs(resourcesProvider);
         }
         return mainTabsBottomNavigation(currentAccount, resourcesProvider);
@@ -82,7 +82,7 @@ public class BlurredBackgroundProviderImpl {
             .build();
     }
 
-    // NagramX (#interface-style): gated overload for topPanel's two in-scope callers under Apply to ->
+    // NagramX (#interface-style): gated overload for topPanel's two in-scope callers under MD3
     // Buttons - the attach sheet's Audio search field and SelectAudioAlert's search field. A separate
     // method rather than gating topPanel in place, same reason as dialogsTopPanel/chatHeaderPanel:
     // topPanel has other unrelated callers (profile shared media, bookmarks) that must keep the plain
@@ -90,7 +90,7 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider attachSheetSearchPanel(int currentAccount, Theme.ResourcesProvider resourcesProvider, boolean frostedSourceAvailable) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
-                if (com.dazewell.gram.helpers.InterfaceStyleController.applyButtons()) {
+                if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                     final int color = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                     if (frostedSourceAvailable && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(currentAccount, resourcesProvider)) {
                         return Theme.multAlpha(color, xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha());
@@ -102,9 +102,9 @@ public class BlurredBackgroundProviderImpl {
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTopPanel, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })
-            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x06FFFFFF : 0x11000000))
-            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x11FFFFFF : 0x20000000))
-            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x04FFFFFF : 0x20000000))
+            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x06FFFFFF : 0x11000000))
+            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x11FFFFFF : 0x20000000))
+            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x04FFFFFF : 0x20000000))
             .setShadowLayer(dpf2(2.667f), 0, dpf2(0.85f))
             .setStrokeWidth(dpf2(0.4f), dpf2(0.4f))
             .build();
@@ -118,16 +118,16 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
-                if (com.dazewell.gram.helpers.InterfaceStyleController.applyButtons()) {
+                if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                     return ColorUtils.setAlphaComponent(colorBg, 255);
                 }
                 final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTopPanel, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })
-            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x06FFFFFF : 0x11000000))
-            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x11FFFFFF : 0x20000000))
-            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x04FFFFFF : 0x20000000))
+            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x06FFFFFF : 0x11000000))
+            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x11FFFFFF : 0x20000000))
+            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x04FFFFFF : 0x20000000))
             .setShadowLayer(dpf2(2.667f), 0, dpf2(0.85f))
             .setStrokeWidth(dpf2(0.4f), dpf2(0.4f))
             .build();
@@ -138,7 +138,7 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider dialogsTopPanel(int currentAccount, Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
-                if (com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar()) {
+                if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(currentAccount, resourcesProvider)) {
                         return Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefault, r), xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha());
                     }
@@ -149,9 +149,9 @@ public class BlurredBackgroundProviderImpl {
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTopPanel, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })
-            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar() ? 0 : (isDark ? 0x06FFFFFF : 0x11000000))
-            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar() ? 0 : (isDark ? 0x11FFFFFF : 0x20000000))
-            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar() ? 0 : (isDark ? 0x04FFFFFF : 0x20000000))
+            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x06FFFFFF : 0x11000000))
+            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x11FFFFFF : 0x20000000))
+            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x04FFFFFF : 0x20000000))
             .setShadowLayer(dpf2(2.667f), 0, dpf2(0.85f))
             .setStrokeWidth(dpf2(0.4f), dpf2(0.4f))
             .build();
@@ -172,11 +172,11 @@ public class BlurredBackgroundProviderImpl {
                 .setBackgroundColor((r, isDark) -> {
                     final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
                     final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
-                    return com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? ColorUtils.setAlphaComponent(colorBg, 255) : Theme.multAlpha(colorBg, alpha); // NagramX: opaque, a translucent fill shows its own blur
+                    return com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? ColorUtils.setAlphaComponent(colorBg, 255) : Theme.multAlpha(colorBg, alpha); // NagramX: opaque, a translucent fill shows its own blur
                 })
-                .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x28FFFFFF : 0xFFFFFFFF)) // NagramX: flat under MD3 Buttons
-                .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x14FFFFFF : 0xFFFFFFFF))
-                .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0 : 0x40000000))
+                .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x28FFFFFF : 0xFFFFFFFF)) // NagramX: flat under MD3 Buttons
+                .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x14FFFFFF : 0xFFFFFFFF))
+                .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0 : 0x40000000))
                 .setShadowLayer(dpf2(11 / 3f), 0, dpf2(2 / 3f))
                 .setStrokeWidth(dpf2(0.5f), dpf2(0.5f))
                 .build();
@@ -210,8 +210,8 @@ public class BlurredBackgroundProviderImpl {
                     // NagramX: follow the Blur strength slider like the header and composer; upstream's fixed 82.5-85% read as flat.
                     return Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground), xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha());
                 })
-                .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0 : 0x44FFFFFF)) // NagramX: flat under MD3 Buttons, keep only the shadow
-                .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0 : 0x22FFFFFF))
+                .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0 : 0x44FFFFFF)) // NagramX: flat under MD3 Buttons, keep only the shadow
+                .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0 : 0x22FFFFFF))
                 .setShadowColor(0x38000000, 0)
                 .setShadowLayer(dpf2(3.5f), 0, 0)
                 .setStrokeWidth(dpf2(2 / 3f), dpf2(2 / 3f))
@@ -222,7 +222,7 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final int colorBg = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, r);
-                if (com.dazewell.gram.helpers.InterfaceStyleController.applyButtons()) {
+                if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                     // NagramX: flat surface colour under MD3 Buttons; still follows the Blur strength slider when chat blur is on
                     if (!LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR)) {
                         return colorBg;
@@ -231,8 +231,8 @@ public class BlurredBackgroundProviderImpl {
                 }
                 return Theme.multAlpha(colorBg, isDark ? 0.85f : 0.825f);
             })
-            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0 : 0x44FFFFFF)) // NagramX: flat under MD3 Buttons, keep only the shadow
-            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0 : 0x22FFFFFF))
+            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0 : 0x44FFFFFF)) // NagramX: flat under MD3 Buttons, keep only the shadow
+            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0 : 0x22FFFFFF))
             .setShadowColor(0x26000000, 0)
             .setShadowLayer(dpf2(4f), 0, 0)
             .setStrokeWidth(dpf2(2 / 3f), dpf2(2 / 3f))
@@ -245,7 +245,7 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
                     final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
-                    if (com.dazewell.gram.helpers.InterfaceStyleController.applyButtons()) {
+                    if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                         if (frostedSourceAvailable && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(currentAccount, resourcesProvider)) {
                             return Theme.multAlpha(colorBg, xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha());
                         }
@@ -254,9 +254,9 @@ public class BlurredBackgroundProviderImpl {
                     final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
                     return Theme.multAlpha(colorBg, alpha);
                 })
-                .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x17FFFFFF : 0x17000000))
-                .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x17FFFFFF : 0x17000000))
-                .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x04FFFFFF : 0x11000000))
+                .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x17FFFFFF : 0x17000000))
+                .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x17FFFFFF : 0x17000000))
+                .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x04FFFFFF : 0x11000000))
                 .setShadowLayer(dpf2(2), 0, dpf2(1 / 3f))
                 .setStrokeWidth(dpf2(0.4f), dpf2(0.4f))
                 .build();
@@ -300,7 +300,7 @@ public class BlurredBackgroundProviderImpl {
                     // NagramX: the gift note sheet's input panel is the chat composer under another name,
                     // so it frosts at the Blur strength slider under MD3 Composer (dazewell's call on #671,
                     // not Buttons); opaque otherwise, same as the non-MD3 "blur disabled" branch below.
-                    if (com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()) {
+                    if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                         final int colorBg = Theme.getColor(Theme.key_chat_messagePanelBackground, r);
                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(resourcesProvider)) {
                             return Theme.multAlpha(colorBg, xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha());
@@ -315,9 +315,9 @@ public class BlurredBackgroundProviderImpl {
                     final int colorBg = Theme.getColor(Theme.key_chat_messagePanelBackground, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
-                .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyComposer() ? 0 : (isDark ? 0x28FFFFFF : 0xFFFFFFFF))
-                .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyComposer() ? 0 : (isDark ? 0x14FFFFFF : 0xFFFFFFFF))
-                .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyComposer() ? 0 : (isDark ? 0 : 0x20000000))
+                .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x28FFFFFF : 0xFFFFFFFF))
+                .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x14FFFFFF : 0xFFFFFFFF))
+                .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0 : 0x20000000))
                 //.setShadowLayer(dpf2(10 / 3f), 0, dpf2(2 / 3f))
                 .setStrokeWidth(dpf2(0.5f), dpf2(0.5f))
                 .build();
@@ -389,7 +389,7 @@ public class BlurredBackgroundProviderImpl {
             }
                 .setBackgroundColor((r, isDark) -> {
                     // NagramX: MD3 keeps the pre-Glass theme colour instead of the glass target tint.
-                    final boolean md3Header = flatMd3Chrome && com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader();
+                    final boolean md3Header = flatMd3Chrome && com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
                     if (md3Header && solidHeaderActionBar != null && !solidHeaderActionBar.isActionModeShowed() && com.dazewell.gram.helpers.InterfaceStyleSolidHeader.chatHeader()) {
                         return com.dazewell.gram.helpers.InterfaceStyleSolidHeader.chatHeaderSurface(Theme.getColor(isDark ? Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r));
                     }
@@ -405,9 +405,9 @@ public class BlurredBackgroundProviderImpl {
                     final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
-                .setStrokeColorTop((r, isDark) -> flatMd3Chrome && com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader() ? 0 : (isDark ? 0x20FFFFFF : 0xFFFFFFFF))
-                .setStrokeColorBottom((r, isDark) -> flatMd3Chrome && com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader() ? 0 : (isDark ? 0x14FFFFFF : 0xFFFFFFFF))
-                .setShadowColor((r, isDark) -> flatMd3Chrome && com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader() ? 0 : (isDark ? 0 : 0x20000000))
+                .setStrokeColorTop((r, isDark) -> flatMd3Chrome && com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x20FFFFFF : 0xFFFFFFFF))
+                .setStrokeColorBottom((r, isDark) -> flatMd3Chrome && com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x14FFFFFF : 0xFFFFFFFF))
+                .setShadowColor((r, isDark) -> flatMd3Chrome && com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0 : 0x20000000))
                 //.setShadowLayer(dpf2(10 / 3f), 0, dpf2(2 / 3f))
                 .setStrokeWidth(dpf2(0.55f), dpf2(0.55f))
                 .build();
@@ -426,7 +426,7 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider simpleActionBar(int currentAccount, Theme.ResourcesProvider resourcesProvider, boolean frostedSourceAvailable) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
-                if (com.dazewell.gram.helpers.InterfaceStyleController.applyButtons()) {
+                if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                     final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                     if (frostedSourceAvailable && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(currentAccount, resourcesProvider)) {
                         return Theme.multAlpha(colorBg, xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha());
@@ -438,9 +438,9 @@ public class BlurredBackgroundProviderImpl {
                 final int colorTarget = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })
-            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x20FFFFFF : 0xFFFFFFFF))
-            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x14FFFFFF : 0xFFFFFFFF))
-            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0 : 0x16333333))
+            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x20FFFFFF : 0xFFFFFFFF))
+            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x14FFFFFF : 0xFFFFFFFF))
+            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0 : 0x16333333))
             .setShadowLayer(dpf2(24 / 3f), 0, dpf2(7f / 3f))
             .setStrokeWidth(dpf2(0.55f), dpf2(0.55f))
             .build();
@@ -452,7 +452,7 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider frostedSheet(int currentAccount, Theme.ResourcesProvider resourcesProvider, boolean frostedSourceAvailable) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
-                if (com.dazewell.gram.helpers.InterfaceStyleController.applyButtons()) {
+                if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                     final int colorBg = Theme.getColor(Theme.key_dialogBackground, r);
                     if (frostedSourceAvailable && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(currentAccount, resourcesProvider)) {
                         return Theme.multAlpha(colorBg, xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha());
@@ -461,9 +461,9 @@ public class BlurredBackgroundProviderImpl {
                 }
                 return Theme.multAlpha(Theme.getColor(Theme.key_dialogBackground, r), isDark ? 0.82f : 0.78f);
             })
-            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x20FFFFFF : 0xFFFFFFFF))
+            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x20FFFFFF : 0xFFFFFFFF))
             .setStrokeColorBottom(0, 0)
-            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0 : 0x16333333))
+            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0 : 0x16333333))
             .setShadowLayer(dpf2(24 / 3f), 0, -dpf2(2f / 3f))
             .setStrokeWidth(dpf2(0.55f), 0)
             .build();
@@ -479,7 +479,7 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 // NagramX: the tag/search strip is visually part of the chat header surface.
-                final boolean md3Header = com.dazewell.gram.helpers.InterfaceStyleController.applyChatHeader();
+                final boolean md3Header = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
                 if (md3Header && frostedSourceAvailable && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(currentAccount, resourcesProvider)) {
                     return Theme.multAlpha(Theme.getColor(isDark ? Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha());
                 }
@@ -519,7 +519,7 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final int colorBg = Theme.getColor(Theme.key_undo_background, r);
-                if (com.dazewell.gram.helpers.InterfaceStyleController.applyButtons()) {
+                if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                     // NagramX: opaque bar under MD3 Buttons; still follows the Blur strength slider when chat blur is on
                     if (!LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR)) {
                         return ColorUtils.setAlphaComponent(colorBg, 255);
@@ -564,7 +564,7 @@ public class BlurredBackgroundProviderImpl {
     // dialogsTopPanel/chatHeaderPanel: topPanel has ~10 unrelated callers (Calls/topics banners, profile
     // shared media, bookmarks, attach audio, SelectAudioAlert) that must keep the plain glass look.
     public static BlurredBackgroundProvider sheetCaptionInput(int currentAccount, Theme.ResourcesProvider resourcesProvider, boolean frostedSourceAvailable) {
-        if (!com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()) {
+        if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             return inputFieldDialogActivity(resourcesProvider);
         }
         return com.dazewell.gram.composer.ComposerMd3Surface.sheetCaptionProvider(currentAccount, resourcesProvider, frostedSourceAvailable);
@@ -573,7 +573,7 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider inputFieldShareAlert(int currentAccount, Theme.ResourcesProvider resourcesProvider, boolean frostedSourceAvailable) {
         // NagramX (#interface-style): gated in place, not an overload - every caller here is one of
         // ShareAlert's own floating islands (caption, picker-bottom row, timestamp row), none shared elsewhere.
-        if (com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()) {
+        if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             return com.dazewell.gram.composer.ComposerMd3Surface.sheetCaptionProvider(currentAccount, resourcesProvider, frostedSourceAvailable);
         }
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
@@ -619,7 +619,7 @@ public class BlurredBackgroundProviderImpl {
     // callers (delete button, cover-edit, mute button, poll-attach controls, the paint tool's own sub-toolbar,
     // the poll-mode back button) keep the unconverted Glass look.
     public static BlurredBackgroundProvider photoViewerComposer(int currentAccount, Theme.ResourcesProvider resourcesProvider) {
-        if (!com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()) {
+        if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             return photoViewer(resourcesProvider);
         }
         final boolean frosted = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
@@ -641,7 +641,7 @@ public class BlurredBackgroundProviderImpl {
     // there would newly show as a ring around the button, so MD3 only drops the stroke; the fill stays the
     // same hard-coded-transparent return as photoViewer() above.
     public static BlurredBackgroundProvider photoViewerSendButtonRing(Theme.ResourcesProvider resourcesProvider) {
-        if (!com.dazewell.gram.helpers.InterfaceStyleController.applyComposer()) {
+        if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             return photoViewer(resourcesProvider);
         }
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
@@ -656,14 +656,14 @@ public class BlurredBackgroundProviderImpl {
                 // NagramX: this confirm pill (Name colour, Premium preview, the gift-selection confirm
                 // pill) is a button, not a panel, so under MD3 Buttons it goes fully opaque like
                 // Md3ButtonColorProvider rather than frosting.
-                if (com.dazewell.gram.helpers.InterfaceStyleController.applyButtons()) {
+                if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                     return ColorUtils.setAlphaComponent(colorBg, 255);
                 }
                 return Theme.multAlpha(colorBg, 0.78f);
             })
-            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x20FFFFFF : 0xFFFFFFFF))
-            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x20FFFFFF : 0))
-            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x04FFFFFF : 0x48000000))
+            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x20FFFFFF : 0xFFFFFFFF))
+            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x20FFFFFF : 0))
+            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x04FFFFFF : 0x48000000))
             .setShadowLayer(dpf2(2 / 3f), 0, 0)
             .setStrokeWidth(dpf2(0.67f), dpf2(0.67f))
             .build();
@@ -675,8 +675,8 @@ public class BlurredBackgroundProviderImpl {
             // (windowBackgroundWhite, ResaleGiftsFragment's iBlur3SourceColor), nearly the same colour as
             // the screen behind them, so flat under MD3 Buttons drops only the rim, keeping the shadow
             // as their one visible edge, like messageMenuBackground/scrimMenuBackground.
-            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x28FFFFFF : 0))
-            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : (isDark ? 0x14FFFFFF : 0))
+            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x28FFFFFF : 0))
+            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x14FFFFFF : 0))
             .setShadowColor(0x30000000, 0x04FFFFFF)
             .setShadowLayer(dpf2(12 / 3f), 0, dpf2(1 / 3f))
             .setStrokeWidth(dpf2(0.4f), dpf2(0.4f))

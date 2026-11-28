@@ -365,7 +365,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabletLayout = false;
 
         // NagramX: snapshot the setting for this rebuilt navigation view; the toggle rebuilds the activity.
-        md3BottomNavigation = com.dazewell.gram.helpers.InterfaceStyleController.applyBottomNavigation();
+        md3BottomNavigation = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
         roundedBottomNavigation = com.dazewell.gram.helpers.InterfaceStyleController.roundedBottomNavigation();
         final boolean compact = MainTabsHelper.isMainTabsHideTitleStyle();
         final int mainTabsMargin = MainTabsHelper.getMainTabsMargin();

@@ -79,17 +79,17 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             iBlur3ColorProviderTabs = new BlurredBackgroundColorProviderThemed(null, Theme.key_dialogBackground) {
                 @Override
                 public int getStrokeColorTop() {
-                    return com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : isDark() ? 0x06FFFFFF : 0x11000000; // NagramX: flat under MD3 Buttons
+                    return com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : isDark() ? 0x06FFFFFF : 0x11000000; // NagramX: flat under MD3 Buttons
                 }
 
                 @Override
                 public int getStrokeColorBottom() {
-                    return com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : isDark() ? 0x11FFFFFF : 0x20000000; // NagramX: flat under MD3 Buttons
+                    return com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : isDark() ? 0x11FFFFFF : 0x20000000; // NagramX: flat under MD3 Buttons
                 }
 
                 @Override
                 public int getShadowColor() {
-                    return com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : isDark() ? 0x04FFFFFF : 0x20000000; // NagramX: flat under MD3 Buttons
+                    return com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : isDark() ? 0x04FFFFFF : 0x20000000; // NagramX: flat under MD3 Buttons
                 }
             };
             iBlur3SourceColor = new GlassSourceColor();

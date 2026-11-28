@@ -18,27 +18,12 @@ public class InterfaceStyleController {
         return !(LiteMode.isLiquidGlassSupported() && LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS));
     }
 
-    public static boolean applyChatHeader() {
-        return isMaterialDesign3() && NaConfig.INSTANCE.getInterfaceStyleApplyChatHeader().Bool();
-    }
-
-    public static boolean applyChatListTopBar() {
-        return isMaterialDesign3() && NaConfig.INSTANCE.getInterfaceStyleApplyChatListTopBar().Bool();
-    }
-
-    public static boolean applyButtons() {
-        return isMaterialDesign3() && NaConfig.INSTANCE.getInterfaceStyleApplyButtons().Bool();
-    }
-
+    // Gates only the docked layout; the MD3 composer itself follows isMaterialDesign3().
     public static final boolean COMPOSER_STYLE_AVAILABLE = true;
-
-    public static boolean applyComposer() {
-        return COMPOSER_STYLE_AVAILABLE && isMaterialDesign3() && NaConfig.INSTANCE.getInterfaceStyleApplyComposer().Bool();
-    }
 
     // The MD3 composer as a flat full-width panel on the bottom edge and the keyboard, instead of a floating island.
     public static boolean dockedComposer() {
-        return applyComposer() && NaConfig.INSTANCE.getComposerLayoutStyle().Int() == COMPOSER_STYLE_DOCKED;
+        return COMPOSER_STYLE_AVAILABLE && isMaterialDesign3() && NaConfig.INSTANCE.getComposerLayoutStyle().Int() == COMPOSER_STYLE_DOCKED;
     }
 
     public static final int COMPOSER_STYLE_FLOATING = 0;
@@ -62,13 +47,9 @@ public class InterfaceStyleController {
         return sendPlacement() == SEND_PLACEMENT_FIELD;
     }
 
-    public static boolean applyBottomNavigation() {
-        return isMaterialDesign3() && NaConfig.INSTANCE.getInterfaceStyleApplyBottomNavigation().Bool();
-    }
-
     // A stadium panel whose selected highlight covers the whole tab, label included.
     public static boolean roundedBottomNavigation() {
-        return applyBottomNavigation() && NaConfig.INSTANCE.getInterfaceStyleRoundedNavigation().Bool();
+        return isMaterialDesign3() && NaConfig.INSTANCE.getInterfaceStyleRoundedNavigation().Bool();
     }
 
     // Solid Classic/Day chat header and chat-list top bar, rendered by InterfaceStyleSolidHeader.
@@ -78,7 +59,7 @@ public class InterfaceStyleController {
         if (strokeStyle) {
             return FILTER_TAB_SELECTOR_ALPHA_STROKE;
         }
-        return applyChatListTopBar() ? FILTER_TAB_SELECTOR_ALPHA_MD3 : FILTER_TAB_SELECTOR_ALPHA_LEGACY;
+        return isMaterialDesign3() ? FILTER_TAB_SELECTOR_ALPHA_MD3 : FILTER_TAB_SELECTOR_ALPHA_LEGACY;
     }
 
     private static final float PANEL_DIVIDER_ON_SURFACE_BLEND = 0.12f;

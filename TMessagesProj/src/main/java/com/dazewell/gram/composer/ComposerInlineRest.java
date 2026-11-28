@@ -233,7 +233,7 @@ public final class ComposerInlineRest {
     // The scale a Glass column columnDp tall is drawn at while the field stops at it; 1 elsewhere. MD3 keeps its 44dp
     // slot and its own inset. A recording or review panel owning the row draws it full size (callers check that).
     private float besideScale(int columnDp) {
-        return fieldStopsAtColumn() && columnDp > 0 && !InterfaceStyleController.applyComposer()
+        return fieldStopsAtColumn() && columnDp > 0 && !InterfaceStyleController.isMaterialDesign3()
                 ? (float) ComposerGeometry.GLASS_BESIDE_DISC / columnDp : 1f;
     }
 
@@ -326,7 +326,7 @@ public final class ComposerInlineRest {
 
     public float md3RestFraction(@Nullable TextView field) {
         // Large input text keeps the original surfaces rather than spilling out of a compact field.
-        return InterfaceStyleController.applyComposer() && toolsRowShown() && !crowded && field != null
+        return InterfaceStyleController.isMaterialDesign3() && toolsRowShown() && !crowded && field != null
                 && md3RestHeightPx(field) <= dp(MD3_REST_HEIGHT) ? 1f - progress : 0f;
     }
 

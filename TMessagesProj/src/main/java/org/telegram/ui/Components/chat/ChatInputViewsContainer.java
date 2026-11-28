@@ -155,7 +155,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     private int currentBlurredHeight;
     private int composerRadius(int radius) {
-        return flatComposer && com.dazewell.gram.helpers.InterfaceStyleController.applyComposer() ? 0 : dp(radius);
+        return flatComposer && com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : dp(radius);
     }
 
     private void checkBlurredHeight(boolean force) {

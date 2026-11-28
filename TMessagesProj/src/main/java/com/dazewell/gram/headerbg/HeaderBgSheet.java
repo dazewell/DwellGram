@@ -60,23 +60,22 @@ public final class HeaderBgSheet {
         if (fragment == null || fragment.getParentActivity() == null) {
             return;
         }
-        if (!InterfaceStyleController.applyChatHeader()) {
+        if (!InterfaceStyleController.isMaterialDesign3()) {
             showUnavailable(fragment);
             return;
         }
         new HeaderBgSheet.Editor(fragment).show();
     }
 
-    // Glass, or MD3 with the chat header left out: explain and link to the switch that fixes it.
+    // Glass only: explain and link to the switch that fixes it.
     private static void showUnavailable(ChatActivity fragment) {
         Context context = fragment.getParentActivity();
         Theme.ResourcesProvider rp = fragment.getResourceProvider();
-        boolean md3 = InterfaceStyleController.isMaterialDesign3();
         LinearLayout content = newContent(context);
         addTitle(content, rp);
 
         TextView info = new TextView(context);
-        info.setText(getString(md3 ? R.string.HeaderBackgroundApplyOffInfo : R.string.HeaderBackgroundGlassInfo));
+        info.setText(getString(R.string.HeaderBackgroundGlassInfo));
         info.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp));
         info.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         info.setLineSpacing(dp(2), 1f);
@@ -88,7 +87,7 @@ public final class HeaderBgSheet {
         open.setBackground(Theme.getSelectorDrawable(false, rp));
         open.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4, rp));
         open.setText(getString(R.string.HeaderBackgroundOpenSettings), false);
-        String row = md3 ? NaConfig.INSTANCE.getInterfaceStyleApplyChatHeader().getKey() : com.dazewell.gram.ui.InterfaceStyleActivity.ROW_KEY_STYLE;
+        String row = com.dazewell.gram.ui.InterfaceStyleActivity.ROW_KEY_STYLE;
         open.setOnClickListener(v -> {
             if (sheet[0] != null) {
                 sheet[0].dismiss();

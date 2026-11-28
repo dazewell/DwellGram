@@ -275,7 +275,7 @@ public class PinnedPlayerRow extends FrameLayout {
             setBackground(Theme.getSelectorDrawable(false));
             // The strip's own performLongClick already gives the long-press haptic.
             setHapticFeedbackEnabled(false);
-            final int left = InterfaceStyleController.applyChatHeader() ? 6 : 13;
+            final int left = InterfaceStyleController.isMaterialDesign3() ? 6 : 13;
 
             labelView = new SimpleTextView(context);
             labelView.setTextSize(12);

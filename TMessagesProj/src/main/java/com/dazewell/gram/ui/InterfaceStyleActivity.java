@@ -53,8 +53,8 @@ import com.dazewell.gram.helpers.InterfaceStyleController;
 
 /**
  * N-Settings -> General -> Interface style. The look-and-feel options moved here from General, which keeps a pointer.
- * The rows are rebuilt in one place, {@link #rebuildRows()}, because the MD3 block, the composer row, the rounded
- * navigation row, the classic-day row and the main tabs rows all come and go with other settings.
+ * The rows are rebuilt in one place, {@link #rebuildRows()}, because the rounded navigation row, the classic-day
+ * row and the main tabs rows all come and go with other settings.
  */
 public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
 
@@ -79,14 +79,7 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell blurStrengthRow = bind(new ConfigCellCustom(NaConfig.INSTANCE.getInterfaceStyleBlurStrength().getKey(), ConfigCellCustom.CUSTOM_ITEM_InterfaceStyleSlider, false));
     private final AbstractConfigCell blurStrengthInfoRow = bind(new ConfigCellCustom(null, CellGroup.ITEM_TYPE_TEXT, false));
 
-    private final AbstractConfigCell headerApplyTo = bind(new ConfigCellHeader(getString(R.string.InterfaceStyleApplyToHeader)));
-    private final AbstractConfigCell applyChatHeaderRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getInterfaceStyleApplyChatHeader(), getString(R.string.InterfaceStyleApplyChatHeaderInfo)));
-    private final AbstractConfigCell applyChatListTopBarRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getInterfaceStyleApplyChatListTopBar(), getString(R.string.InterfaceStyleApplyChatListTopBarInfo)));
-    private final AbstractConfigCell applyButtonsRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getInterfaceStyleApplyButtons(), getString(R.string.InterfaceStyleApplyButtonsInfo)));
-    private final AbstractConfigCell applyComposerRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getInterfaceStyleApplyComposer(), getString(R.string.InterfaceStyleApplyComposerInfo)));
-    private final AbstractConfigCell applyBottomNavigationRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getInterfaceStyleApplyBottomNavigation(), getString(R.string.InterfaceStyleApplyBottomNavigationInfo)));
     private final AbstractConfigCell roundedNavigationRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getInterfaceStyleRoundedNavigation(), getString(R.string.InterfaceStyleRoundedNavigationInfo)));
-    private final AbstractConfigCell dividerApplyTo = bind(new ConfigCellDivider());
 
     private final AbstractConfigCell headerPanelColors = bind(new ConfigCellHeader(getString(R.string.InterfaceStylePanelColorsHeader)));
     private final AbstractConfigCell matchClassicDayHeaderRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getInterfaceStyleMatchClassicDayHeader(), getString(R.string.InterfaceStyleMatchClassicDayHeaderInfo)));
@@ -167,15 +160,9 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
 
     // The rows that were on this page before the move: every click on them is refused while power saving blocks the style
     private final Set<AbstractConfigCell> powerSaverGatedRows = new HashSet<>(Arrays.asList(
-            liquidGlassRow, materialDesign3Row, applyChatHeaderRow, applyChatListTopBarRow, applyButtonsRow, applyComposerRow,
-            applyBottomNavigationRow, roundedNavigationRow, matchClassicDayHeaderRow));
+            liquidGlassRow, materialDesign3Row, roundedNavigationRow, matchClassicDayHeaderRow));
     // The keys whose change repaints the whole interface; the rest below are the keys that came over from General
     private final Set<String> styleKeys = new HashSet<>(Arrays.asList(
-            NaConfig.INSTANCE.getInterfaceStyleApplyChatHeader().getKey(),
-            NaConfig.INSTANCE.getInterfaceStyleApplyChatListTopBar().getKey(),
-            NaConfig.INSTANCE.getInterfaceStyleApplyButtons().getKey(),
-            NaConfig.INSTANCE.getInterfaceStyleApplyComposer().getKey(),
-            NaConfig.INSTANCE.getInterfaceStyleApplyBottomNavigation().getKey(),
             NaConfig.INSTANCE.getInterfaceStyleRoundedNavigation().getKey(),
             NaConfig.INSTANCE.getInterfaceStyleMatchClassicDayHeader().getKey()));
 
@@ -337,24 +324,10 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
         rows.add(blurStrengthRow);
         rows.add(blurStrengthInfoRow);
 
-        if (md3) {
-            rows.add(headerApplyTo);
-            rows.add(applyChatHeaderRow);
-            rows.add(applyChatListTopBarRow);
-            rows.add(applyButtonsRow);
-            if (InterfaceStyleController.COMPOSER_STYLE_AVAILABLE) {
-                rows.add(applyComposerRow);
-            }
-            rows.add(applyBottomNavigationRow);
-            if (NaConfig.INSTANCE.getInterfaceStyleApplyBottomNavigation().Bool()) {
-                rows.add(roundedNavigationRow);
-            }
-            rows.add(dividerApplyTo);
-            if (InterfaceStyleController.MATCH_CLASSIC_DAY_HEADER_AVAILABLE && isClassicOrDayTheme()) {
-                rows.add(headerPanelColors);
-                rows.add(matchClassicDayHeaderRow);
-                rows.add(dividerPanelColors);
-            }
+        if (md3 && InterfaceStyleController.MATCH_CLASSIC_DAY_HEADER_AVAILABLE && isClassicOrDayTheme()) {
+            rows.add(headerPanelColors);
+            rows.add(matchClassicDayHeaderRow);
+            rows.add(dividerPanelColors);
         }
 
         rows.add(headerAppearance);
@@ -381,6 +354,9 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
             rows.add(mainTabsPreviewRow);
             rows.add(hideTitlesRow);
             rows.add(hideContactsRow);
+            if (md3) {
+                rows.add(roundedNavigationRow);
+            }
         }
         rows.add(hideBottomNavigationBarRow);
         rows.add(dividerMainTabs);
@@ -400,11 +376,6 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
     private void onSettingChanged(String key) {
         if (styleKeys.contains(key)) {
             reloadInterfaceStyle();
-            if (key.equals(NaConfig.INSTANCE.getInterfaceStyleMatchClassicDayHeader().getKey())
-                    && !NaConfig.INSTANCE.getInterfaceStyleApplyChatHeader().Bool()
-                    && !NaConfig.INSTANCE.getInterfaceStyleApplyChatListTopBar().Bool()) {
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.InterfaceStyleMatchClassicDayHeaderNoTarget)).show();
-            }
         } else if (key.equals(NekoConfig.actionBarDecoration.getKey())
                 || key.equals(NaConfig.INSTANCE.getHideDividers().getKey())
                 || key.equals(NaConfig.INSTANCE.getIconReplacements().getKey())

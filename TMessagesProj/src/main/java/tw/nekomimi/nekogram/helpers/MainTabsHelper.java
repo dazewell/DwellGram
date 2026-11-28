@@ -101,14 +101,14 @@ public final class MainTabsHelper {
     }
 
     public static int getMainTabsHeight() {
-        if (com.dazewell.gram.helpers.InterfaceStyleController.applyBottomNavigation()) {
+        if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             return isMainTabsHideTitleStyle() ? MD3_NAVIGATION_HEIGHT_COMPACT : MD3_NAVIGATION_HEIGHT;
         }
         return isMainTabsHideTitleStyle() ? FILTER_TABS_HEIGHT : MAIN_TABS_HEIGHT;
     }
 
     public static int getMainTabsMargin() {
-        if (com.dazewell.gram.helpers.InterfaceStyleController.applyBottomNavigation()) {
+        if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             return MD3_NAVIGATION_LIFT;
         }
         return isMainTabsHideTitleStyle() ? MAIN_TABS_MARGIN_COMPACT : MAIN_TABS_MARGIN;
@@ -143,7 +143,7 @@ public final class MainTabsHelper {
     }
 
     public static int getTabsViewWidth() {
-        if (com.dazewell.gram.helpers.InterfaceStyleController.applyBottomNavigation()) {
+        if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             return -1;
         }
         return TAB_WIDTH * getFragmentsCount() + (getMainTabsMargin() + TAB_PADDING) * 2;

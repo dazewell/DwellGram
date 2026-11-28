@@ -633,12 +633,12 @@ public class StatisticActivity extends BaseFragment implements NotificationCente
         tabsView.setMaxWidth(AndroidUtilities.dp(344.0f));
         tabsView.setClipChildren(false);
 
-        // NagramX: Apply to -> Bottom navigation (#interface-style) - the same three-way indicator
+        // NagramX: MD3 bottom navigation (#interface-style) - the same three-way indicator
         // MainTabsActivity gives the real tabs: Rounded's whole-tab sliding highlight (this bar reuses
         // MainTabsLayout/ViewPagerFixed directly, see setRoundedNavigation/updateRoundedSelector below),
         // else the MD3 indicator, else unchanged Glass.
         roundedBottomNavigation = com.dazewell.gram.helpers.InterfaceStyleController.roundedBottomNavigation();
-        final boolean md3BottomNavigation = com.dazewell.gram.helpers.InterfaceStyleController.applyBottomNavigation();
+        final boolean md3BottomNavigation = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
         final int navigationIndicator = roundedBottomNavigation ? GlassTabView.NAVIGATION_INDICATOR_ROUNDED : md3BottomNavigation ? GlassTabView.NAVIGATION_INDICATOR_MD3 : GlassTabView.NAVIGATION_INDICATOR_GLASS;
         tabsView.setRoundedNavigation(roundedBottomNavigation);
         // NagramX: the real nav's MD3 highlight height formula (MainTabsHelper.getRoundedNavigationIndicatorHeight())
@@ -968,7 +968,7 @@ public class StatisticActivity extends BaseFragment implements NotificationCente
             recyclerListView.setVisibility(View.VISIBLE);
         }
         BlurredBackgroundDrawable tabsViewBackground = getBaseSimpleGlass().factory
-            .create(tabsView, BlurredBackgroundProviderImpl.sheetTabsBottomNavigation(currentAccount, resourceProvider)); // NagramX: follows Apply to -> Bottom navigation (#interface-style); shape stays this bar's own
+            .create(tabsView, BlurredBackgroundProviderImpl.sheetTabsBottomNavigation(currentAccount, resourceProvider)); // NagramX: follows MD3 bottom navigation (#interface-style); shape stays this bar's own
         tabsViewBackground.setRadius(AndroidUtilities.dp(28.0f));
         tabsViewBackground.setPadding(AndroidUtilities.dp(7.666f));
         tabsView.setBackground(tabsViewBackground);

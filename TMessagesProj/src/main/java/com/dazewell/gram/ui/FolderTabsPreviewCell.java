@@ -104,7 +104,7 @@ public class FolderTabsPreviewCell extends FrameLayout {
     }
 
     public void update() {
-        final boolean flat = InterfaceStyleController.applyChatListTopBar();
+        final boolean flat = InterfaceStyleController.isMaterialDesign3();
 
         setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
 

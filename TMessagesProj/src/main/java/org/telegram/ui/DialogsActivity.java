@@ -595,7 +595,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     // NagramX: every MD3 chat-list top row shares one opaque surface color.
     private int getDialogsTopSurfaceColorKey() {
-        return com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar()
+        return com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()
             ? com.dazewell.gram.helpers.InterfaceStyleSolidHeader.chatListSurfaceKey(Theme.key_actionBarDefault, folderId != 0 || communityId != 0)
             : Theme.key_windowBackgroundWhite;
     }
@@ -953,7 +953,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             // NagramX: paint one MD3 surface above scrolling rows and below all top controls.
             if (!naxTopSurfaceDrawn
-                    && com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar()
+                    && com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()
                     && (child == searchTabsAndFiltersLayout || child == filterTabsView || child == actionBar
                     || child == fragmentSearchField || child == topPanelLayout)) {
                 naxTopSurfaceDrawn = true;
@@ -1110,7 +1110,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 blurBounds.set(0, top, getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                 if (searchAnimationProgress < 0) {
-                    if (!com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar()) {
+                    if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                         drawBlurRect(canvas, 0, blurBounds, searchAnimationProgress == 1f ? actionBarSearchPaint : actionBarDefaultPaint, true);
                     }
                 }
@@ -1119,7 +1119,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (searchIsShowed || !searchWasFullyShowed) {
                     } else {
                         blurBounds.set(0, top, getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
-                        if (!com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar()) {
+                        if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                             drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
                         }
                     }
@@ -1131,12 +1131,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (progressToActionMode > 0) {
                     actionBarSearchPaint.setColor(getDialogsTopSurfaceColor());
                     blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
-                    if (!com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar()) {
+                    if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                         drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
                     }
                 } else {
                     blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
-                    if (!com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar()) {
+                    if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                         drawBlurRect(canvas, 0, blurBounds, actionBarDefaultPaint, true);
                     }
                 }
@@ -1187,7 +1187,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             updateContextViewPosition();
             updateStoriesViewAlpha(storiesAlpha);
             super.dispatchDraw(canvas);
-            if (!com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar()) {
+            if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                 drawHeaderShadow(canvas, top + actionBarHeight);
             }
 
@@ -3605,7 +3605,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 actionBar.setTitle(actionBarTitleNax = getString(R.string.SelectChat));
             }
             // NagramX: the MD3 top surface is painted under the bar by the content view, so an opaque bar would hide it
-            if (!com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar()) {
+            if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                 ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite, getResourceProvider());
             }
             actionBar.setOnLongClickListener(v -> {
@@ -4876,7 +4876,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         // NagramX: flat MD3 bars are opaque and should not inherit the floating-card fade.
-        final boolean naxFlatChatListTopBar = com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar();
+        final boolean naxFlatChatListTopBar = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
         topBubblesFadeView = new DialogsActivityTopBubblesFadeView(context);
         topBubblesFadeView.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         topBubblesFadeView.setVisibility(naxFlatChatListTopBar ? View.GONE : View.VISIBLE);
@@ -5049,7 +5049,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             chatInputViewsContainer.setClipChildren(false);
             chatInputViewsContainer.setWindowInsetsProvider(windowInsetsStateHolder);
             // NagramX (#interface-style): the forward picker's comment field follows the attach sheet's
-            // caption island under Apply to Composer - same gated provider, same frost recipe.
+            // caption island under MD3 - same gated provider, same frost recipe.
             chatInputViewsContainer.setInputIslandBubbleDrawable(
                 iBlur3FactoryLiquidGlass.create(chatInputViewsContainer, BlurredBackgroundProviderImpl.sheetCaptionInput(currentAccount, resourceProvider, iBlur3SourceGlassFrosted != null)));
             chatInputViewsContainer.setUnderKeyboardBackgroundDrawable(
@@ -5336,7 +5336,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 filterTabsViewBackground.setPadding(dp(6.666f));
                 filterTabsView.setBlurredBackground(filterTabsViewBackground);
             }
-            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36 + 7 + 7, Gravity.TOP, com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar() ? 0 : 4, 0, com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar() ? 0 : 4, 0));
+            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36 + 7 + 7, Gravity.TOP, com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : 4, 0, com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : 4, 0));
         }
 
         // NagramX: MD3 keeps the field's rounded control fill; the parent owns the outer surface.
@@ -14287,7 +14287,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private void checkUi_searchFieldStyle() {
         // NagramX: MD3 keeps the rounded field fill visible in normal and Search modes.
         fragmentSearchField.setBlurredBackgroundVisibility(
-            com.dazewell.gram.helpers.InterfaceStyleController.applyChatListTopBar()
+            com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()
                 ? 0f
                 : animatorSearchVisible.getFloatValue()
         );

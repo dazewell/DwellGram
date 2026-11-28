@@ -1222,10 +1222,10 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
 
             glassTabView = GlassTabView.createAttachTab(context, resourcesProvider);
             addView(glassTabView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-            // NagramX: Apply to -> Bottom navigation (#interface-style) - the same three-way indicator
+            // NagramX: MD3 bottom navigation (#interface-style) - the same three-way indicator
             // MainTabsActivity gives the real tabs; AttachRoundedSelector draws Rounded's whole-tab highlight,
             // so this tab draws none of its own under that mode (GlassTabView skips NAVIGATION_INDICATOR_ROUNDED).
-            glassTabView.setNavigationIndicator(roundedBottomNavigationForAttach ? GlassTabView.NAVIGATION_INDICATOR_ROUNDED : com.dazewell.gram.helpers.InterfaceStyleController.applyBottomNavigation() ? GlassTabView.NAVIGATION_INDICATOR_MD3 : GlassTabView.NAVIGATION_INDICATOR_GLASS);
+            glassTabView.setNavigationIndicator(roundedBottomNavigationForAttach ? GlassTabView.NAVIGATION_INDICATOR_ROUNDED : com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? GlassTabView.NAVIGATION_INDICATOR_MD3 : GlassTabView.NAVIGATION_INDICATOR_GLASS);
         }
 
         void updateCheckedState(boolean animate) {
@@ -1272,8 +1272,8 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                 }
             });
             addView(glassTabView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-            // NagramX: Apply to -> Bottom navigation (#interface-style) - same indicator match as AttachButton above.
-            glassTabView.setNavigationIndicator(roundedBottomNavigationForAttach ? GlassTabView.NAVIGATION_INDICATOR_ROUNDED : com.dazewell.gram.helpers.InterfaceStyleController.applyBottomNavigation() ? GlassTabView.NAVIGATION_INDICATOR_MD3 : GlassTabView.NAVIGATION_INDICATOR_GLASS);
+            // NagramX: MD3 bottom navigation (#interface-style) - same indicator match as AttachButton above.
+            glassTabView.setNavigationIndicator(roundedBottomNavigationForAttach ? GlassTabView.NAVIGATION_INDICATOR_ROUNDED : com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? GlassTabView.NAVIGATION_INDICATOR_MD3 : GlassTabView.NAVIGATION_INDICATOR_GLASS);
         }
 
         @Override
@@ -2793,7 +2793,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
 
         containerView.addView(bottomFadeView, LayoutHelper.createFrameMatchParent());
 
-        // NagramX: follows Apply to -> Bottom navigation (#interface-style); shape stays this sheet's own.
+        // NagramX: follows MD3 bottom navigation (#interface-style); shape stays this sheet's own.
         BlurredBackgroundDrawable tabsViewBackground = iBlur3FactoryLiquidGlass.create(buttonsRecyclerViewWrapper, BlurredBackgroundProviderImpl.sheetTabsBottomNavigation(currentAccount, resourcesProvider));
         tabsViewBackground.setRadius(dp(56 / 2f));
         tabsViewBackground.setPadding(dp(7));
@@ -3117,7 +3117,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         };
         frameLayout2.addView(captionContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
-        // NagramX (#interface-style): caption islands match the chat composer's own MD3 frost under Apply to Composer.
+        // NagramX (#interface-style): caption islands match the chat composer's own MD3 frost under MD3.
         emojiViewChildBg = iBlur3FactoryFrostedLiquidGlass.create(sizeNotifierFrameLayout, BlurredBackgroundProviderImpl.sheetCaptionInput(currentAccount, resourcesProvider, iBlur3SourceGlassFrosted != null));
         emojiViewChildBg.enableInAppKeyboardOptimization();
         emojiViewChildBg.setRadius(dp(29), dp(29), 0, 0);
@@ -4223,7 +4223,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         }
 
         if (photoLayout != null) {
-            // NagramX (#interface-style): opaque pill under Apply to -> Buttons, never frosted.
+            // NagramX (#interface-style): opaque pill under MD3, never frosted.
             photoLayout.gridView.getFastScroll().applyBlurDrawables(iBlur3FactoryLiquidGlass, BlurredBackgroundProviderImpl.attachSheetPill(resourcesProvider));
         }
 
@@ -4239,9 +4239,9 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                     return //overridenWebviewBackgroundColor;
                              ColorUtils.blendARGB(colorTarget, overridenWebviewBackgroundColor, 0.75f);
                 }
-                // NagramX (#interface-style): flat header bar under Apply to -> Buttons, frosted only
+                // NagramX (#interface-style): flat header bar under MD3, frosted only
                 // when a frosted source exists (same signal sheetCaptionInput already uses on this class).
-                if (com.dazewell.gram.helpers.InterfaceStyleController.applyButtons()) {
+                if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                     if (iBlur3SourceGlassFrosted != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, r)) {
                         return Theme.multAlpha(colorTarget, xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha());
                     }
@@ -4250,13 +4250,13 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
 
                 return BlurredBackgroundProviderImpl.solveSrcColor(colorBg, colorTarget, alpha);
             })
-            .setStrokeColorTop((r, isDark) -> hasOverridenWebviewBackgroundColor || com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : isDark ? 0x28FFFFFF : 0xFFFFFFFF)
-            .setStrokeColorBottom((r, isDark) -> hasOverridenWebviewBackgroundColor || com.dazewell.gram.helpers.InterfaceStyleController.applyButtons() ? 0 : isDark ? 0x14FFFFFF : 0xFFFFFFFF)
+            .setStrokeColorTop((r, isDark) -> hasOverridenWebviewBackgroundColor || com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : isDark ? 0x28FFFFFF : 0xFFFFFFFF)
+            .setStrokeColorBottom((r, isDark) -> hasOverridenWebviewBackgroundColor || com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : isDark ? 0x14FFFFFF : 0xFFFFFFFF)
             .setShadowColor((r, isDark) -> {
                 if (hasOverridenWebviewBackgroundColor) {
                     return AndroidUtilities.computePerceivedBrightness(overridenWebviewBackgroundColor) > 0.72f ? 0x20000000 : 0x40FFFFFF;
                 }
-                if (com.dazewell.gram.helpers.InterfaceStyleController.applyButtons()) {
+                if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                     return 0;
                 }
                 return isDark ? 0 : 0x20000000;
