@@ -12,7 +12,7 @@ style enum: `InterfaceStyleController.isMaterialDesign3()` derives MD3 from the
 existing Liquid Glass setting and support gate
 (`InterfaceStyleController.java:17-18`). The page writes Liquid Glass with
 `LiteMode.toggleFlag(...)` and reloads the interface
-(`InterfaceStyleActivity.java:483-489`).
+(`InterfaceStyleActivity.java:454-460`).
 
 The shared Blur strength row is visible in both styles because composer glass
 already consumes it (`InterfaceStyleActivity.java:323-325,610-617`;
@@ -144,7 +144,7 @@ These factories have no gate. Their callers are what still looks like Glass:
   `CommunityEditActivity.java:163`). They are back-only bars over a hero
   avatar 36dp below the status bar, which a 56dp flat bar would cover, so under
   MD3 the back pill just loses its rim and shadow. The Recent actions bottom
-  bar uses `ComposerGlassProvider.channelButtons` (`ComposerGlassProvider.java:181`,
+  bar uses `ComposerGlassProvider.channelButtons` (`ComposerGlassProvider.java:191`,
   `ChannelAdminLogActivity.java:1494`). That bar is ROLE_BUTTON, opaque under
   Buttons, and keeps `bottomPanelChatActivity` otherwise. Using
   `chatHeaderPanel` rather than `chatHeaderSurface` is deliberate: Match Classic
@@ -517,8 +517,8 @@ statistics provider. The wrapper passes touches in the side gaps through to the
 list (`MainTabsActivity.java:438-448`). Liquid Glass keeps its stadium pill and
 tab geometry.
 
-Rounded navigation, an MD3 sub-toggle shown only while Bottom navigation is on
-(`InterfaceStyleActivity.java:350-352`; `InterfaceStyleController.java:43-46`),
+Rounded navigation, MD3's only sub-option, shown in Main tabs while MD3 is selected and the bar isn't hidden
+(`InterfaceStyleActivity.java:357-359`; `InterfaceStyleController.java:51-53`),
 keeps this slot, lift and provider and changes shape and labels. Its whole-tab
 highlight is a different stadium from the dropped one. The panel radius
 becomes half its height, tabs abut 4dp inside it at 80dp each within the same cap
@@ -560,7 +560,7 @@ Two traps shaped it. A Chats tab plays its fill animation whenever it is first
 selected, `animated` or not (`GlassTabView.java:430-442`), so the cell is built once and
 `update()` pushes settings through the bar's own setters; rebuilding per bind replays it
 on every toggle. `rebuildFragments(0)` skips the top fragment (`ActionBarLayout.java:3374-3376`),
-so Hide titles and Hide contacts rebind the page themselves (`InterfaceStyleActivity.java:434-436`).
+so Hide titles and Hide contacts rebind the page themselves (`InterfaceStyleActivity.java:404-405`).
 
 A matching hero (chat header, list row, composer) was rejected: `HeaderBgDrawer` is
 private and `ChatActivity`-bound (`HeaderBgDrawer.java:108`), `ChatActivityEnterView` needs a
@@ -638,7 +638,7 @@ hand out drawables with the Liquid Glass shader
 The *Composer style* select (Floating / Docked) sits at the top of Composer Toolbar, only while the
 MD3 composer applies (`ComposerLayoutActivity.java:391-395`, `:842`); it rebuilds the preview and leaves the chats
 to the reloadInterface posted on leaving. `InterfaceStyleController.dockedComposer()`
-(`InterfaceStyleController.java:40-41`) is read once in the surface's constructor (`ComposerMd3Surface.java:166`).
+(`InterfaceStyleController.java:25-27`) is read once in the surface's constructor (`ComposerMd3Surface.java:166`).
 Docked there is no morph: `sheetShape` is never created, `liftAboveStock()` returns a constant 2dp above the
 nav bar or keyboard (`:358`, `:381-383`), and `reachAboveStock()` goes negative because the panel sits below
 the stock pill (`:389-391`). `draw()` hands off to `drawDocked()` (`:473`, `:571`), which keeps the weighted
@@ -778,7 +778,7 @@ crowded for the send circle's capsule, which then sits above the toolbar beside 
 Where the send column sits is decided once, by `ComposerInlineRest.columnBottomDp` (`ComposerInlineRest.java:208`):
 the enter view lays the column out with it (`ChatActivityEnterView.java:4526`) and the MD3 surface aims its touch
 slot by it (`ComposerMd3Surface.java:728`). It answers "beside the field" while a glass row is crowded or, with
-*Send button* → Beside the field (`InterfaceStyleController.java:61`), while the composer is not folded
+*Send button* → Beside the field (`InterfaceStyleController.java:46-48`), while the composer is not folded
 (`ComposerInlineRest.java:192`). At rest that mode folds exactly like the default; opening moves the column's margin
 up at the flip and draws it back down by the fold's remaining share through `translationY` on the three column views
 (`ComposerInlineRest.java:410`, `:427`; `ChatActivityEnterView.java:2979`), and eases the tools row's send reserve
