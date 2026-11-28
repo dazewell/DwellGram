@@ -3271,9 +3271,9 @@ only inside the stored message is lost on the next chat open. `ReactionEditDate`
 prefs instead, caught at `MessagesStorage.java:16593` and put back in the `MessageObject` constructor
 (`MessageObject.java:2094`). Limits: the live `MessageObject` is built at `MessagesController.java:19902` before the
 storage queue runs the capture, so the bubble can show the reaction time until the chat is reopened; nothing is
-recoverable if the edited copy was never stored here (fresh install, `differenceTooLong`); while a date is kept, an
-edit that changes only buttons or the link preview keeps showing the older date, live or after a reload, because the
-constructor applies it before the edit path can tell.
+recoverable if the edited copy was never stored here (fresh install, `differenceTooLong`). The constructor applies
+the kept date before the edit path sees the update, so a real edit is only noticed through the content hash: anything
+it leaves out (which link gets the preview, a geo or poll edit) keeps showing the older date while one is kept.
 
 *(Established 2026-11-28, `#reaction-edit-date`. Server behaviour from a captured message JSON, `edit_date` equal to
 `recent_reactions[0].date`, and a PC-client check; client paths code-read.)*
