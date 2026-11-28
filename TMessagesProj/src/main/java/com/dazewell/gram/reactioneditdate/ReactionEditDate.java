@@ -14,7 +14,7 @@ import xyz.nextalone.nagram.NaConfig;
 /**
  * In private chats Telegram's server moves edit_date to the time of a reaction when someone reacts
  * to a message that was edited before, so "edited at" turns into "reacted at". This keeps the last
- * real edit date we saw for such messages and puts it back whenever the message is shown.
+ * real edit date we saw for such messages and puts it back whenever a MessageObject is built for one.
  * <p>
  * The kept date lives in a per-account prefs file, not in the stored message: history reloads
  * replace the stored row wholesale, so a date fixed only there would be lost on the next chat open.
@@ -131,10 +131,13 @@ public final class ReactionEditDate {
                 h = 31 * h + (e.url == null ? 0 : e.url.hashCode());
             }
         }
-        TLRPC.Photo photo = MessageObject.getPhoto(message);
-        TLRPC.Document document = MessageObject.getDocument(message);
-        h = 31 * h + (photo == null ? 0 : Long.hashCode(photo.id));
-        h = 31 * h + (document == null ? 0 : Long.hashCode(document.id));
+        // A link preview fills in after the fact without anyone editing, so its media stays out of the hash.
+        if (!(message.media instanceof TLRPC.TL_messageMediaWebPage)) {
+            TLRPC.Photo photo = MessageObject.getPhoto(message);
+            TLRPC.Document document = MessageObject.getDocument(message);
+            h = 31 * h + (photo == null ? 0 : Long.hashCode(photo.id));
+            h = 31 * h + (document == null ? 0 : Long.hashCode(document.id));
+        }
         return h;
     }
 
