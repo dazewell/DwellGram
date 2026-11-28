@@ -3275,7 +3275,9 @@ storage queue runs the capture, so the bubble can show the reaction time until t
 recoverable if the edited copy was never stored here (fresh install, `differenceTooLong`). The constructor applies
 the kept date before the edit path sees the update, so a real edit is only noticed through the content hash: anything
 it leaves out (which link gets the preview, an edit and its undo merged by getDifference) keeps showing the older date
-while one is kept. Live location is excluded for that reason: every position update moves `edit_date`.
+while one is kept. Live location is excluded for that reason: every position update moves `edit_date`. Entities and
+file-less media (polls, checklists) are hashed whole, so a vote or a ticked item also stops the kept date applying and
+the server's date shows; files are hashed by id because reloads refresh their file references.
 
 *(Established 2026-11-28, `#reaction-edit-date`. Server behaviour from a captured message JSON, `edit_date` equal to
 `recent_reactions[0].date`, and a PC-client check; client paths code-read.)*
