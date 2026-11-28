@@ -3259,3 +3259,20 @@ drawable instance misses it. A screen behind another one is not re-laid out when
 then. `ChatAvatarContainer` re-checks the time-zone pill's anchor after every title change.
 
 *(Established 2026-11-24, `#timezones-fix`, PR #659. Code-read; the fix was confirmed visually on device.)*
+
+## In a private chat, a reaction moves an edited message's `edit_date` to the reaction time
+
+When anyone reacts to a DM message that was edited before, the server resends the message (`updateEditMessage`, live, in
+getDifference, and as the reply to `messages.sendReaction`) with `edit_date` set to the reaction's second and
+`edit_hide` false, so every "edited at" surface shows the reaction time. Confirmed on the PC client too; nothing in this
+client writes it. Only the edit path reads the old row before replacing it (`MessagesStorage.java:16560`); history pages
+and getMessages-by-id replace the row blindly through the statement at `MessagesStorage.java:16530`, so a date fixed
+only inside the stored message is lost on the next chat open. `ReactionEditDate` keeps the real date in per-account
+prefs instead, caught at `MessagesStorage.java:16593` and put back in the `MessageObject` constructor
+(`MessageObject.java:2094`). Limits: the live `MessageObject` is built at `MessagesController.java:19902` before the
+storage queue runs the capture, so the bubble can show the reaction time until the chat is reopened; nothing is
+recoverable if the edited copy was never stored here (fresh install, `differenceTooLong`); an edit that changes only
+buttons or the link preview, first seen through a history reload, keeps the older date.
+
+*(Established 2026-11-28, `#reaction-edit-date`. Server behaviour from a captured message JSON, `edit_date` equal to
+`recent_reactions[0].date`, and a PC-client check; client paths code-read.)*
