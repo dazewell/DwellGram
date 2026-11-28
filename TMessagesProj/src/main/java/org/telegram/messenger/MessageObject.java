@@ -2090,6 +2090,8 @@ public class MessageObject {
 
         currentAccount = accountNum;
         messageOwner = message;
+        // NagramX: history reloads overwrite the stored edit_date with the server's reaction stamp, so the kept one goes back here
+        com.dazewell.gram.reactioneditdate.ReactionEditDate.apply(accountNum, message);
         replyMessageObject = replyToMessage;
         eventId = eid;
         wasUnread = !messageOwner.out && messageOwner.unread;

@@ -2041,6 +2041,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false // upstream's HTML widgets in messages; WebMessagesGate
         )
+    val reactionEditDateFix =
+        addConfig(
+            "ReactionEditDateFix",
+            ConfigItem.configTypeBool,
+            false // ReactionEditDate
+        )
 
     val preferredTranslateTargetLangList = ArrayList<String>()
     fun updatePreferredTranslateTargetLangList() {

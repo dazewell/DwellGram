@@ -16589,6 +16589,8 @@ public class MessagesStorage extends BaseController {
                                     if (oldMessage.out && !message.out) {
                                         message.out = oldMessage.out;
                                     }
+                                    // NagramX: only this path still has the old row, so it is where a DM reaction's edit_date stamp is caught
+                                    com.dazewell.gram.reactioneditdate.ReactionEditDate.onServerEdit(currentAccount, oldMessage, message);
                                     if (MessageHelper.getInstance(currentAccount).shouldKeepLocalMessageOnRestrictedEdit(oldMessage, message)) {
                                         message = oldMessage;
                                     } else {
