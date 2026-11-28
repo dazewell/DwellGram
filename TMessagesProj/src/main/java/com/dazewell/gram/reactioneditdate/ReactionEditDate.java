@@ -7,7 +7,10 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.UserConfig;
+import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
+
+import java.util.Arrays;
 
 import xyz.nextalone.nagram.NaConfig;
 
@@ -131,12 +134,25 @@ public final class ReactionEditDate {
                 h = 31 * h + (e.url == null ? 0 : e.url.hashCode());
             }
         }
-        // A link preview fills in after the fact without anyone editing, so its media stays out of the hash.
-        if (!(message.media instanceof TLRPC.TL_messageMediaWebPage)) {
+        // Edits that keep the text and the file still count: caption above or below, spoiler, preview size, buttons.
+        h = 31 * h + (message.invert_media ? 1 : 0);
+        h = 31 * h + (message.media == null ? 0 : message.media.getClass().getName().hashCode());
+        if (message.media instanceof TLRPC.TL_messageMediaWebPage) {
+            // A link preview fills in after the fact without anyone editing, so only the choices the author made count.
+            h = 31 * h + (message.media.force_large_media ? 1 : 0);
+            h = 31 * h + (message.media.force_small_media ? 2 : 0);
+        } else {
             TLRPC.Photo photo = MessageObject.getPhoto(message);
             TLRPC.Document document = MessageObject.getDocument(message);
             h = 31 * h + (photo == null ? 0 : Long.hashCode(photo.id));
             h = 31 * h + (document == null ? 0 : Long.hashCode(document.id));
+            h = 31 * h + (message.media != null && message.media.spoiler ? 1 : 0);
+        }
+        if (message.reply_markup != null) {
+            SerializedData data = new SerializedData(message.reply_markup.getObjectSize());
+            message.reply_markup.serializeToStream(data);
+            h = 31 * h + Arrays.hashCode(data.toByteArray());
+            data.cleanup();
         }
         return h;
     }
