@@ -99,7 +99,28 @@ public final class ComposerSelectionHandles {
             hideLeft = leftUsed && !leftVisible;
             hideRight = rightUsed && !rightVisible;
         }
+        probe(field, layout, start, end, hideLeft, hideRight, hideCenter);
         apply(field, state, hideLeft, hideRight, hideCenter);
+    }
+
+    // TEMP probe (#composer-handle-fix): logs geometry only, never text, and only when the decision changes.
+    private static String lastProbe;
+    private static boolean probeBegun;
+    private static void probe(TextView field, Layout layout, int start, int end, boolean hl, boolean hr, boolean hc) {
+        if (!probeBegun) {
+            probeBegun = true;
+            android.util.Log.i("NAX_SMOKE_composer-handle-fix", "NAX_SMOKE_composer-handle-fix BEGIN build=" + org.telegram.messenger.BuildVars.BUILD_VERSION_STRING + " sdk=" + Build.VERSION.SDK_INT);
+        }
+        int endLine = layout.getLineForOffset(Math.min(end, layout.getText().length()));
+        String s = "NAX_SMOKE_composer-handle-fix sel=" + (end - start) + " lines=" + layout.getLineCount() + " endLine=" + endLine
+                + " endBottom=" + layout.getLineBottom(endLine) + " totalPadTop=" + field.getTotalPaddingTop() + " scrollY=" + field.getScrollY()
+                + " h=" + field.getHeight() + " padTop=" + field.getPaddingTop() + " padBottom=" + field.getPaddingBottom()
+                + " transY=" + field.getTranslationY() + " hideL=" + hl + " hideR=" + hr + " hideC=" + hc;
+        String key = s.substring(0, s.indexOf(" scrollY=")) + " hideL=" + hl + " hideR=" + hr + " hideC=" + hc;
+        if (!key.equals(lastProbe)) {
+            lastProbe = key;
+            android.util.Log.i("NAX_SMOKE_composer-handle-fix", s);
+        }
     }
 
     /** True while the bottom of the offset's line, where its handle points, is inside the field's text area. */
