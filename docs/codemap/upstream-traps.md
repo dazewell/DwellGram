@@ -3281,3 +3281,15 @@ the server's date shows; files are hashed by id because reloads refresh their fi
 
 *(Established 2026-11-28, `#reaction-edit-date`. Server behaviour from a captured message JSON, `edit_date` equal to
 `recent_reactions[0].date`, and a PC-client check; client paths code-read.)*
+
+## A glyph a composer button paints by hand skips the toolbar's icon box
+
+The composer toolbar sizes every button by padding it to a glyph box (`ComposerToolbarLayout.applyIconBox`,
+`ComposerToolbarLayout.java:823`) and letting FIT_CENTER fill that box, so the scale slider and the MD3 glyph size move
+the button's own drawable. A glyph upstream draws straight onto the canvas in `onDraw` never reads that padding. 13.2.2's
+format-mode pencil is one: `ChatActivityEnterViewAnimatedIconView.onDraw` centres `msg_edit` at its intrinsic 24dp
+(`ChatActivityEnterViewAnimatedIconView.java:138-139`), so it came out larger than the smile it replaces on a scaled-down
+row. Fix it with one call to `ComposerToolbarLayout.fitHandDrawnGlyph` right after upstream sets the bounds
+(`ChatActivityEnterViewAnimatedIconView.java:140`). It does nothing outside the toolbar.
+
+*(Established 2026-11-28, `#composer-pencil-fix`.)*
