@@ -4,13 +4,11 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 
 /**
- * Appends a compact relative age to the "seen ..." status: {@code seen 14:05 ∙ 2h}.
+ * Appends a compact relative age to the "seen ..." status: {@code seen 14:05 (2h)}.
  * The per-chat time zone globe is appended later by ChatTimeZoneRenderer.augmentLastSeen,
- * so with a zone set the header reads {@code seen 14:05 ∙ 2h <globe> 18:05}.
+ * so with a zone set the header reads {@code seen 14:05 (2h) <globe> 18:05}.
  */
 public final class SeenRelative {
-
-    private static final String SEPARATOR = " ∙ ";
 
     private SeenRelative() {
     }
@@ -36,7 +34,7 @@ public final class SeenRelative {
             status = status.replace(" at ", " ");
         }
         String age = format(System.currentTimeMillis() / 1000L - unixSec);
-        return age == null ? status : status + SEPARATOR + age;
+        return age == null ? status : status + " (" + age + ")";
     }
 
     /** "now", "5m", "2h", "3d", "2mo", "1y 3mo"; null for a future instant (clock skew). */
