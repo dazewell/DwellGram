@@ -327,13 +327,17 @@ public final class ChatTimeZoneRenderer {
      * and draw the wrong colour.
      */
     private static CharSequence withPeerTime(@NonNull CharSequence base, @NonNull String peerTime) {
+        return withPeerTime(base, peerTime, " \u2219 ");
+    }
+
+    private static CharSequence withPeerTime(@NonNull CharSequence base, @NonNull String peerTime, @NonNull String separator) {
         Drawable globe = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.baseline_language_24);
         if (globe == null) {
             return base;
         }
         globe = globe.mutate();
         SpannableStringBuilder ssb = new SpannableStringBuilder(base);
-        ssb.append(" \u2219 ");
+        ssb.append(separator);
         int start = ssb.length();
         ssb.append("\u200B");
         ColoredImageSpan span = new ColoredImageSpan(globe);
@@ -377,7 +381,7 @@ public final class ChatTimeZoneRenderer {
     /**
      * Augments the "last seen" subtitle with the peer's local time of the moment
      * they were last online, mirroring {@link #augmentMessageTime}.
-     * Format: {@code last seen ... \u2219 <globe> HH:mm} (right = peer-local time of last seen).
+     * Format: {@code seen ... <globe> HH:mm} (right = peer-local time of last seen).
      *
      * <p>Only a concrete offline timestamp carries a meaningful instant; "online",
      * "recently", "last week/month" and "invisible" statuses are left untouched.
@@ -394,6 +398,7 @@ public final class ChatTimeZoneRenderer {
         if (expires <= 0) return status;
         int currentTime = org.telegram.tgnet.ConnectionsManager.getInstance(currentAccount).getCurrentTime();
         if (expires > currentTime) return status; // currently online -> no past instant to show
-        return withPeerTime(status, formatAt(expires, tz));
+        // The globe already reads as a divider, and the header subtitle has no width to spare for a second one.
+        return withPeerTime(status, formatAt(expires, tz), " ");
     }
 }

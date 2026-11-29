@@ -4,9 +4,9 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 
 /**
- * Appends a compact relative age to the "seen ..." status: {@code seen at 14:05 ∙ 2h ago}.
+ * Appends a compact relative age to the "seen ..." status: {@code seen 14:05 ∙ 2h}.
  * The per-chat time zone globe is appended later by ChatTimeZoneRenderer.augmentLastSeen,
- * so with a zone set the header reads {@code seen at 14:05 ∙ 2h ago ∙ <globe> 18:05}.
+ * so with a zone set the header reads {@code seen 14:05 ∙ 2h <globe> 18:05}.
  */
 public final class SeenRelative {
 
@@ -30,11 +30,16 @@ public final class SeenRelative {
                 || !"last seen %1$s".equals(LocaleController.getString(R.string.LastSeenFormatted))) {
             return status;
         }
+        // "seen at 14:05" / "seen Oct 03 at 14:05" lose the "at" to make room for the age. Only the English
+        // "seen" status reaches this, and the age already says it is a past moment.
+        if (status.startsWith("seen ")) {
+            status = status.replace(" at ", " ");
+        }
         String age = format(System.currentTimeMillis() / 1000L - unixSec);
         return age == null ? status : status + SEPARATOR + age;
     }
 
-    /** "now", "5m ago", "2h ago", "3d ago", "2mo ago", "1y 3mo ago"; null for a future instant (clock skew). */
+    /** "now", "5m", "2h", "3d", "2mo", "1y 3mo"; null for a future instant (clock skew). */
     static String format(long seconds) {
         if (seconds < 0) {
             return null;
@@ -44,21 +49,21 @@ public final class SeenRelative {
             return "now";
         }
         if (minutes < 60) {
-            return minutes + "m ago";
+            return minutes + "m";
         }
         long hours = minutes / 60;
         if (hours < 24) {
-            return hours + "h ago";
+            return hours + "h";
         }
         long days = hours / 24;
         if (days < 30) {
-            return days + "d ago";
+            return days + "d";
         }
         if (days < 365) {
-            return (days / 30) + "mo ago";
+            return (days / 30) + "mo";
         }
         long years = days / 365;
         long months = (days % 365) / 30;
-        return months == 0 ? years + "y ago" : years + "y " + months + "mo ago";
+        return months == 0 ? years + "y" : years + "y " + months + "mo";
     }
 }
