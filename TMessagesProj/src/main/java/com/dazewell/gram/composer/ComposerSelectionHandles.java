@@ -155,16 +155,47 @@ public final class ComposerSelectionHandles {
         }
     }
 
-    /** A same-size copy that draws nothing, so the handle keeps its hotspot while it is hidden. */
+    /** A same-size drawable that draws nothing, so the handle keeps its hotspot while it is hidden. */
     private static Drawable invisible(Drawable cached, Drawable original) {
         if (cached != null) {
             return cached;
         }
-        if (original == null || original.getConstantState() == null) {
+        if (original == null) {
             return null;
         }
-        Drawable copy = original.getConstantState().newDrawable().mutate();
-        copy.setAlpha(0);
-        return copy;
+        return new Blank(original.getIntrinsicWidth(), original.getIntrinsicHeight());
+    }
+
+    // An alpha-0 copy of the real handle still drew on device: the handle view resets the alpha it draws with.
+    // This one has nothing to draw, whatever alpha or tint it is given.
+    private static final class Blank extends Drawable {
+        private final int width;
+        private final int height;
+
+        Blank(int width, int height) {
+            this.width = width;
+            this.height = height;
+        }
+
+        @Override public void draw(@androidx.annotation.NonNull android.graphics.Canvas canvas) {
+        }
+
+        @Override public int getIntrinsicWidth() {
+            return width;
+        }
+
+        @Override public int getIntrinsicHeight() {
+            return height;
+        }
+
+        @Override public void setAlpha(int alpha) {
+        }
+
+        @Override public void setColorFilter(@androidx.annotation.Nullable android.graphics.ColorFilter colorFilter) {
+        }
+
+        @Override public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSPARENT;
+        }
     }
 }
