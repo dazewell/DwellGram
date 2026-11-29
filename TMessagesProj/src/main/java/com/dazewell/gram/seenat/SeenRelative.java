@@ -33,7 +33,10 @@ public final class SeenRelative {
         if (status.startsWith("seen ")) {
             status = status.replace(" at ", " ");
         }
-        String age = format(System.currentTimeMillis() / 1000L - unixSec);
+        // Server-synced time, the clock formatUserStatus judges online/offline by, so a wrong device clock
+        // can't skew the age. Every account syncs to the same server time, so the selected one will do.
+        int now = org.telegram.tgnet.ConnectionsManager.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getCurrentTime();
+        String age = format(now - unixSec);
         return age == null ? status : status + " (" + age + ")";
     }
 
