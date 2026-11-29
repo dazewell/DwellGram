@@ -6974,6 +6974,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         @Override
         protected void onScrollChanged(int horiz, int vert, int oldHoriz, int oldVert) {
             super.onScrollChanged(horiz, vert, oldHoriz, oldVert);
+            // NagramX (#composer-handle-fix): a line scrolled into the padding is clipped, but Android still shows its handle over the tools row.
+            if (composerToolbarEnabled) com.dazewell.gram.composer.ComposerSelectionHandles.update(this);
             if (delegate != null) {
                 delegate.onEditTextScroll();
             }
@@ -7152,6 +7154,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (composerFormattingActions != null) {
                 composerFormattingActions.onSelectionChanged();
             }
+            if (composerToolbarEnabled) com.dazewell.gram.composer.ComposerSelectionHandles.update(this); // NagramX (#composer-handle-fix)
             if (delegate != null) {
                 delegate.onTextSelectionChanged(selStart, selEnd);
             }
