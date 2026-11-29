@@ -145,6 +145,8 @@ public final class ComposerSelectionHandles {
                 field.setTextSelectHandleRight(d);
                 state.rightHidden = hideRight;
             }
+            android.util.Log.i("NAX_SMOKE_composer-handle-fix", "NAX_SMOKE_composer-handle-fix applyR hide=" + hideRight + " set=" + (d != null)
+                    + " readBack=" + (field.getTextSelectHandleRight() == d));
         }
         if (hideCenter != state.centerHidden) {
             Drawable d = hideCenter ? (state.hiddenCenter = invisible(state.hiddenCenter, state.center)) : state.center;
