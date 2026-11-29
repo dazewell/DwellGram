@@ -308,6 +308,13 @@ public final class ComposerButtons {
      * overhangs the glyph, so the shared 24dp box would otherwise draw it slightly large.
      */
     private static final float NOTIFY_ICON_SCALE = 0.85f;
+    /**
+     * msg_edit, the pencil upstream draws over the emoji button in format mode (placed by
+     * ComposerToolbarLayout.fitHandDrawnGlyph). Its diagonal ink reaches both corners of the box, so
+     * at 1f it rendered 47px tall and wide where select-all, move and cut render 44px (an on-device
+     * screenshot of the row). 44/47 brings it onto their keyline. Below 1, so maxIconScale is not affected.
+     */
+    private static final float FORMAT_PENCIL_ICON_SCALE = 0.94f;
 
     /**
      * Optical scale for a button sized from the drawable it currently shows rather than its registry
@@ -324,6 +331,9 @@ public final class ComposerButtons {
         }
         if (resource == R.drawable.input_notify_on) {
             return NOTIFY_ICON_SCALE;
+        }
+        if (resource == R.drawable.msg_edit) {
+            return FORMAT_PENCIL_ICON_SCALE;
         }
         return 1f;
     }
