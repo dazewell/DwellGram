@@ -317,8 +317,8 @@ public final class ChatTimeZoneRenderer {
     private static final int GLOBE_SIZE = dp(12);
 
     /**
-     * Appends {@code \u2219 <globe> HH:mm} to a base time/status string when the globe drawable
-     * resolves: the mid-dot separator, a small globe, then the peer's local time. If the drawable
+     * Appends {@code <globe> HH:mm} to a base time/status string when the globe drawable
+     * resolves: a small globe, which doubles as the divider, then the peer's local time. If the drawable
      * is unavailable, returns the base unchanged. The globe is a ColoredImageSpan with the default
      * usePaintColor, so it tints to whatever colour the surrounding text is drawn in (subtitle
      * grey, incoming-time grey, outgoing-time green, selected, ...). Each span gets its OWN
@@ -327,17 +327,13 @@ public final class ChatTimeZoneRenderer {
      * and draw the wrong colour.
      */
     private static CharSequence withPeerTime(@NonNull CharSequence base, @NonNull String peerTime) {
-        return withPeerTime(base, peerTime, " \u2219 ");
-    }
-
-    private static CharSequence withPeerTime(@NonNull CharSequence base, @NonNull String peerTime, @NonNull String separator) {
         Drawable globe = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.baseline_language_24);
         if (globe == null) {
             return base;
         }
         globe = globe.mutate();
         SpannableStringBuilder ssb = new SpannableStringBuilder(base);
-        ssb.append(separator);
+        ssb.append(" ");
         int start = ssb.length();
         ssb.append("\u200B");
         ColoredImageSpan span = new ColoredImageSpan(globe);
@@ -365,7 +361,7 @@ public final class ChatTimeZoneRenderer {
 
     /**
      * Augments the per-message time string with the peer's local time.
-     * Format: {@code HH:mm \u2219 <globe> HH:mm} (left = device-local, right = peer).
+     * Format: {@code HH:mm <globe> HH:mm} (left = device-local, right = peer).
      */
     public static CharSequence augmentMessageTime(@NonNull CharSequence local,
                                                   int currentAccount,
@@ -398,7 +394,6 @@ public final class ChatTimeZoneRenderer {
         if (expires <= 0) return status;
         int currentTime = org.telegram.tgnet.ConnectionsManager.getInstance(currentAccount).getCurrentTime();
         if (expires > currentTime) return status; // currently online -> no past instant to show
-        // The globe already reads as a divider, and the header subtitle has no width to spare for a second one.
-        return withPeerTime(status, formatAt(expires, tz), " ");
+        return withPeerTime(status, formatAt(expires, tz));
     }
 }
