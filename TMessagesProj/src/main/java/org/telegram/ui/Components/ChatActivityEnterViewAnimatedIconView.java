@@ -137,6 +137,7 @@ public class ChatActivityEnterViewAnimatedIconView extends RLottieImageView {
             }
             final int w = formatDrawable.getIntrinsicWidth() / 2, h = formatDrawable.getIntrinsicHeight() / 2;
             formatDrawable.setBounds((int) cx - w, (int) cy - h, (int) cx + w, (int) cy + h);
+            com.dazewell.gram.ui.ComposerToolbarLayout.fitHandDrawnGlyph(this, formatDrawable, R.drawable.msg_edit); // NagramX: the pencil is drawn by hand at intrinsic size, so on the composer toolbar it skips the icon box the smile it replaces sits in
             formatDrawable.setColorFilter(getColorFilter());
             formatDrawable.setAlpha((int) (0xFF * p));
             canvas.save();

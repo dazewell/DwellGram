@@ -746,6 +746,46 @@ public final class ComposerToolbarLayout extends FrameLayout {
         applyIconBox(view, buttonSize(), iconScale);
     }
 
+    /**
+     * Fits a glyph a toolbar button paints by hand in its own onDraw, rather than through its
+     * ImageView drawable, into the icon box applyIconBox gave that button. Upstream keeps adding
+     * these (13.2.2's format-mode pencil on the emoji button) and draws them at intrinsic size, which
+     * ignores the box, so they come out at a fixed 24dp whatever the row's scale or style. Call it
+     * right after upstream sets the glyph's bounds. Off the toolbar it leaves those bounds alone,
+     * because the legacy composer pads its buttons for the stock layout, not to a glyph box.
+     *
+     * <p>A glyph that needs an optical correction gets it from
+     * {@link ComposerButtons#iconScaleForResource(int)}, the same as the core buttons, so the call
+     * site never changes when one is measured.
+     */
+    public static void fitHandDrawnGlyph(View host, Drawable glyph, int resourceId) {
+        if (!isInToolbar(host)) {
+            return;
+        }
+        int boxWidth = host.getWidth() - host.getPaddingLeft() - host.getPaddingRight();
+        int boxHeight = host.getHeight() - host.getPaddingTop() - host.getPaddingBottom();
+        int intrinsicWidth = glyph.getIntrinsicWidth(), intrinsicHeight = glyph.getIntrinsicHeight();
+        if (boxWidth <= 0 || boxHeight <= 0 || intrinsicWidth <= 0 || intrinsicHeight <= 0) {
+            return;
+        }
+        // FIT_CENTER, the same fit applyIconBox gives the button's own drawable, so both glyphs share a box.
+        float fit = Math.min(boxWidth / (float) intrinsicWidth, boxHeight / (float) intrinsicHeight)
+                * ComposerButtons.iconScaleForResource(resourceId);
+        int width = Math.round(intrinsicWidth * fit), height = Math.round(intrinsicHeight * fit);
+        int left = host.getPaddingLeft() + (boxWidth - width) / 2;
+        int top = host.getPaddingTop() + (boxHeight - height) / 2;
+        glyph.setBounds(left, top, left + width, top + height);
+    }
+
+    private static boolean isInToolbar(View view) {
+        for (ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
+            if (parent instanceof ComposerToolbarLayout) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static int glassInset() {
         return Math.max(1, Math.round(GLASS_INSET * scale()));
     }
