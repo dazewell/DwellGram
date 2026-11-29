@@ -4,9 +4,9 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 
 /**
- * Appends a compact relative age to the "seen ..." status: {@code seen 14:05 (2h)}.
+ * Puts a compact relative age into the "seen ..." status: {@code seen 2h 14:05}.
  * The per-chat time zone globe is appended later by ChatTimeZoneRenderer.augmentLastSeen,
- * so with a zone set the header reads {@code seen 14:05 (2h) <globe> 18:05}.
+ * so with a zone set the header reads {@code seen 2h 14:05 <globe> 18:05}.
  */
 public final class SeenRelative {
 
@@ -28,16 +28,21 @@ public final class SeenRelative {
                 || !"last seen %1$s".equals(LocaleController.getString(R.string.LastSeenFormatted))) {
             return status;
         }
-        // "seen at 14:05" / "seen Oct 03 at 14:05" lose the "at" to make room for the age. Only the English
-        // "seen" status reaches this, and the age already says it is a past moment.
-        if (status.startsWith("seen ")) {
-            status = status.replace(" at ", " ");
+        // The age goes right after "seen", so a status without that prefix has nowhere to put it.
+        if (!status.startsWith("seen ")) {
+            return status;
+        }
+        // "seen at 14:05" / "seen Oct 03 at 14:05" lose the "at" to make room for the age, which already
+        // says it is a past moment.
+        String rest = status.substring("seen ".length()).replace(" at ", " ");
+        if (rest.startsWith("at ")) {
+            rest = rest.substring("at ".length());
         }
         // Server-synced time, the clock formatUserStatus judges online/offline by, so a wrong device clock
         // can't skew the age. Every account syncs to the same server time, so the selected one will do.
         int now = org.telegram.tgnet.ConnectionsManager.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getCurrentTime();
         String age = format(now - unixSec);
-        return age == null ? status : status + " (" + age + ")";
+        return age == null ? "seen " + rest : "seen " + age + " " + rest;
     }
 
     /** "now", "5m", "2h", "3d", "2mo", "1y 3mo"; null for a future instant (clock skew). */
