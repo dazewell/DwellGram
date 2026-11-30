@@ -2298,17 +2298,19 @@ loss. The fix posts the removal instead
 
 `checkUi_topPanelPositions` lifts `topPanelLayout` (player strip, pinned
 message, join bar) by a stock `dp(5)` so it tucks under the header
-(`ChatActivity.java:13950-13952`). Liquid Glass hides this inside its 7dp
-padding; MD3 zeroes that padding (`:53245`), so the strip's top 5dp sit under
-the header. A translucent MD3 header matches the strip and hides it; the solid
-Classic/Day header shows it as a clipped strip, so the lift is dropped only
-there.
+(`ChatActivity.java:14341-14343`). Liquid Glass hides this inside its 7dp
+padding; MD3 zeroes that padding (`:53573`), so the lift hides the strip's own
+top 5dp. A solid Classic/Day header shows that as a clipped strip; a
+translucent one hides the seam but leaves the 48dp content laid out in a 43dp
+visible strip, top-heavy with a wide gap below. So MD3 drops the lift
+entirely, which also matches the list's top reserve, which never subtracted it
+(`:14121-14126`).
 
 Upstream drops the chat preview's action bar by `dp(1)` (`:21017-21020`),
 which bares a wallpaper strip above a flat MD3 bar, so the drop is kept only
 for the glass pill.
 
-*(Established 2026-09-27, `#solid-header-panel-fix`, `#round-video-divider-fix`; reworked 2026-09-28, `#separator-overlay-fix`; header hairline removed 2026-11-26, `#interface-style`.)*
+*(Established 2026-09-27, `#solid-header-panel-fix`, `#round-video-divider-fix`; reworked 2026-09-28, `#separator-overlay-fix`; header hairline removed 2026-11-26, `#interface-style`; lift dropped for all MD3 2026-11-29, `#md3-pinned-tuck-fix`.)*
 
 ## Round video records on Camera1 by default, and Camera2 there zooms by crop from 1x
 
