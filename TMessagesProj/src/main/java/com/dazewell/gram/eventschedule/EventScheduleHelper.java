@@ -416,6 +416,9 @@ public final class EventScheduleHelper {
             field.setCursorColor(Theme.getColor(Theme.key_chat_TextSelectionCursor));
             field.setHandlesColor(Theme.getColor(Theme.key_chat_TextSelectionCursor));
             field.setSingleLine(true);
+            // EditTextEffects hands TextView a NoClipCanvas that drops its padding clip, so a long
+            // pattern scrolled sideways drew across both insets and under the remove icon.
+            field.wrapCanvasToFixClipping = false;
             field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             field.setImeOptions(EditorInfo.IME_ACTION_NEXT);
             field.setMinimumHeight(dp(50));

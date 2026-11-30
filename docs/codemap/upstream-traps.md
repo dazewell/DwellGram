@@ -3293,3 +3293,14 @@ row. Fix it with one call to `ComposerToolbarLayout.fitHandDrawnGlyph` right aft
 (`ChatActivityEnterViewAnimatedIconView.java:140`). It does nothing outside the toolbar.
 
 *(Established 2026-11-28, `#composer-pencil-fix`.)*
+
+## A sideways-scrolled single-line field draws its text past its padding
+
+`EditTextEffects` sets `wrapCanvasToFixClipping` on most devices (`EditTextEffects.java:308`). It then passes
+`TextView.onDraw` a `NoClipCanvas` (`:339`), whose `clipRect` does nothing (`NoClipCanvas.java:31-34`). That
+throws away the clip `TextView` sets at its padding, so a single-line `EditTextBoldCursor` scrolled sideways
+draws its text through both horizontal insets and under anything sitting in them. Upstream fields don't show
+this because their parents clip. A fork field with padding and no clipping parent sets the flag to false
+(`EventScheduleHelper.java:421`, the trigger editor's pattern row).
+
+*(Established 2026-11-29, `#trigger-pattern-clip-fix`; read from the code, not yet seen on a device.)*
