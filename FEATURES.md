@@ -184,7 +184,7 @@ The calendar icon is a one-tap schedule shortcut, instead of long-pressing Send.
 
 ### Remembered send action <!-- #remember-send-action -->
 
-Long-press Send or drag it up or down to open send options. Silent, send-when-online and schedule choices repeat on later sends, with a badge showing the remembered action. Choose Send to send normally and clear the choice. Remember is on by default; long-press its menu switch for per-type and reset-on-leave options in Chat Settings → Remembered send action.
+Long-press Send or drag it in any direction to open send options. Silent, send-when-online and schedule choices repeat on later sends, with a badge showing the remembered action. Choose Send to send normally and clear the choice. Remember is on by default; long-press its menu switch for per-type and reset-on-leave options in Chat Settings → Remembered send action.
 
 ### Template messages <!-- #template-messages -->
 
