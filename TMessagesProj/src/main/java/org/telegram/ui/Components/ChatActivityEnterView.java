@@ -14782,7 +14782,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             createScheduledButton();
             // NagramX: the first show is the scheduled count landing async as the chat opens, sometimes after
             // the open animation. Sliding attach aside for it made the pinned buttons jump on every such open.
-            if (firstShow && scheduledButton != null && composerToolbar != null) {
+            // A button in the Hidden zone has no parent, so no layout would ever consume the snap.
+            if (firstShow && scheduledButton != null && composerToolbar != null && scheduledButton.getParent() != null) {
                 composerToolbar.snapNextLayout();
             }
         }
@@ -14810,7 +14811,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (!animated || notifyVisible) {
             if (scheduledButton != null) {
                 // NagramX: a change asked not to animate must not slide its neighbours either.
-                if (composerToolbar != null && scheduledButton.getVisibility() != (visible ? VISIBLE : GONE)) {
+                if (composerToolbar != null && scheduledButton.getParent() != null && scheduledButton.getVisibility() != (visible ? VISIBLE : GONE)) {
                     composerToolbar.snapNextLayout();
                 }
                 scheduledButton.setVisibility(visible ? VISIBLE : GONE);
