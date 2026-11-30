@@ -14778,7 +14778,13 @@ public class ChatActivityEnterView extends FrameLayout implements
         // refreshes the scheduled count). See NaConfig.quickScheduleButton.
         boolean visible = hasScheduled && !scheduleButtonHidden && !recordingAudioVideo && recordInterfaceState == 0;
         if (visible) {
+            boolean firstShow = scheduledButton == null; // NagramX
             createScheduledButton();
+            // NagramX: the first show is the scheduled count landing async as the chat opens, sometimes after
+            // the open animation. Sliding attach aside for it made the pinned buttons jump on every such open.
+            if (firstShow && scheduledButton != null && composerToolbar != null) {
+                composerToolbar.snapNextLayout();
+            }
         }
         if (scheduledButton != null) {
             if (scheduledButton.getTag() != null && visible || scheduledButton.getTag() == null && !visible) {
@@ -14803,6 +14809,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         if (!animated || notifyVisible) {
             if (scheduledButton != null) {
+                // NagramX: a change asked not to animate must not slide its neighbours either.
+                if (composerToolbar != null && scheduledButton.getVisibility() != (visible ? VISIBLE : GONE)) {
+                    composerToolbar.snapNextLayout();
+                }
                 scheduledButton.setVisibility(visible ? VISIBLE : GONE);
                 scheduledButton.setAlpha(visible ? 1.0f : 0.0f);
                 scheduledButton.setScaleX(visible ? 1.0f : 0.1f);
