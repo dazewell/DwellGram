@@ -4,7 +4,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 
-/** View-local vertical shortcut to the composer's existing long-click action. */
+/** View-local drag shortcut to the composer's existing long-click action, in any direction. */
 public final class SendMenuGesture {
     public interface TouchHandler {
         boolean onTouchEvent(MotionEvent event);
@@ -41,13 +41,12 @@ public final class SendMenuGesture {
             float dx = Math.abs(event.getX() - downX);
             float dy = Math.abs(event.getY() - downY);
             int threshold = 2 * ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
-            if (dy > threshold && dy > dx) {
+            if (dx * dx + dy * dy > threshold * threshold) {
                 // Cancel before opening: releasing this drag must never reach the send click.
                 cancel(event, original);
                 view.performLongClick();
                 return true;
             }
-            if (dx > threshold && dx >= dy) tracking = false;
         }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) tracking = false;
         return original.onTouchEvent(event);

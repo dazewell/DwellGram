@@ -1007,10 +1007,10 @@ click handler.
 
 *(Updated 2026-11-11, `#remember-send-action`.)*
 
-### Plain Send and vertical drag reuse the existing send menu
+### Plain Send and drag (any direction) reuse the existing send menu
 
 The composer-local `SendButton` subclass delegates touch recognition to
-`SendMenuGesture` at `ChatActivityEnterView.java:3879`. It keeps the shared
+`SendMenuGesture` at `ChatActivityEnterView.java:3964`. It keeps the shared
 button's accepted DOWN hit test, cancels the button's touch stream before
 calling its existing long-click action, and consumes release. Its
 `performLongClick()` override stops drag recognition after a stationary hold.
