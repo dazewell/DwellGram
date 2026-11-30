@@ -317,8 +317,8 @@ public final class ChatTimeZoneRenderer {
     private static final int GLOBE_SIZE = dp(12);
 
     /**
-     * Appends {@code \u2219 <globe> HH:mm} to a base time/status string when the globe drawable
-     * resolves: the mid-dot separator, a small globe, then the peer's local time. If the drawable
+     * Appends {@code <globe> HH:mm} to a base time/status string when the globe drawable
+     * resolves: a small globe, which doubles as the divider, then the peer's local time. If the drawable
      * is unavailable, returns the base unchanged. The globe is a ColoredImageSpan with the default
      * usePaintColor, so it tints to whatever colour the surrounding text is drawn in (subtitle
      * grey, incoming-time grey, outgoing-time green, selected, ...). Each span gets its OWN
@@ -333,7 +333,7 @@ public final class ChatTimeZoneRenderer {
         }
         globe = globe.mutate();
         SpannableStringBuilder ssb = new SpannableStringBuilder(base);
-        ssb.append(" \u2219 ");
+        ssb.append(" ");
         int start = ssb.length();
         ssb.append("\u200B");
         ColoredImageSpan span = new ColoredImageSpan(globe);
@@ -361,7 +361,7 @@ public final class ChatTimeZoneRenderer {
 
     /**
      * Augments the per-message time string with the peer's local time.
-     * Format: {@code HH:mm \u2219 <globe> HH:mm} (left = device-local, right = peer).
+     * Format: {@code HH:mm <globe> HH:mm} (left = device-local, right = peer).
      */
     public static CharSequence augmentMessageTime(@NonNull CharSequence local,
                                                   int currentAccount,
@@ -377,7 +377,7 @@ public final class ChatTimeZoneRenderer {
     /**
      * Augments the "last seen" subtitle with the peer's local time of the moment
      * they were last online, mirroring {@link #augmentMessageTime}.
-     * Format: {@code last seen ... \u2219 <globe> HH:mm} (right = peer-local time of last seen).
+     * Format: {@code seen ... <globe> HH:mm} (right = peer-local time of last seen).
      *
      * <p>Only a concrete offline timestamp carries a meaningful instant; "online",
      * "recently", "last week/month" and "invisible" statuses are left untouched.

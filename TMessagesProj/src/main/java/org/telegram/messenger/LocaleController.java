@@ -2671,6 +2671,15 @@ public class LocaleController {
     }
 
     public static String formatDateOnline(long date, boolean[] madeShorter) {
+        // NagramX: every "seen <time>" gets a compact "∙ 2h ago" after it; the wrapper keeps the upstream body untouched.
+        // A fresh flag, since callers reuse theirs and never clear it (ChatAvatarContainer.statusMadeShorter); theirs stays sticky as upstream had it.
+        boolean[] shorter = madeShorter != null ? new boolean[1] : null;
+        String status = formatDateOnlineNax(date, shorter);
+        if (shorter != null && shorter[0]) madeShorter[0] = true;
+        return com.dazewell.gram.seenat.SeenRelative.append(status, date, shorter);
+    }
+
+    private static String formatDateOnlineNax(long date, boolean[] madeShorter) {
         // NagramX: "seen <time>" instead of "last seen <time>" so the chat header subtitle fits more. Swapped only while the
         // string in use is upstream's English text, whatever pack supplied it: the fork key has no translations, and the
         // server language pack would win over a local override of LastSeenFormatted.
