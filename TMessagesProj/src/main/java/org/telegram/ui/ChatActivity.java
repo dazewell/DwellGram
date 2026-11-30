@@ -14338,8 +14338,8 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (topPanelLayout != null) {
-            // NagramX: the stock 5dp tuck hides the panel's top under the header, which a solid header shows as a clipped strip
-            final int naxTopPanelTuck = com.dazewell.gram.helpers.InterfaceStyleSolidHeader.chatHeader() ? 0 : dp(5);
+            // NagramX: the stock 5dp tuck lives inside the glass card's 7dp padding; MD3 zeroes that padding, so the tuck would hide the strip's own top and push its content off-centre
+            final int naxTopPanelTuck = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : dp(5);
             topPanelLayout.setTranslationY(ty - naxTopPanelTuck - getTopicTabsSideSize(TopicsTabsView.Position.TOP) * getHashtagTabsShownT());
         }
     }
