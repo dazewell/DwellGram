@@ -3303,4 +3303,4 @@ draws its text through both horizontal insets and under anything sitting in them
 this because their parents clip. A fork field with padding and no clipping parent sets the flag to false
 (`EventScheduleHelper.java:421`, the trigger editor's pattern row).
 
-*(Established 2026-11-29, `#trigger-pattern-clip-fix`; read from the code, not yet seen on a device.)*
+*(Established 2026-11-29, `#trigger-pattern-clip-fix`; read from the code, fix confirmed on a device, PR 687.)*
