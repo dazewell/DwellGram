@@ -29,6 +29,10 @@ public final class ComposerLists {
     private boolean applying;
     private Change pending;
 
+    public boolean isApplying() {
+        return applying;
+    }
+
     public void withoutTextEdits(Runnable action) {
         withoutTextEdits(() -> {
             action.run();

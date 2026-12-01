@@ -7785,10 +7785,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                 CharSequence message = AndroidUtilities.getTrimmedString(charSequence.toString());
                 if (delegate != null) {
                     if (!ignoreTextChange) {
-                        if ((before > count + 1 || (count - before) > 2 || TextUtils.isEmpty(charSequence)) && delegate.getDisableLinkPreviewStatus() == 1) {
+                        // NagramX: generated markers must not reopen a dismissed link preview.
+                        boolean bigChange = !composerLists.isApplying() && (before > count + 1 || count - before > 2);
+                        if ((bigChange || TextUtils.isEmpty(charSequence)) && delegate.getDisableLinkPreviewStatus() == 1) {
                             messageWebPageSearch = true;
                         }
-                        delegate.onTextChanged(charSequence, before > count + 1 || (count - before) > 2, false);
+                        delegate.onTextChanged(charSequence, bigChange, false);
                     }
                 }
                 if (innerTextChange != 2 && (count - before) > 1) {
