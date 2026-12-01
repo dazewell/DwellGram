@@ -31,7 +31,7 @@ public final class EditTapParagraphSnap {
         if (!isBlank(hitLayout, hitLine) && localY < hitLayout.getLineBottom(hitLine)) {
             return -1;
         }
-        final float tapY = hitBlock.textYOffset(blocks, tp) + localY;
+        final float tapY = hitBlock.textYOffset(blocks, tp) + hitBlock.padTop + localY;
 
         int bestOffset = -1;
         float bestDistance = Float.MAX_VALUE;
@@ -41,7 +41,8 @@ public final class EditTapParagraphSnap {
             if (layout == null) {
                 continue;
             }
-            final float blockTop = block.textYOffset(blocks, tp);
+            // lines draw padTop below the block top (quote and code headers)
+            final float blockTop = block.textYOffset(blocks, tp) + block.padTop;
             // a collapsed quote hides the lines past its collapsed height
             final int visibleHeight = block.height(tp);
             for (int line = 0; line < layout.getLineCount(); line++) {

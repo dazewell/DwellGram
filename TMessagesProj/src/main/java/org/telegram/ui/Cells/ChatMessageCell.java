@@ -2456,7 +2456,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         try {
             MessageObject.TextLayoutBlock block = currentMessageObject.textLayoutBlocks.get(blockNum);
             localX -= textX - (block.isRtl() ? currentMessageObject.textXOffset : 0);
-            localY -= block.textYOffset(currentMessageObject.textLayoutBlocks, transitionParams);
+            // NagramX (#double-tap-edit-cursor): lines draw padTop below the block top (quote/code header), see drawMessageText.
+            localY -= block.textYOffset(currentMessageObject.textLayoutBlocks, transitionParams) + block.padTop;
 
             final int line = block.textLayout.getLineForVertical(localY);
             int offset = block.charactersOffset + block.textLayout.getOffsetForHorizontal(line, localX);
