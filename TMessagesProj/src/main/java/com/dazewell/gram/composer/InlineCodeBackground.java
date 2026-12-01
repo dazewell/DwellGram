@@ -47,9 +47,21 @@ public final class InlineCodeBackground {
             if (from < 0 || from >= to) {
                 continue;
             }
-            layout.getSelectionPath(from, to, line);
-            path.addPath(line);
-            any = true;
+            // One line at a time: across lines getSelectionPath fills out to the field's edges, like a selection.
+            final int lastLine = layout.getLineForOffset(to);
+            for (int i = layout.getLineForOffset(from); i <= lastLine; i++) {
+                final int start = Math.max(from, layout.getLineStart(i));
+                int end = Math.min(to, layout.getLineEnd(i));
+                if (end > start && text.charAt(end - 1) == '\n') {
+                    end--;
+                }
+                if (end <= start) {
+                    continue;
+                }
+                layout.getSelectionPath(start, end, line);
+                path.addPath(line);
+                any = true;
+            }
         }
         if (!any) {
             return;
