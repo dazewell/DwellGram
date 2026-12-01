@@ -1550,8 +1550,8 @@ labels sharing one return, instead of deleting one and letting it land in
 
 ## Composer list editing shares the field's send-by-Enter watcher
 
-`ChatActivityEnterView.java:7732` captures the edit before paragraph offsets move.
-The same watcher's `afterTextChanged` at `ChatActivityEnterView.java:7833` checks
+`ChatActivityEnterView.java:7734` captures the edit before paragraph offsets move.
+The same watcher's `afterTextChanged` at `ChatActivityEnterView.java:7837` checks
 the pending send decision before any list continuation. The `setText` override
 at `ChatActivityEnterView.java:7395` lets full field replacements rebuild the
 indentation. The quote override at `ChatActivityEnterView.java:7404` suppresses
@@ -1559,6 +1559,12 @@ continuation when formatting inserts a paragraph break. The context-menu hook
 at `ChatActivityEnterView.java:7466` preserves the selection across Cut, which
 rebuilds the field at `EditTextCaption.java:1541`. List markers are editable
 characters and travel through the ordinary message text path.
+
+The watcher at `ChatActivityEnterView.java:7791` keeps generated marker changes
+out of the large-edit heuristic that re-enables link previews.
+`ComposerLists.java:173` excludes paragraphs with `CodeHighlighting.Span` from
+list editing and margins. The formatting callback at
+`ChatActivityEnterView.java:7570` updates the margins when only spans change.
 
 *(Established 2026-11-30, `#composer-lists`.)*
 

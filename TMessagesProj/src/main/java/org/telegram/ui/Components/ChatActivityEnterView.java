@@ -7566,6 +7566,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             public void onSpansChanged() {
                 messageEditText.invalidateEffects();
+                // NagramX: formatting a code block can change list margins without changing text.
+                composerLists.refresh(messageEditText, usesComposerLists());
                 if (composerFormattingActions != null) {
                     composerFormattingActions.refresh();
                 }

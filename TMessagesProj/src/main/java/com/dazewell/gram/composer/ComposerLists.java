@@ -15,6 +15,7 @@ import android.view.inputmethod.BaseInputConnection;
 import android.widget.EditText;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.utils.code.highlight.CodeHighlighting;
 
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -23,7 +24,8 @@ import xyz.nextalone.nagram.NaConfig;
 
 public final class ComposerLists {
 
-    private record Change(CharSequence buffer, int start, int removed, int inserted, int newLength, String beforeDeletion) {}
+    private record Change(CharSequence buffer, int start, int removed, int inserted, int newLength,
+            List<ComposerListEditing.Item> itemsBeforeDeletion) {}
 
     private boolean suppressTextEdits;
     private boolean applying;
@@ -72,12 +74,13 @@ public final class ComposerLists {
         }
         // The field's Cut implementation replaces the entire Editable, losing the deleted range.
         String oldText = before.toString();
+        List<ComposerListEditing.Item> oldItems = items(before);
         boolean handled = withoutTextEdits(action);
         Editable text = field.getText();
         if (handled && text.length() == oldText.length() - (end - start)
                 && TextUtils.regionMatches(oldText, 0, text, 0, start)
                 && TextUtils.regionMatches(oldText, end, text, start, oldText.length() - end)) {
-            applyEdits(field, text, ComposerListEditing.delete(oldText, text, start, end), start);
+            applyEdits(field, text, ComposerListEditing.delete(oldItems, text, start, end), start);
             refresh(field, true);
         }
         return handled;
@@ -91,7 +94,7 @@ public final class ComposerLists {
         }
         if (removed == 0 && inserted == 1 || removed > 0 && inserted == 0) {
             pending = new Change(text, start, removed, inserted, text.length() - removed + inserted,
-                    removed > 0 ? text.toString() : null);
+                    removed > 0 ? items(editable) : List.of());
         }
     }
 
@@ -105,9 +108,14 @@ public final class ComposerLists {
         if (enabled && allowTextEdits && change != null && change.buffer == text
                 && text.length() == change.newLength && !hasComposingText(text)) {
             if (change.inserted == 1 && text.charAt(change.start) == '\n') {
-                applyEdits(field, text, ComposerListEditing.enter(text, change.start), change.start + 1);
+                int newline = change.start;
+                // The parser removes the inserted newline. Span ranges are still in the live buffer.
+                ComposerListEditing.Plan plan = ComposerListEditing.enter(text, newline,
+                        (start, end) -> allowsList(text, start >= newline ? start + 1 : start,
+                                end > newline ? end + 1 : end));
+                applyEdits(field, text, plan, newline + 1);
             } else if (change.removed > 0) {
-                applyEdits(field, text, ComposerListEditing.delete(change.beforeDeletion, text,
+                applyEdits(field, text, ComposerListEditing.delete(change.itemsBeforeDeletion, text,
                         change.start, change.start + change.removed), change.start);
             }
         }
@@ -144,7 +152,7 @@ public final class ComposerLists {
         }
         Editable text = field.getText();
         Indent[] existing = text.getSpans(0, text.length(), Indent.class);
-        List<ComposerListEditing.Item> items = inMessageField && enabled() ? ComposerListEditing.items(text) : List.of();
+        List<ComposerListEditing.Item> items = inMessageField && enabled() ? items(text) : List.of();
         int margin = AndroidUtilities.dp(6);
         if (matches(field, text, items, existing, margin)) {
             return;
@@ -156,6 +164,14 @@ public final class ComposerLists {
             text.setSpan(new Indent(margin, hangingMargin(field, text, item, margin)),
                     item.start(), Math.min(item.end() + 1, text.length()), Spanned.SPAN_PARAGRAPH);
         }
+    }
+
+    private static List<ComposerListEditing.Item> items(Spanned text) {
+        return ComposerListEditing.items(text, (start, end) -> allowsList(text, start, end));
+    }
+
+    private static boolean allowsList(Spanned text, int start, int end) {
+        return text.getSpans(start, end, CodeHighlighting.Span.class).length == 0;
     }
 
     private static boolean matches(EditText field, Editable text, List<ComposerListEditing.Item> items,

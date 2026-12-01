@@ -17,7 +17,11 @@ final class ComposerListEditing {
 
     record Plan(List<Edit> edits, int caret) {}
 
-    static List<Item> items(CharSequence text) {
+    interface ParagraphFilter {
+        boolean allowsList(int start, int end);
+    }
+
+    static List<Item> items(CharSequence text, ParagraphFilter filter) {
         List<Item> items = new ArrayList<>();
         Item previous = null;
         int start = 0;
@@ -27,7 +31,8 @@ final class ComposerListEditing {
                 end++;
             }
             Item item = marker(text, start, end);
-            if (item != null && (item.number <= 1 || previous != null && previous.followedBy(item))) {
+            if (item != null && (item.number <= 1 || previous != null && previous.followedBy(item))
+                    && filter.allowsList(start, end)) {
                 items.add(item);
                 previous = item;
             } else {
@@ -68,9 +73,9 @@ final class ComposerListEditing {
         return null;
     }
 
-    static Plan enter(CharSequence text, int newline) {
+    static Plan enter(CharSequence text, int newline, ParagraphFilter filter) {
         // Reconstruct the old line boundaries so Enter in the middle of an item can split it.
-        List<Item> items = items(new StringBuilder(text).deleteCharAt(newline));
+        List<Item> items = items(new StringBuilder(text).deleteCharAt(newline), filter);
         for (int i = 0; i < items.size(); i++) {
             Item item = items.get(i);
             if (newline < item.prefixEnd || newline > item.end) {
@@ -93,8 +98,7 @@ final class ComposerListEditing {
         return new Plan(List.of(), -1);
     }
 
-    static Plan delete(String oldText, CharSequence text, int start, int end) {
-        List<Item> items = items(oldText);
+    static Plan delete(List<Item> items, CharSequence text, int start, int end) {
         List<Edit> edits = new ArrayList<>();
         int removed = 0;
         Item previous = null;
