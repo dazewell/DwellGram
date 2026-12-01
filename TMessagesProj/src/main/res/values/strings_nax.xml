@@ -827,6 +827,9 @@
     <string name="InputTextSizeInfo">Sets the size of the text you type. Custom emoji scale with it.</string>
     <string name="ComposerSwipeExpand">Swipe toolbar to expand</string>
     <string name="ComposerSwipeExpandInfo">Swipe up on the toolbar to expand the message field, and down to shrink it back. With this on, you can hide the expand button.</string>
+    <string name="ComposerExtensions">Extensions</string>
+    <string name="ComposerLists">Numbered and bullet lists</string>
+    <string name="ComposerListsInfo">Start a line with 1., * or - followed by a space. Lists continue on the next line and update their numbering as you remove items.</string>
     <string name="ComposerPreviewSampleText">See you at eight?</string>
     <!-- Template messages #template-messages -->
     <string name="TemplateMessages">Template messages</string>

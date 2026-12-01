@@ -1801,6 +1801,8 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true // vertical swipe on the composer toolbar opens/closes fullscreen input (see ComposerToolbarLayout)
         )
+    val composerLists =
+        addConfig("ComposerLists", ConfigItem.configTypeBool, false)
     val physicalKeyboardHotkeys =
         addConfig(
             "PhysicalKeyboardHotkeys",

@@ -150,6 +150,8 @@ Arrange the button row under Chat settings → Composer Toolbar → Buttons, wit
 
 <img height="260" alt="layout editor listing draggable toolbar buttons under a Leading zone capped at two slots, a drop hint, and the start of the Scrolling zone" src="docs/images/features/composer-layout-zones.png" />
 
+### Numbered and bullet lists <!-- #composer-lists -->
+
 ### Attach button stays visible while typing <!-- #composer-attach-pinned -->
 
 The attach paperclip remains visible on the toolbar even when the field is full of text, rather than swapping into the header overflow menu.

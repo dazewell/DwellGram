@@ -6955,6 +6955,13 @@ public class ChatActivityEnterView extends FrameLayout implements
     private ArrayList<TextWatcher> messageEditTextWatchers;
     private boolean messageEditTextEnabled = true;
 
+    // NagramX: this widget also serves captions and business links, which have separate editors.
+    private final com.dazewell.gram.composer.ComposerLists composerLists = new com.dazewell.gram.composer.ComposerLists();
+
+    private boolean usesComposerLists() {
+        return parentFragment != null && !isStories && !isLiveComment && !editingCaption && !isEditingBusinessLink() && !richDraftActive;
+    }
+
     private class ChatActivityEditTextCaption extends EditTextCaption {
         public ChatActivityEditTextCaption(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context, resourcesProvider);
@@ -7384,7 +7391,8 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             @Override
             public void setText(CharSequence text, BufferType type) {
-                super.setText(text, type);
+                // NagramX: a draft restore or full field replacement may redraw margins but must never continue a list.
+                composerLists.setText(() -> super.setText(text, type));
                 if (messageEditExpanded && !contextMenuEdit && length() == 0) {
                     setMessageEditExpanded(false);
                 }
@@ -7456,7 +7464,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                 // cut of the whole draft is a user deletion that must not collapse fullscreen (see setText above).
                 contextMenuEdit = true;
                 try {
-                    return super.onTextContextMenuItem(id);
+                    // NagramX: preserve Cut's selected range across the field replacement.
+                    return composerLists.contextMenu(this, id, usesComposerLists(), () -> super.onTextContextMenuItem(id));
                 } finally {
                     contextMenuEdit = false;
                 }
@@ -7611,6 +7620,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (composerFormattingActions != null) {
                 composerFormattingActions.refresh();
             }
+            // NagramX: apply the current switch even when the draft text did not change.
+            if (hasFocus) {
+                composerLists.refresh(messageEditText, usesComposerLists());
+            }
         });
         messageEditTextContainer.addView(messageEditText, 1, composerToolbarEnabled
                 ? LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 0, 0, 0, composerFieldBottomDp())
@@ -7707,6 +7720,9 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             @Override
             public void beforeTextChanged(CharSequence charSequence, int i, int i2, int i3) {
+                // NagramX: capture the original item boundaries before a cut or deletion moves them.
+                composerLists.beforeChange(charSequence, i, i2, i3, usesComposerLists() && !isPaste
+                        && !ignoreTextChange && !ignorePrevTextChange && !recordingAudioVideo && innerTextChange == 0);
                 if (ignorePrevTextChange) {
                     return;
                 }
@@ -7805,6 +7821,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                     ignorePrevTextChange = false;
                     return;
                 }
+                // NagramX: a keyboard newline that means Send takes precedence over list continuation.
+                composerLists.afterChange(messageEditText, editable, usesComposerLists(),
+                        innerTextChange == 0 && !ignoreTextChange && !nextChangeIsSend);
                 if (innerTextChange == 0) {
                     if (nextChangeIsSend) {
                         sendMessage();
@@ -9086,6 +9105,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         isPaused = false;
         // NagramX (#input-text-size): pick up a slider change made while this chat was backgrounded
         refreshInputTextSize();
+        // NagramX: switching list extensions in settings can leave the same draft and focus in place.
+        composerLists.refresh(messageEditText, usesComposerLists());
         // NagramX (#remember-send-action): pick up a settings-page disarm/master-toggle made while
         // this chat was backgrounded -- getEligibleArmedSendAction() only re-runs from popup build,
         // badge draw or tap handling, none of which fire on their own just from returning here.
