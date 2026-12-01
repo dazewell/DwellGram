@@ -7392,10 +7392,16 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             public void setText(CharSequence text, BufferType type) {
                 // NagramX: a draft restore or full field replacement may redraw margins but must never continue a list.
-                composerLists.setText(() -> super.setText(text, type));
+                composerLists.withoutTextEdits(() -> super.setText(text, type));
                 if (messageEditExpanded && !contextMenuEdit && length() == 0) {
                     setMessageEditExpanded(false);
                 }
+            }
+
+            @Override
+            public void makeSelectedQuote(boolean collapse) {
+                // NagramX: quote formatting can insert paragraph breaks without an Enter keystroke.
+                composerLists.withoutTextEdits(() -> super.makeSelectedQuote(collapse));
             }
 
             private boolean firstDraw = true;
@@ -7456,19 +7462,21 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             @Override
             public boolean onTextContextMenuItem(int id) {
-                // NagramX: a URL pasted over a selection falls through to EditTextCaption, which links it.
-                if (id == android.R.id.paste && !com.dazewell.gram.composer.PasteAsLink.wouldApply(this) && handleRichHtmlPaste()) {
-                    return true;
-                }
-                // NagramX (#fullscreen-input): EditTextCaption's Cut rewrites the field through setText, so a
-                // cut of the whole draft is a user deletion that must not collapse fullscreen (see setText above).
-                contextMenuEdit = true;
-                try {
-                    // NagramX: preserve Cut's selected range across the field replacement.
-                    return composerLists.contextMenu(this, id, usesComposerLists(), () -> super.onTextContextMenuItem(id));
-                } finally {
-                    contextMenuEdit = false;
-                }
+                // NagramX: preserve Cut's selected range and keep HTML paste from continuing a list.
+                return composerLists.contextMenu(this, id, usesComposerLists(), () -> {
+                    // NagramX: a URL pasted over a selection falls through to EditTextCaption, which links it.
+                    if (id == android.R.id.paste && !com.dazewell.gram.composer.PasteAsLink.wouldApply(this) && handleRichHtmlPaste()) {
+                        return true;
+                    }
+                    // NagramX (#fullscreen-input): EditTextCaption's Cut rewrites the field through setText, so a
+                    // cut of the whole draft is a user deletion that must not collapse fullscreen (see setText above).
+                    contextMenuEdit = true;
+                    try {
+                        return super.onTextContextMenuItem(id);
+                    } finally {
+                        contextMenuEdit = false;
+                    }
+                });
             }
 
             float touchX, touchY;

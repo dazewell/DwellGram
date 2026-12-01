@@ -25,18 +25,15 @@ public final class ComposerLists {
 
     private record Change(CharSequence buffer, int start, int removed, int inserted, int newLength, String beforeDeletion) {}
 
-    private boolean settingText;
+    private boolean suppressTextEdits;
     private boolean applying;
     private Change pending;
 
-    public void setText(Runnable setText) {
-        boolean wasSettingText = settingText;
-        settingText = true;
-        try {
-            setText.run();
-        } finally {
-            settingText = wasSettingText;
-        }
+    public void withoutTextEdits(Runnable action) {
+        withoutTextEdits(() -> {
+            action.run();
+            return true;
+        });
     }
 
     public boolean contextMenu(EditText field, int id, boolean inMessageField, BooleanSupplier action) {
@@ -53,12 +50,12 @@ public final class ComposerLists {
     }
 
     private boolean withoutTextEdits(BooleanSupplier action) {
-        boolean wasSettingText = settingText;
-        settingText = true;
+        boolean wasSuppressed = suppressTextEdits;
+        suppressTextEdits = true;
         try {
             return action.getAsBoolean();
         } finally {
-            settingText = wasSettingText;
+            suppressTextEdits = wasSuppressed;
         }
     }
 
@@ -84,7 +81,7 @@ public final class ComposerLists {
 
     public void beforeChange(CharSequence text, int start, int removed, int inserted, boolean userEdit) {
         pending = null;
-        if (!userEdit || settingText || applying || !enabled()
+        if (!userEdit || suppressTextEdits || applying || !enabled()
                 || !(text instanceof Editable editable) || hasComposingText(editable)) {
             return;
         }
