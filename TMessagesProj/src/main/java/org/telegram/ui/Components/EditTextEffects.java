@@ -330,6 +330,8 @@ public class EditTextEffects extends EditText {
         for (int i = 0; i < quoteBlocks.size(); ++i) {
             quoteBlocks.get(i).draw(canvas, 0, getWidth(), quoteColor, 1f, getPaint());
         }
+        // NagramX: monospace alone barely shows while typing; box it behind the text, as sent messages make it obvious.
+        com.dazewell.gram.composer.InlineCodeBackground.draw(canvas, this, spoilerOffsetY);
         updateAnimatedEmoji(false);
         if (wrapCanvasToFixClipping) {
             if (wrappedCanvas == null) {

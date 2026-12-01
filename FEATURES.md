@@ -132,6 +132,8 @@ Style buttons (Bold, Italic, Monospace, Strikethrough, Underline, Spoiler, Quote
 
 <img height="180" alt="compose field with a phrase selected, so the action bubbles in the row below render enabled rather than greyed out" src="docs/images/features/composer-toolbar-live.png" />
 
+### Inline code while typing <!-- #composer-inline-code -->
+
 ### Send and mic placement <!-- #composer-input --> <!-- #composer-send-inline -->
 
 Send and the mic sit at the end of the composer's button row. Set *Send button* to Beside the field (Chat settings → Composer Toolbar → Panel) to raise them next to the message field while you type, leaving the row to the toolbar buttons. Under Liquid Glass they also move beside the field when the row is too crowded. Defaults to In the button row.
