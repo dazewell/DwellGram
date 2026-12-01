@@ -20,7 +20,8 @@ public final class EditTapParagraphSnap {
     /**
      * @param localY tap y relative to {@code hitBlock}'s top, in the same coordinates
      *               ChatMessageCell.getTextBlockOffsetForTap uses
-     * @return an offset into the message text, or -1 when the tapped line has text on it (not ours to handle)
+     * @return an offset into the message text, or -1 when the tap is on (not below) a line that has text,
+     *         which is not ours to handle
      */
     public static int offsetForBlankTap(ArrayList<MessageObject.TextLayoutBlock> blocks, ChatMessageTransitionParams tp,
                                         MessageObject.TextLayoutBlock hitBlock, int hitLine, int localY) {
