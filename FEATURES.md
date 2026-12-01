@@ -192,7 +192,7 @@ Saved messages you can send in a couple of taps. Add the Templates button in Cha
 
 ### Double-tap edit keeps the caret on the tapped word <!-- #double-tap-edit-cursor -->
 
-When a double-tap edit action opens a sent text message for editing, the cursor lands on the tapped word instead of the end of the field. It only applies to text messages, and falls back to the end if the mapped offset is stale or invalid. Captions and the long-press edit menu keep their current behavior.
+When a double-tap edit action opens a sent text message for editing, the cursor lands on the tapped word instead of the end of the field. Tapping the blank line between paragraphs puts it at the nearest paragraph. Captions and the long-press edit menu keep their current behavior.
 
 ### Floating input controls <!-- #input-satellites -->
 

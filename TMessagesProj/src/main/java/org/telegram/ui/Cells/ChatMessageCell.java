@@ -2491,6 +2491,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
                 return offset;
             }
+            // NagramX (#double-tap-edit-cursor): an empty line between paragraphs has no width, so the check
+            // above misses and the caret would fall back to the end of the text; snap to the nearest paragraph.
+            return com.dazewell.gram.messages.EditTapParagraphSnap.offsetForBlankTap(currentMessageObject.textLayoutBlocks, transitionParams, block, line, localY);
         } catch (Exception e) {
             FileLog.e(e);
         }
