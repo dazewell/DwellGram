@@ -132,6 +132,10 @@ Style buttons (Bold, Italic, Monospace, Strikethrough, Underline, Spoiler, Quote
 
 <img height="180" alt="compose field with a phrase selected, so the action bubbles in the row below render enabled rather than greyed out" src="docs/images/features/composer-toolbar-live.png" />
 
+### Inline code while typing <!-- #composer-inline-code -->
+
+Monospace text in the compose field sits on a faint rounded box while you type, so you can see it's inline code before you send. Inline code, typed or sent, uses the app's own Roboto Mono, since some phone font themes turn the system monospace font into a regular one. Always on.
+
 ### Send and mic placement <!-- #composer-input --> <!-- #composer-send-inline -->
 
 Send and the mic sit at the end of the composer's button row. Set *Send button* to Beside the field (Chat settings → Composer Toolbar → Panel) to raise them next to the message field while you type, leaving the row to the toolbar buttons. Under Liquid Glass they also move beside the field when the row is too crowded. Defaults to In the button row.
