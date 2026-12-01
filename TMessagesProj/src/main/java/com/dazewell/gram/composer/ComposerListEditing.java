@@ -15,6 +15,8 @@ final class ComposerListEditing {
 
     record Edit(int start, int end, String replacement) {}
 
+    record Plan(List<Edit> edits, int caret) {}
+
     static List<Item> items(CharSequence text) {
         List<Item> items = new ArrayList<>();
         Item previous = null;
@@ -66,7 +68,7 @@ final class ComposerListEditing {
         return null;
     }
 
-    static List<Edit> enter(CharSequence text, int newline) {
+    static Plan enter(CharSequence text, int newline) {
         // Reconstruct the old line boundaries so Enter in the middle of an item can split it.
         List<Item> items = items(new StringBuilder(text).deleteCharAt(newline));
         for (int i = 0; i < items.size(); i++) {
@@ -80,17 +82,18 @@ final class ComposerListEditing {
                 boolean followedByItem = i + 1 < items.size() && item.followedBy(items.get(i + 1));
                 edits.add(new Edit(item.start, nextLine + (followedByItem ? 1 : 0), ""));
                 shiftNumbers(items, i + 1, item, 1, -1, edits);
+                return new Plan(edits, caretAfterRemovingEmptyItem(items, i, followedByItem));
             } else {
                 String prefix = item.number == 0 ? item.bullet + " " : (item.number + 1) + ". ";
                 edits.add(new Edit(nextLine, nextLine, prefix));
                 shiftNumbers(items, i + 1, item, 1, 1, edits);
+                return new Plan(edits, nextLine + prefix.length());
             }
-            return edits;
         }
-        return List.of();
+        return new Plan(List.of(), -1);
     }
 
-    static List<Edit> delete(String oldText, CharSequence text, int start, int end) {
+    static Plan delete(String oldText, CharSequence text, int start, int end) {
         List<Item> items = items(oldText);
         List<Edit> edits = new ArrayList<>();
         int removed = 0;
@@ -119,11 +122,23 @@ final class ComposerListEditing {
                 boolean followedByItem = i + 1 < items.size() && item.followedBy(items.get(i + 1));
                 edits.add(new Edit(item.start, start + (followedByItem ? 1 : 0), ""));
                 shiftNumbers(items, i + 1, item, -1, -1, edits);
-                break;
+                return new Plan(edits, caretAfterRemovingEmptyItem(items, i, followedByItem));
             }
             previous = item;
         }
-        return edits;
+        return new Plan(edits, -1);
+    }
+
+    private static int caretAfterRemovingEmptyItem(List<Item> items, int index, boolean followedByItem) {
+        Item item = items.get(index);
+        if (!followedByItem) {
+            return item.start;
+        }
+        if (index > 0 && items.get(index - 1).followedBy(item)) {
+            return items.get(index - 1).end;
+        }
+        // The following item takes over this line and, for numbers, this marker.
+        return item.prefixEnd;
     }
 
     private static boolean isLineStart(CharSequence text, int offset) {

@@ -73,7 +73,7 @@ public final class ComposerLists {
         if (handled && text.length() == oldText.length() - (end - start)
                 && TextUtils.regionMatches(oldText, 0, text, 0, start)
                 && TextUtils.regionMatches(oldText, end, text, start, oldText.length() - end)) {
-            applyEdits(field, text, ComposerListEditing.delete(oldText, text, start, end), -1);
+            applyEdits(field, text, ComposerListEditing.delete(oldText, text, start, end), start);
             refresh(field, true);
         }
         return handled;
@@ -104,29 +104,29 @@ public final class ComposerLists {
                 applyEdits(field, text, ComposerListEditing.enter(text, change.start), change.start + 1);
             } else if (change.removed > 0) {
                 applyEdits(field, text, ComposerListEditing.delete(change.beforeDeletion, text,
-                        change.start, change.start + change.removed), -1);
+                        change.start, change.start + change.removed), change.start);
             }
         }
         refresh(field, inMessageField);
     }
 
-    private void applyEdits(EditText field, Editable text, List<ComposerListEditing.Edit> edits, int newlineCaret) {
+    private void applyEdits(EditText field, Editable text, ComposerListEditing.Plan plan, int editCaret) {
+        List<ComposerListEditing.Edit> edits = plan.edits();
         if (edits.isEmpty()) {
             return;
         }
         applying = true;
         field.beginBatchEdit();
         try {
-            boolean moveCaret = newlineCaret >= 0 && Selection.getSelectionStart(text) == newlineCaret
-                    && Selection.getSelectionEnd(text) == newlineCaret;
+            boolean moveCaret = plan.caret() >= 0 && Selection.getSelectionStart(text) == editCaret
+                    && Selection.getSelectionEnd(text) == editCaret;
             // Replacing from the end keeps earlier offsets valid and preserves existing text spans.
             for (int i = edits.size() - 1; i >= 0 && field.getText() == text; i--) {
                 ComposerListEditing.Edit edit = edits.get(i);
                 text.replace(edit.start(), edit.end(), edit.replacement());
             }
             if (moveCaret && field.getText() == text) {
-                ComposerListEditing.Edit first = edits.get(0);
-                Selection.setSelection(text, Math.min(first.start() + first.replacement().length(), text.length()));
+                Selection.setSelection(text, Math.min(plan.caret(), text.length()));
             }
         } finally {
             field.endBatchEdit();
