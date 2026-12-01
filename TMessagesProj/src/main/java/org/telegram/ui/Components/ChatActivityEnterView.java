@@ -14785,6 +14785,20 @@ public class ChatActivityEnterView extends FrameLayout implements
             // A button in the Hidden zone has no parent, so no layout would ever consume the snap.
             if (firstShow && scheduledButton != null && composerToolbar != null && scheduledButton.getParent() != null) {
                 composerToolbar.snapNextLayout();
+                // A new button starts opaque and full size, so the animated path below had nothing to animate and
+                // it popped in. Fade the glyph, not the view: a toolbar slot only counts a child from alpha 0.5,
+                // so a view fade would claim the slot mid-fade and slide attach after all. The animated path
+                // grows the scale back to 1.
+                if (animated && !notifyVisible) {
+                    scheduledButton.setScaleX(0.1f);
+                    scheduledButton.setScaleY(0.1f);
+                    ImageView fading = scheduledButton;
+                    ValueAnimator glyphFade = ValueAnimator.ofInt(0, 255);
+                    glyphFade.setDuration(180);
+                    glyphFade.addUpdateListener(a -> fading.setImageAlpha((int) a.getAnimatedValue()));
+                    fading.setImageAlpha(0);
+                    glyphFade.start();
+                }
             }
         }
         if (scheduledButton != null) {
