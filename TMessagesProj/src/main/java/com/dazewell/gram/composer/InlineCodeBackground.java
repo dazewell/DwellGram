@@ -19,7 +19,6 @@ import org.telegram.ui.Components.TextStyleSpan;
 public final class InlineCodeBackground {
 
     private static final Path path = new Path();
-    private static final Path line = new Path();
     private static Paint paint;
 
     private InlineCodeBackground() {
@@ -47,7 +46,8 @@ public final class InlineCodeBackground {
             if (from < 0 || from >= to) {
                 continue;
             }
-            // One line at a time: across lines getSelectionPath fills out to the field's edges, like a selection.
+            // One rect per line, never getSelectionPath: an end on a line's last offset is also the next line's
+            // start, so that API treats it as a two-line range and fills out to the field's edge.
             final int lastLine = layout.getLineForOffset(to);
             for (int i = layout.getLineForOffset(from); i <= lastLine; i++) {
                 final int start = Math.max(from, layout.getLineStart(i));
@@ -58,8 +58,18 @@ public final class InlineCodeBackground {
                 if (end <= start) {
                     continue;
                 }
-                layout.getSelectionPath(start, end, line);
-                path.addPath(line);
+                final float x0 = layout.getPrimaryHorizontal(start);
+                final float x1;
+                if (end == layout.getLineEnd(i) && i < layout.getLineCount() - 1) {
+                    // Soft wrap: getPrimaryHorizontal(end) would read the next line's start.
+                    x1 = layout.getParagraphDirection(i) == Layout.DIR_RIGHT_TO_LEFT ? layout.getLineLeft(i) : layout.getLineRight(i);
+                } else {
+                    x1 = layout.getPrimaryHorizontal(end);
+                }
+                if (x0 == x1) {
+                    continue;
+                }
+                path.addRect(Math.min(x0, x1), layout.getLineTop(i), Math.max(x0, x1), layout.getLineBottom(i), Path.Direction.CW);
                 any = true;
             }
         }
