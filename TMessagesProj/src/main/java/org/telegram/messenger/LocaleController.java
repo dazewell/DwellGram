@@ -2673,10 +2673,11 @@ public class LocaleController {
     public static String formatDateOnline(long date, boolean[] madeShorter) {
         // NagramX: every "seen <time>" gets a compact "∙ 2h ago" after it; the wrapper keeps the upstream body untouched.
         // A fresh flag, since callers reuse theirs and never clear it (ChatAvatarContainer.statusMadeShorter); theirs stays sticky as upstream had it.
-        boolean[] shorter = madeShorter != null ? new boolean[1] : null;
+        // With the age shown, the narrow header is not shortened either: dropping "yesterday" there left "seen 23:15" with no age.
+        boolean[] shorter = madeShorter != null && !com.dazewell.gram.seenat.SeenRelative.applies() ? new boolean[1] : null;
         String status = formatDateOnlineNax(date, shorter);
         if (shorter != null && shorter[0]) madeShorter[0] = true;
-        return com.dazewell.gram.seenat.SeenRelative.append(status, date, shorter);
+        return com.dazewell.gram.seenat.SeenRelative.append(status, date);
     }
 
     private static String formatDateOnlineNax(long date, boolean[] madeShorter) {

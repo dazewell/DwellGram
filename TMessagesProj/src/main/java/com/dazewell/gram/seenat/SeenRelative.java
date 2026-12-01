@@ -14,18 +14,16 @@ public final class SeenRelative {
     }
 
     /**
-     * {@code unixSec} is the last-seen moment the status was formatted from. {@code madeShorter} is a flag
-     * fresh for this call, set when formatDateOnline cut the status down to "yesterday at 14:05" for a
-     * narrow header; the age would undo that, so that case is left as it is.
+     * True while the "seen" swap in LocaleController.formatDateOnline is in effect. The unit letters are
+     * English and have no translations, so another language keeps upstream's text as it was.
      */
-    public static String append(String status, long unixSec, boolean[] madeShorter) {
-        if (madeShorter != null && madeShorter[0]) {
-            return status;
-        }
-        // Same gate as the "seen" swap in LocaleController.formatDateOnline: the unit letters are English
-        // and have no translations, so another language keeps upstream's text as it was.
-        if (status == null || "LOC_ERR".equals(status)
-                || !"last seen %1$s".equals(LocaleController.getString(R.string.LastSeenFormatted))) {
+    public static boolean applies() {
+        return "last seen %1$s".equals(LocaleController.getString(R.string.LastSeenFormatted));
+    }
+
+    /** {@code unixSec} is the last-seen moment the status was formatted from. */
+    public static String append(String status, long unixSec) {
+        if (status == null || "LOC_ERR".equals(status) || !applies()) {
             return status;
         }
         // The age goes right after "seen", so a status without that prefix has nowhere to put it.
