@@ -90,7 +90,8 @@ public class TextStyleSpan extends MetricAffectingSpan {
                 return AndroidUtilities.getTypeface("fonts/mw_bold.ttf");
             }
             if ((flags & FLAG_STYLE_MONO) != 0 || (flags & FLAG_STYLE_CODE) != 0) {
-                return Typeface.MONOSPACE;
+                // NagramX: font themes can remap system monospace to a proportional font, hiding inline code.
+                return com.dazewell.gram.helpers.InlineMonoTypeface.get();
             } else if ((flags & FLAG_STYLE_BOLD) != 0 && (flags & FLAG_STYLE_ITALIC) != 0) {
                 return AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC);
             } else if ((flags & FLAG_STYLE_BOLD) != 0) {
@@ -168,7 +169,7 @@ public class TextStyleSpan extends MetricAffectingSpan {
     }
 
     public boolean isMono() {
-        return style.getTypeface() == Typeface.MONOSPACE;
+        return style.getTypeface() == com.dazewell.gram.helpers.InlineMonoTypeface.get(); // NagramX: identity check must follow getTypeface
     }
 
     public boolean isBold() {
