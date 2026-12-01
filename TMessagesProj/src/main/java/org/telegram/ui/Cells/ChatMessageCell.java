@@ -2462,7 +2462,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             final int line = block.textLayout.getLineForVertical(localY);
             int offset = block.charactersOffset + block.textLayout.getOffsetForHorizontal(line, localX);
             final float left = block.textLayout.getLineLeft(line);
-            if (left <= localX && left + block.textLayout.getLineWidth(line) >= localX) {
+            // NagramX (#double-tap-edit-cursor): getLineForVertical clamps taps in a block's top/bottom padding onto
+            // its first/last line; those are gaps, so leave them to the paragraph snap below.
+            final boolean onLine = localY >= block.textLayout.getLineTop(line) && localY < block.textLayout.getLineBottom(line);
+            if (onLine && left <= localX && left + block.textLayout.getLineWidth(line) >= localX) {
                 CharSequence text = currentMessageObject.messageText;
                 if (text instanceof Spanned) {
                     Spanned spanned = (Spanned) text;
