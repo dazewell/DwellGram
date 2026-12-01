@@ -3306,3 +3306,15 @@ this because their parents clip. A fork field with padding and no clipping paren
 (`EventScheduleHelper.java:421`, the trigger editor's pattern row).
 
 *(Established 2026-11-29, `#trigger-pattern-clip-fix`; read from the code, fix confirmed on a device, PR 687.)*
+
+## A message text block's `textYOffset` is not where its first line draws
+
+`TextLayoutBlock.textYOffset` (`MessageObject.java:1073`) adds up the earlier blocks' full heights, but a block
+draws its lines another `padTop` lower (`ChatMessageCell.java:14328`). That gap is the quote inset, 6–8 dp
+(`MessageObject.java:9271`), or a code block's language header, about two code lines (`:9280`). It is zero
+for plain text, so a tap or hit-test mapping that leaves it out works on plain messages and lands low inside
+quotes and code. `getLineForVertical` also clamps a tap in that padding onto the block's first line, so a
+tap there is a gap, not a hit, unless the line's own top/bottom are checked
+(`ChatMessageCell.java:2460`, the double-tap edit mapping).
+
+*(Established 2026-11-30, `#double-tap-edit-cursor`, PR 691.)*
