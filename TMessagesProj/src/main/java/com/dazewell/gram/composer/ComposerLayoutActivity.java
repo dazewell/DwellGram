@@ -97,6 +97,7 @@ public class ComposerLayoutActivity extends BaseFragment {
     private static final int TYPE_SEND_PLACEMENT = 12;
     /** Cursor's Letters / Words step, in the Cursor group beside its sensitivity. */
     private static final int TYPE_CURSOR_STEP = 13;
+    private static final int TYPE_LISTS = 14;
     /** Sentinel "zones" for the slider groups, so one header/footer lookup serves all of them. */
     private static final int GROUP_SCALE = -1;
     private static final int GROUP_ROW_GAP = -2;
@@ -106,6 +107,7 @@ public class ComposerLayoutActivity extends BaseFragment {
     /** Every Cursor (trackball) setting: one header, its rows, one footer. */
     private static final int GROUP_CURSOR = -6;
     private static final int GROUP_SEND_PLACEMENT = -7;
+    private static final int GROUP_EXTENSIONS = -8;
     private static final int TAB_HEIGHT = 44;
     private boolean panelTab;
 
@@ -377,6 +379,9 @@ public class ComposerLayoutActivity extends BaseFragment {
             items.add(new Item(TYPE_INFO, GROUP_ROW_GAP, null));
             items.add(new Item(TYPE_SWIPE_EXPAND, GROUP_SWIPE_EXPAND, null));
             items.add(new Item(TYPE_INFO, GROUP_SWIPE_EXPAND, null));
+            items.add(new Item(TYPE_SLIDER_HEADER, GROUP_EXTENSIONS, null));
+            items.add(new Item(TYPE_LISTS, GROUP_EXTENSIONS, null));
+            items.add(new Item(TYPE_INFO, GROUP_EXTENSIONS, null));
         } else {
             items.add(new Item(TYPE_SLIDER_HEADER, GROUP_CURSOR, null));
             items.add(new Item(TYPE_CURSOR_STEP, GROUP_CURSOR, null));
@@ -559,7 +564,7 @@ public class ComposerLayoutActivity extends BaseFragment {
             // has no click behaviour, so it can stay disabled as before.
             final int type = baseType(holder.getItemViewType());
             return type == TYPE_BUTTON || type == TYPE_STYLE || type == TYPE_SEND_PLACEMENT || type == TYPE_SWIPE_EXPAND
-                    || type == TYPE_CURSOR_STEP;
+                    || type == TYPE_CURSOR_STEP || type == TYPE_LISTS;
         }
 
         @Override
@@ -622,11 +627,12 @@ public class ComposerLayoutActivity extends BaseFragment {
                     view = styleCell;
                     break;
                 case TYPE_SWIPE_EXPAND:
-                    org.telegram.ui.Cells.TextCheckCell swipeCell = new org.telegram.ui.Cells.TextCheckCell(context);
-                    swipeCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-                    // No rebuild: the toolbar reads the switch on every touch-down.
-                    swipeCell.setOnClickListener(v -> swipeCell.setChecked(NaConfig.INSTANCE.getComposerSwipeExpand().toggleConfigBool()));
-                    view = swipeCell;
+                case TYPE_LISTS:
+                    org.telegram.ui.Cells.TextCheckCell checkCell = new org.telegram.ui.Cells.TextCheckCell(context);
+                    checkCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    var config = baseType(viewType) == TYPE_LISTS ? NaConfig.INSTANCE.getComposerLists() : NaConfig.INSTANCE.getComposerSwipeExpand();
+                    checkCell.setOnClickListener(v -> checkCell.setChecked(config.toggleConfigBool()));
+                    view = checkCell;
                     break;
                 default:
                     ButtonRowCell cell = new ButtonRowCell(context);
@@ -743,6 +749,10 @@ public class ComposerLayoutActivity extends BaseFragment {
                     ((org.telegram.ui.Cells.TextCheckCell) holder.itemView).setTextAndCheck(
                             LocaleController.getString(R.string.ComposerSwipeExpand), NaConfig.INSTANCE.getComposerSwipeExpand().Bool(), false);
                     break;
+                case TYPE_LISTS:
+                    ((org.telegram.ui.Cells.TextCheckCell) holder.itemView).setTextAndCheck(
+                            LocaleController.getString(R.string.ComposerLists), NaConfig.INSTANCE.getComposerLists().Bool(), false);
+                    break;
                 default:
                     ComposerButtons.Button button = ComposerButtons.get(item.key);
                     ButtonRowCell cell = (ButtonRowCell) holder.itemView;
@@ -782,6 +792,8 @@ public class ComposerLayoutActivity extends BaseFragment {
                 return LocaleController.getString(R.string.ComposerSendPlacementInfo);
             case GROUP_SWIPE_EXPAND:
                 return LocaleController.getString(R.string.ComposerSwipeExpandInfo);
+            case GROUP_EXTENSIONS:
+                return LocaleController.getString(R.string.ComposerListsInfo);
             case ComposerButtons.ZONE_START:
                 return LocaleController.getString(R.string.ComposerZoneLeadingInfo);
             case ComposerButtons.ZONE_MIDDLE:
@@ -797,6 +809,8 @@ public class ComposerLayoutActivity extends BaseFragment {
      * two slider groups, but stopped being able to tell four apart. */
     private static int sliderHeaderText(int zone) {
         switch (zone) {
+            case GROUP_EXTENSIONS:
+                return R.string.ComposerExtensions;
             case GROUP_CURSOR:
                 return R.string.ComposerCursor;
             case GROUP_ROW_GAP:
