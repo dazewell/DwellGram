@@ -3322,7 +3322,7 @@ tap there is a gap, not a hit, unless the line's own top/bottom are checked
 ## The system `monospace` family can be a proportional font
 
 Upstream renders inline code in `Typeface.MONOSPACE`, and with the app's System font option on,
-`TypefaceHelper.createTypeface` maps the bundled Roboto Mono back to that same family (`TypefaceHelper.java:83`).
+`TypefaceHelper.createTypeface` maps the bundled Roboto Mono back to that same family (`TypefaceHelper.java:82`).
 Phone font themes can remap `monospace` to a regular font, and then inline code looks like plain text in either
 mode. Inline code now takes the bundled `fonts/rmono.ttf` (`TextStyleSpan.java:94`,
 `InlineMonoTypeface`). `TextStyleSpan.isMono()` compares typeface identity, so it has to follow the same source.
