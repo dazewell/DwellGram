@@ -465,6 +465,15 @@ public final class ComposerToolbarLayout extends FrameLayout {
         controls.setPanelVisible(visible);
     }
 
+    /**
+     * The next layout pass places every slot and the trailing group where they belong with no slide. For a
+     * control shown or hidden without animation, such as the Scheduled button when the chat's scheduled
+     * count arrives while the chat is still opening: sliding there moved attach under the user's eye.
+     */
+    public void snapNextLayout() {
+        controls.snapNextLayout = true;
+    }
+
     public boolean controlsVisible() {
         return controls.getVisibility() == VISIBLE;
     }
@@ -1013,6 +1022,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
         private int measuredPanelWidth = -1;
         private boolean laidOut;
         private boolean availableWidthChanged;
+        private boolean snapNextLayout;
         private boolean holdingBounds;
         private long holdStartTime;
         private int previousRightAnchoredLeft;
@@ -1450,10 +1460,17 @@ public final class ComposerToolbarLayout extends FrameLayout {
             hasRightAnchoredLeft = true;
             if (!laidOut) {
                 laidOut = true;
-            } else if (availableWidthChanged) {
+                snapNextLayout = false;
+            } else if (availableWidthChanged || snapNextLayout) {
                 // Rotation or multi-window: the row and the anchored slot are already at their new
                 // positions, so settle the capsule and the slot on the new bounds without a slide.
+                // A change the caller asked not to animate lands the same way, slots included.
                 availableWidthChanged = false;
+                if (snapNextLayout) {
+                    snapNextLayout = false;
+                    holdingBounds = false;
+                    SlidingLinearLayout.cancelSlidesIn(this);
+                }
                 snapBounds();
             } else if (endShift != 0) {
                 // The trailing group jumped to a new anchor while the panel width held (a control

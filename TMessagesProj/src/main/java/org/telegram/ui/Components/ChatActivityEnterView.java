@@ -14778,7 +14778,28 @@ public class ChatActivityEnterView extends FrameLayout implements
         // refreshes the scheduled count). See NaConfig.quickScheduleButton.
         boolean visible = hasScheduled && !scheduleButtonHidden && !recordingAudioVideo && recordInterfaceState == 0;
         if (visible) {
+            boolean firstShow = scheduledButton == null; // NagramX
             createScheduledButton();
+            // NagramX: the first show is the scheduled count landing async as the chat opens, sometimes after
+            // the open animation. Sliding attach aside for it made the pinned buttons jump on every such open.
+            // A button in the Hidden zone has no parent, so no layout would ever consume the snap.
+            if (firstShow && scheduledButton != null && composerToolbar != null && scheduledButton.getParent() != null) {
+                composerToolbar.snapNextLayout();
+                // A new button starts opaque and full size, so the animated path below had nothing to animate and
+                // it popped in. Fade the glyph, not the view: a toolbar slot only counts a child from alpha 0.5,
+                // so a view fade would claim the slot mid-fade and slide attach after all. The animated path
+                // grows the scale back to 1.
+                if (animated && !notifyVisible) {
+                    scheduledButton.setScaleX(0.1f);
+                    scheduledButton.setScaleY(0.1f);
+                    ImageView fading = scheduledButton;
+                    ValueAnimator glyphFade = ValueAnimator.ofInt(0, 255);
+                    glyphFade.setDuration(180);
+                    glyphFade.addUpdateListener(a -> fading.setImageAlpha((int) a.getAnimatedValue()));
+                    fading.setImageAlpha(0);
+                    glyphFade.start();
+                }
+            }
         }
         if (scheduledButton != null) {
             if (scheduledButton.getTag() != null && visible || scheduledButton.getTag() == null && !visible) {
@@ -14803,6 +14824,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         if (!animated || notifyVisible) {
             if (scheduledButton != null) {
+                // NagramX: a change asked not to animate must not slide its neighbours either.
+                if (composerToolbar != null && scheduledButton.getParent() != null && scheduledButton.getVisibility() != (visible ? VISIBLE : GONE)) {
+                    composerToolbar.snapNextLayout();
+                }
                 scheduledButton.setVisibility(visible ? VISIBLE : GONE);
                 scheduledButton.setAlpha(visible ? 1.0f : 0.0f);
                 scheduledButton.setScaleX(visible ? 1.0f : 0.1f);
