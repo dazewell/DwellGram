@@ -34901,7 +34901,8 @@ public class ChatActivity extends BaseFragment implements
                         options.add(0, AyuConstants.OPTION_TTL_SAVE);
                         icons.add(0, R.drawable.msg_download);
                     }
-                    if (!isExpiredVideo && !isExpiredPhoto) {
+                    // NagramX: #save-deleted-types, Burn saves through the deleted saver, so do not offer it for an unticked content type
+                    if (!isExpiredVideo && !isExpiredPhoto && com.dazewell.gram.messages.SaveScope.allowsDeletedContent(currentAccount, message.getDialogId(), message.messageOwner)) {
                         int idx = options.isEmpty() ? 0 : options.size() - 1;
                         items.add(idx, getString(R.string.BurnTtlMessage));
                         options.add(idx, AyuConstants.OPTION_TTL);
