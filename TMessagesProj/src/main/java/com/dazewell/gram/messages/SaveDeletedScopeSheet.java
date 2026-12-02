@@ -52,9 +52,12 @@ public final class SaveDeletedScopeSheet {
 
     private SaveDeletedScopeSheet() {}
 
-    public static void show(Context context) {
+    /**
+     * Returns the sheet for BaseFragment.showDialog, so it is dismissed with the fragment; null without a context.
+     */
+    public static BottomSheet create(Context context) {
         if (context == null) {
-            return;
+            return null;
         }
         final int buckets = SaveScope.DELETED.length;
         final boolean[] on = new boolean[buckets];
@@ -156,7 +159,7 @@ public final class SaveDeletedScopeSheet {
             builder.getDismissRunnable().run();
         });
 
-        builder.show();
+        return builder.create();
     }
 
     private static CheckBoxCell newCell(Context context, int type) {
