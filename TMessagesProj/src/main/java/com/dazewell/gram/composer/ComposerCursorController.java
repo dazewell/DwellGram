@@ -57,6 +57,8 @@ public final class ComposerCursorController {
     private ComposerCursorNavigation navigation;
     private boolean destroyed, pending, active, selecting, tapWaiting, words;
     private int generation, pointer = -1, anchor, focus, axis = -1, taps;
+    // The word a double-tap selected in word mode; it stays selected whichever way the drag goes.
+    private int wordStart = -1, wordEnd = -1;
     private float downX, downY, lastX, lastY, remainder;
     private float tapX, tapY;
     private long downTime, tapTime;
@@ -193,6 +195,7 @@ public final class ComposerCursorController {
         words = wordSteps();
         anchor = field.getSelectionStart();
         focus = field.getSelectionEnd();
+        wordStart = wordEnd = -1;
         navigation = new ComposerCursorNavigation(field.getText());
     }
 
@@ -208,6 +211,17 @@ public final class ComposerCursorController {
             taps = count;
             // A drag from an existing selection extends it instead of collapsing it.
             snapshot(count > 1 || field.getSelectionStart() != field.getSelectionEnd());
+            if (count == 2 && words && anchor == focus) {
+                // Select the word on the second press, so holding and dragging goes on by whole words.
+                int[] word = navigation.wordAt(focus);
+                if (word != null) {
+                    wordStart = anchor = word[0];
+                    wordEnd = focus = word[1];
+                    Selection.setSelection(field.getText(), anchor, focus);
+                    field.bringPointIntoView(focus);
+                    field.invalidate();
+                }
+            }
             pointer = event.getPointerId(0);
             downX = lastX = event.getRawX();
             downY = lastY = event.getRawY();
@@ -248,7 +262,7 @@ public final class ComposerCursorController {
             boolean quickTap = pending && event.getEventTime() - downTime < ViewConfiguration.getLongPressTimeout();
             int count = taps;
             boolean collapse = quickTap && count == 1 && anchor != focus;
-            int[] word = quickTap && count == 2 ? navigation.wordAt(focus) : null;
+            int[] word = quickTap && count == 2 && wordStart < 0 ? navigation.wordAt(focus) : null;
             float x = event.getRawX(), y = event.getRawY();
             long time = event.getEventTime();
             cancel();
@@ -326,12 +340,18 @@ public final class ComposerCursorController {
         int next;
         if (direction <= 1 && words) {
             boolean rtl = layout.getParagraphDirection(layout.getLineForOffset(focus)) == Layout.DIR_RIGHT_TO_LEFT;
-            next = navigation.moveWord(focus, (direction == 1) != rtl);
+            boolean forward = (direction == 1) != rtl;
+            next = navigation.moveWord(focus, forward);
+            // Stepping from one edge of the double-tapped word to the other would select it again.
+            if (wordStart >= 0 && focus == (forward ? wordStart : wordEnd) && next == (forward ? wordEnd : wordStart)) {
+                next = navigation.moveWord(next, forward);
+            }
         } else {
             next = navigation.move(layout, focus, direction);
         }
         if (next == focus) return;
         focus = next;
+        if (wordStart >= 0) anchor = focus <= wordStart ? wordEnd : wordStart;
         Selection.setSelection(field.getText(), selecting ? anchor : focus, focus);
         field.bringPointIntoView(focus);
         field.invalidate();
