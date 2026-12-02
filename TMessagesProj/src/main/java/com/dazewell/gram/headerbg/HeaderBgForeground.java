@@ -128,6 +128,14 @@ public final class HeaderBgForeground {
         return InterfaceStyleSolidHeader.wrap(base, (key, color) -> color(fragment, key, color));
     }
 
+    /**
+     * For the chat subtitle's text, which ThemeBind re-resolves through its provider on theme changes. The typing
+     * dots beside it already take color(), so without this the word and its dots split on a header photo.
+     */
+    public static Theme.ResourcesProvider wrapChatSubtitle(Theme.ResourcesProvider base, ChatActivity fragment) {
+        return fragment == null || fragment.isReport() ? base : wrapChatHeader(base, fragment);
+    }
+
     /** The shared mute or lock icon as a private copy that picks its colour as it draws. */
     public static Drawable titleIcon(ChatActivity fragment, Drawable icon, int colorKey) {
         if (icon == null || icon.getConstantState() == null) {

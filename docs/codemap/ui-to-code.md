@@ -421,6 +421,10 @@ live wish, so reads between pushes match the screen. The pinned strip's text and
 buttons are coloured once when the strip is built and then only by ThemeDescriptions,
 never as the pinned message changes, so the strip hands its views over at the end of
 that build (`ChatActivity.java:13123`).
+A `ThemeBind` bind keeps the provider it was given (`ThemeBind.java:260`) and re-resolves
+through it later, undoing any colour pushed after it, so every subtitle bind takes
+`HeaderBgForeground.wrapChatSubtitle` (`HeaderBgForeground.java:135`), the same mapping
+as the typing dots.
 
 Anything painted *behind* the MD3 chat header but under its title and icons goes
 in ActionBar's flat branch, right after `glassDrawable.draw` and before

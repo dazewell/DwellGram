@@ -390,7 +390,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             animatedSubtitleTextView = new AnimatedTextView(context, true, true, true);
             animatedSubtitleTextView.setAnimationProperties(.3f, 0, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
             animatedSubtitleTextView.setEllipsizeByGradient(true);
-            ThemeBind.textColor(animatedSubtitleTextView, Theme.key_actionBarDefaultSubtitle, resourcesProvider);
+            ThemeBind.textColor(animatedSubtitleTextView, Theme.key_actionBarDefaultSubtitle, subtitleResourcesProvider());
             animatedSubtitleTextView.setTag(Theme.key_actionBarDefaultSubtitle);
             animatedSubtitleTextView.setTextSize(dp(14));
             animatedSubtitleTextView.setGravity(isCentered() ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
@@ -400,7 +400,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         } else {
             subtitleTextView = new SimpleTextConnectedView(context, subtitleTextLargerCopyView);
             subtitleTextView.setEllipsizeByGradient(true);
-            ThemeBind.textColor(subtitleTextView, Theme.key_actionBarDefaultSubtitle, resourcesProvider);
+            ThemeBind.textColor(subtitleTextView, Theme.key_actionBarDefaultSubtitle, subtitleResourcesProvider());
             subtitleTextView.setTag(Theme.key_actionBarDefaultSubtitle);
             subtitleTextView.setTextSize(14);
             subtitleTextView.setGravity(isCentered() ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
@@ -1651,7 +1651,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             if (subtitleTextView != null) {
                 subtitleTextView.setText(newSubtitle);
                 if (overrideSubtitleColor == null) {
-                    ThemeBind.textColor(subtitleTextView, lastSubtitleColorKey, resourcesProvider);
+                    ThemeBind.textColor(subtitleTextView, lastSubtitleColorKey, subtitleResourcesProvider());
                     subtitleTextView.setTag(lastSubtitleColorKey);
                 } else {
                     subtitleTextView.setTextColor(overrideSubtitleColor);
@@ -1659,7 +1659,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             } else {
                 animatedSubtitleTextView.setText(newSubtitle, animated);
                 if (overrideSubtitleColor == null) {
-                    ThemeBind.textColor(animatedSubtitleTextView, lastSubtitleColorKey, resourcesProvider);
+                    ThemeBind.textColor(animatedSubtitleTextView, lastSubtitleColorKey, subtitleResourcesProvider());
                     animatedSubtitleTextView.setTag(lastSubtitleColorKey);
                 } else {
                     animatedSubtitleTextView.setTextColor(overrideSubtitleColor);
@@ -1969,7 +1969,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     if (overrideSubtitleColor != null) {
                         subtitleTextView.setTextColor(overrideSubtitleColor);
                     } else if (lastSubtitleColorKey >= 0) {
-                        ThemeBind.textColor(subtitleTextView, lastSubtitleColorKey, resourcesProvider);
+                        ThemeBind.textColor(subtitleTextView, lastSubtitleColorKey, subtitleResourcesProvider());
                         subtitleTextView.setTag(lastSubtitleColorKey);
                     }
                 } else if (animatedSubtitleTextView != null) {
@@ -1978,7 +1978,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     if (overrideSubtitleColor != null) {
                         animatedSubtitleTextView.setTextColor(overrideSubtitleColor);
                     } else if (lastSubtitleColorKey >= 0) {
-                        ThemeBind.textColor(animatedSubtitleTextView, lastSubtitleColorKey, resourcesProvider);
+                        ThemeBind.textColor(animatedSubtitleTextView, lastSubtitleColorKey, subtitleResourcesProvider());
                         animatedSubtitleTextView.setTag(lastSubtitleColorKey);
                     }
                 }
@@ -1992,7 +1992,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 if (overrideSubtitleColor != null) {
                     subtitleTextView.setTextColor(overrideSubtitleColor);
                 } else {
-                    ThemeBind.textColor(subtitleTextView, Theme.key_actionBarDefaultSubtitle, resourcesProvider);
+                    ThemeBind.textColor(subtitleTextView, Theme.key_actionBarDefaultSubtitle, subtitleResourcesProvider());
                     subtitleTextView.setTag(Theme.key_actionBarDefaultSubtitle);
                 }
             } else if (animatedSubtitleTextView != null) {
@@ -2003,7 +2003,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 if (overrideSubtitleColor != null) {
                     animatedSubtitleTextView.setTextColor(overrideSubtitleColor);
                 } else {
-                    ThemeBind.textColor(animatedSubtitleTextView, Theme.key_actionBarDefaultSubtitle, resourcesProvider);
+                    ThemeBind.textColor(animatedSubtitleTextView, Theme.key_actionBarDefaultSubtitle, subtitleResourcesProvider());
                     animatedSubtitleTextView.setTag(Theme.key_actionBarDefaultSubtitle);
                 }
             }
@@ -2047,6 +2047,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private int getThemedColor(int key) {
         // NagramX: only a chat's own header (parentFragment is set only for ChatActivity) takes the Classic header and header photo colours.
         return parentFragment != null && !parentFragment.isReport() ? com.dazewell.gram.headerbg.HeaderBgForeground.color(parentFragment, key, Theme.getColor(key, resourcesProvider)) : Theme.getColor(key, resourcesProvider);
+    }
+
+    // NagramX: the subtitle text must resolve like its typing dots (getThemedColor), or a header photo's text colour splits them.
+    private Theme.ResourcesProvider subtitleResourcesProvider() {
+        return com.dazewell.gram.headerbg.HeaderBgForeground.wrapChatSubtitle(resourcesProvider, parentFragment);
     }
 
     // updateColors runs on every theme frame: reuse the filters while their color is unchanged
