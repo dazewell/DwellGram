@@ -685,6 +685,37 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    // bitmasks of SaveScope.TYPE_* content types NOT kept; 0 keeps everything
+    val saveDeletedTypesExcludedInPrivateChats =
+        addConfig(
+            "SaveDeletedTypesExcludedInPrivateChats",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val saveDeletedTypesExcludedInPublicChannels =
+        addConfig(
+            "SaveDeletedTypesExcludedInPublicChannels",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val saveDeletedTypesExcludedInPrivateChannels =
+        addConfig(
+            "SaveDeletedTypesExcludedInPrivateChannels",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val saveDeletedTypesExcludedInPublicGroups =
+        addConfig(
+            "SaveDeletedTypesExcludedInPublicGroups",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val saveDeletedTypesExcludedInPrivateGroups =
+        addConfig(
+            "SaveDeletedTypesExcludedInPrivateGroups",
+            ConfigItem.configTypeInt,
+            0
+        )
     val saveEditsHistoryInPrivateChats =
         addConfig(
             "SaveEditsHistoryInPrivateChats",

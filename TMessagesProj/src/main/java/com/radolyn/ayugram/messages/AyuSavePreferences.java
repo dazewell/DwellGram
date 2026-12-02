@@ -69,10 +69,14 @@ public class AyuSavePreferences {
     }
 
     public static boolean saveDeletedMessageFor(int accountId, long dialogId, MessageObject messageObject) {
-        if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.from_id != null) {
-            return saveDeletedMessageFor(accountId, dialogId, messageObject.messageOwner.from_id.user_id);
-        }
-        return saveDeletedMessageFor(accountId, dialogId, 0);
+        return saveDeletedMessageFor(accountId, dialogId, messageObject != null ? messageObject.messageOwner : null);
+    }
+
+    // NagramX: #save-deleted-types. ChatActivity (keep the row) and onMessageDeletedInner (save it) both
+    // come through here, so the content-type filter cannot leave a row on screen that was never saved.
+    public static boolean saveDeletedMessageFor(int accountId, long dialogId, TLRPC.Message message) {
+        long userId = message != null && message.from_id != null ? message.from_id.user_id : 0;
+        return saveDeletedMessageFor(accountId, dialogId, userId) && SaveScope.allowsDeletedContent(accountId, dialogId, message);
     }
 
     public static boolean saveDeletedMessageFor(int accountId, long dialogId, long userId) {
