@@ -72,11 +72,16 @@ public final class SaveDeletedScopeSheet {
         builder.setApplyTopPadding(false);
         builder.setApplyBottomPadding(false);
 
+        LinearLayout root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        builder.setCustomView(root);
+
+        // the weight lets the list shrink and scroll on a short screen while Save and Cancel stay below it
         ScrollView scrollView = new ScrollView(context);
         LinearLayout linearLayout = new LinearLayout(context);
         linearLayout.setOrientation(LinearLayout.VERTICAL);
         scrollView.addView(linearLayout, new ScrollView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        builder.setCustomView(scrollView);
+        root.addView(scrollView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 1f));
 
         HeaderCell headerCell = new HeaderCell(context, Theme.key_dialogTextBlue2, 21, 15, false);
         headerCell.setText(getString(R.string.EnableSaveDeletedMessages).toUpperCase());
@@ -101,6 +106,16 @@ public final class SaveDeletedScopeSheet {
             bucketCell.setCollapseButton(true, "", v -> {
                 expanded[0] = expanded[0] == bucket ? -1 : bucket;
                 refresh[0].run();
+                if (expanded[0] == bucket) {
+                    // bring the opened types into view, keeping the chat-type row on screen
+                    scrollView.post(() -> {
+                        View last = typeCells[bucket][SaveScope.TYPE_COUNT - 1];
+                        int target = Math.min(bucketCells[bucket].getTop(), last.getBottom() - scrollView.getHeight());
+                        if (target > scrollView.getScrollY()) {
+                            scrollView.smoothScrollTo(0, target);
+                        }
+                    });
+                }
             });
             linearLayout.addView(bucketCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
 
@@ -143,7 +158,7 @@ public final class SaveDeletedScopeSheet {
 
         FrameLayout buttonsLayout = new FrameLayout(context);
         buttonsLayout.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
-        linearLayout.addView(buttonsLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
+        root.addView(buttonsLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
 
         TextView cancel = newButton(context, getString(R.string.Cancel));
         buttonsLayout.addView(cancel, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 36, Gravity.TOP | Gravity.LEFT));
