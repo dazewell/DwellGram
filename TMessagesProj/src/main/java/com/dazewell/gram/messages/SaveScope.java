@@ -135,8 +135,9 @@ public class SaveScope {
             return TYPE_VOICE;
         }
         TLRPC.Document document = media.document;
-        // not isAnimatedStickerMessage: it reads message.dialog_id, which a stored copy may not carry
-        if (MessageObject.isStickerDocument(document) || MessageObject.isAnimatedStickerDocument(document, true)) {
+        // by attribute alone: isAnimatedStickerMessage reads message.dialog_id, and the TGS check wants thumbs,
+        // neither of which a stored copy is sure to carry
+        if (MessageObject.isAnyKindOfStickerOrEmoji(document)) {
             return TYPE_STICKER;
         }
         if (MessageObject.isGifMessage(message)) {
