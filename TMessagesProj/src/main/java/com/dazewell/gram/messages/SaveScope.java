@@ -1,5 +1,7 @@
 package com.dazewell.gram.messages;
 
+import android.util.SparseArray;
+
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
@@ -175,9 +177,10 @@ public class SaveScope {
 
     /**
      * Whether the delete dialog should offer "keep locally": not when every message it would keep
-     * is of an unticked type, since the save would refuse them all. An album counts if any part is kept.
+     * is of an unticked type, since the save would refuse them all. An album or a selection counts
+     * if any part is kept.
      */
-    public static boolean offersKeepLocally(int accountId, long dialogId, MessageObject selected, MessageObject.GroupedMessages group) {
+    public static boolean offersKeepLocally(int accountId, long dialogId, MessageObject selected, MessageObject.GroupedMessages group, SparseArray<MessageObject>[] selection) {
         if (group != null && !group.messages.isEmpty()) {
             for (int i = 0; i < group.messages.size(); i++) {
                 MessageObject part = group.messages.get(i);
@@ -187,6 +190,29 @@ public class SaveScope {
             }
             return false;
         }
-        return selected == null || allowsDeletedContent(accountId, dialogId, selected.messageOwner);
+        if (selected != null) {
+            return allowsDeletedContent(accountId, dialogId, selected.messageOwner);
+        }
+        if (selection == null) {
+            return true;
+        }
+        boolean any = false;
+        for (SparseArray<MessageObject> messages : selection) {
+            if (messages == null) {
+                continue;
+            }
+            for (int i = 0; i < messages.size(); i++) {
+                MessageObject part = messages.valueAt(i);
+                if (part == null) {
+                    continue;
+                }
+                any = true;
+                if (allowsDeletedContent(accountId, dialogId, part.messageOwner)) {
+                    return true;
+                }
+            }
+        }
+        // an empty selection keeps today's behaviour rather than hiding the option
+        return !any;
     }
 }

@@ -8443,7 +8443,7 @@ public class AlertsCreator {
         // --- AyuGram hook
         final boolean[] keepLocally = {false};
         // NagramX: no "keep locally" in a chat type or for content types the Save Deleted sheet has unchecked; the save would be refused and the message lost
-        if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() && com.dazewell.gram.messages.SaveScope.allowsDeleted(currentAccount, dialogId) && com.dazewell.gram.messages.SaveScope.offersKeepLocally(currentAccount, dialogId, selectedMessage, selectedGroup) && (selectedMessage == null || !selectedMessage.isEphemeral())) {
+        if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() && com.dazewell.gram.messages.SaveScope.allowsDeleted(currentAccount, dialogId) && com.dazewell.gram.messages.SaveScope.offersKeepLocally(currentAccount, dialogId, selectedMessage, selectedGroup, selectedMessages) && (selectedMessage == null || !selectedMessage.isEphemeral())) {
             if (ayuFrameLayout == null) {
                 ayuFrameLayout = new FrameLayout(activity);
                 builder.setView(ayuFrameLayout);
