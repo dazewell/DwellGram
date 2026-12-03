@@ -47,7 +47,7 @@ Private chats now show a reply glyph and count next to a message's timestamp, br
 
 ### Save scope by chat type <!-- #save-scope --> <!-- #save-deleted-types -->
 
-Tap the *Save Deleted Messages* or *Save Edits History* row under N-Settings → Experimental (the switch end still toggles it) to pick which chats it covers: private chats, public or private channels, public or private groups. All five are on by default. Anything already saved stays viewable.
+Tap the *Save Deleted Messages* or *Save Edits History* row under N-Settings → Experimental (the switch end still toggles it) to pick which chats it covers: private chats, public or private channels, public or private groups. For deleted messages, the arrow beside each picks which content types it keeps, such as text, photos or voice messages. Everything is on by default. Anything already saved stays viewable.
 
 ### Edits history shows what changed <!-- #edits-history-diff -->
 
