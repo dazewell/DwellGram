@@ -191,20 +191,17 @@ your branch is checked out in.
 show the evidence — the command and the tail of its output, not an assertion
 that it passed.
 
-Prefer `--no-daemon` for a one-off compile, or an isolated `GRADLE_USER_HOME` if
-you need warm-daemon speed — and then stop only that isolated daemon. Never run
-a bare `.\gradlew.bat --stop` against the default Gradle home; another session
-may have a live daemon registered there. Same ownership-aware treatment for
-anything else you start; record it, stop it by exact PID, verify it is gone, and
-list it in your process ledger.
+Prefer `--no-daemon` for a one-off compile, or an isolated `GRADLE_USER_HOME`
+whose daemon is the only one you stop. Never a bare `.\gradlew.bat --stop` on
+the default home: another session may own that daemon. Anything you start,
+stop by exact PID and list in your process ledger.
 
 ### 7. Commits
 
 - Subject and `#<slug>` tag rules are in `AGENTS.md`. If you are handed a tag
   outside the exempt set for work that is not a catalogued feature, say so
   **before** you commit: once pushed it cannot be reworded without a
-  force-push, and the only way left to make CI pass is cataloguing a slug in
-  `FEATURES.md` that either lies about what shipped or leaves permanent debt.
+  force-push.
 - A body only when there is a non-obvious *why* — a trade-off, a constraint that
   shaped the design. Do not restate the diff.
 - **Append-only.** Every review fix or later iteration is a new commit
@@ -254,23 +251,24 @@ then open the PR through the script that reads it back:
 ```
 
 Every later body edit goes through the same script (`-Replace`, `-AppendFile`,
-`-HandoffFile`, `-BodyFile`), never `gh pr edit --body`: captured `gh` output is
-an array of lines, and rejoining it by hand collapses the body to one line.
+`-HandoffFile`, `-BodyFile`), never `gh pr edit --body`, which collapses it to
+one line.
 
 The PR body states the exact gate command and its result.
 
-**Waiting on CI or an APK costs quota too**, because every wake-up re-sends the
-whole conversation. Wait in **one** background command that exits only when the
-run finishes — `gh run watch <run-id> --exit-status`, run in the background so
-its output stays out of context, or a Monitor whose until-loop prints nothing
-until the end. Typical durations: `ci.yml` ~3.5 min, APK ~11 min; give up at
-about twice that and report. Never poll every 30–60 s, and never stream a
-watcher's output. The desktop app's Auto-fix wakes you on failures, conflicts
-and comments, never on green, so a step that waits for green still needs that
-watch.
+**Turn Auto-fix on the moment the PR exists**, on a tool that has it (the
+calls are in `CLAUDE.md`). It is how CI failures and Codex's findings reach you.
 
-Opening the PR requests no review. The bug hunt is yours to run, once the head
-deserves one — step 10.
+**Waiting costs quota too**: every wake-up re-sends the conversation. Wait in
+**one** background command that exits when the run finishes
+(`gh run watch <run-id> --exit-status`, or a Monitor until-loop that prints
+nothing until the end). `ci.yml` takes ~3.5 min, the APK ~11; give up at about
+twice that and report. Never poll every 30–60 s or stream a watcher. Auto-fix
+wakes you on failures, conflicts and comments, never on green, so a step that
+waits for green still needs that watch.
+
+Opening the PR requests no review. The bug hunt and Codex are yours to run, once
+the head deserves them — step 10.
 
 **Close every review point.** Each thread gets a fix or an explicit reply saying
 why it will not change, then gets resolved. Reply *in the thread*, not as a
@@ -326,9 +324,8 @@ keeps this from becoming an unbounded loop.
 fits the fork; the bug hunt asks what sequence of actions, states or inputs
 makes it do the wrong thing — other chat modes, accounts, sibling paths that
 bypass the new logic, taps inside an async gap, RTL, text boundaries. It runs
-`repo-bug-hunt` in a clean headless session that gets that skill, the code diff
-with each hunk's enclosing method, and read-only access to the checkout:
-nothing of this conversation, so it reads cold and costs little. Run it when
+`repo-bug-hunt` in a clean headless session that sees only the diff and a
+read-only checkout, so it reads cold and costs little. Run it when
 round 2 has cleared and `ci.yml` is green **on that head SHA**, with that head
 checked out:
 
@@ -339,12 +336,9 @@ checked out:
 Run it in the background; it prints one JSON object when done. It answers
 `no-code` on a doc- or process-only diff, refuses a packet over 160 KB (split
 with `-Path`), and needs the `claude` CLI signed in — if it is not, that is
-dazewell's one-time `claude auth login`, so ask. It bills whichever account
-the CLI is signed into, not this session's; a token saved by
-`Set-BugHuntToken` (`set-bug-hunt-token.ps1`) takes precedence. It picks model and effort from
-the risk of the changed lines — data, sending, media, threading, lifecycle,
-account state, core upstream files — not their count, and names its reasons
-in the output. Override with `-Level` only when dazewell asks.
+dazewell's one-time `claude auth login`, so ask. It picks model and effort from
+the risk of the changed lines, not their count; override with `-Level` only
+when dazewell asks.
 
 - **Verify before acting.** Read every cited `path:line` yourself. A
   `plausible` finding needs its unproved step proved before you fix it, or a
@@ -360,6 +354,20 @@ in the output. Override with `-Level` only when dazewell asks.
 Fix real findings as new commits; decline false positives with a reason. It
 opens no GitHub threads, so each finding's disposition (fixed in `<sha>`, or
 declined and why) goes in the handback's Review line.
+
+**Then request Codex's review**, once the bug hunt has answered (`no-code`
+included) and its fixes are pushed — or straight away if the hunt cannot run:
+CLI signed out, usage exhausted, the session failed. Check Auto-fix is on first.
+
+```powershell
+.\.github\scripts\request-codex-review.ps1 -PullRequest <n> [-Instructions '<focus>']
+```
+
+Instructions are optional: what changed since its last review, or a risk the
+hunt could not reach; never your design reasoning. Don't wait on it. Findings
+arrive as review threads through Auto-fix and are closed like any other; a clean
+pass is a plain comment that may not wake you, so run it once with `-Status`
+before the handback. Two per PR; `-Force` only when dazewell asks.
 
 **Request the on-device APK build the moment you want something tested** —
 apply `build-apk` right after the push, before CI, round 2 or the bug hunt. A later fix re-applies the label; name the current build when you ask.
@@ -453,7 +461,7 @@ Branch:        <YYYY-MM-DD>_<slug>
 PR:            <url>  (state, draft: no)
 Compile gate:  local | ci.yml | not applicable (doc-only) — with the evidence
 Diagnostics:   not applicable | added in <sha>, reverted in <sha> | still in (why)
-Review:        <architect verdict; bug hunt runs n/2, x findings fixed, y declined with reason>
+Review:        <architect verdict; bug hunt runs n/2, x fixed, y declined with reason; Codex -Status @ sha>
 Review threads: <n, all resolved?>
 Processes:     <none> | one block per item, in the process-lifecycle ledger format
 Isolated GRADLE_USER_HOME: <absolute path> | <none>

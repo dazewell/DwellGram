@@ -27,6 +27,14 @@ headless session `.\.github\scripts\invoke-bug-hunt.ps1` starts, which needs the
 `claude` CLI signed in on the machine (`claude auth login`). When and how often
 is in `repo-branch-flow`.
 
+## Auto-fix on every PR
+
+The moment a PR is yours — opened or picked up — turn the desktop app's
+Auto-fix on, don't offer it: `mcp__ccd_pr__get_status`, `bind_pr` if it does not
+report the PR, then `set_monitor` with `auto_fix: true` and the PR url. The app's
+default does not reach sessions, and without it Codex's review and CI failures
+never arrive. If `set_monitor` refuses, say so in the handback.
+
 ## Subagents
 
 `.claude/agents/` mirrors the specialists as thin stubs that read their
@@ -64,7 +72,4 @@ per-feature maps) are the source of truth for how we work. When a rule changes,
 update them in the same session the change is decided. If a correction reveals an
 existing instruction is wrong or stale, fix it rather than leaving it.
 
-The bias is **subtraction**. These files are read in full on every session, and
-an instruction that gets lost in a long file is worse than no instruction. If an
-agent keeps breaking a rule that is written down, treat the file's length as the
-cause and cut something.
+The bias is **subtraction**, for the reason `AGENTS.md` opens with.
