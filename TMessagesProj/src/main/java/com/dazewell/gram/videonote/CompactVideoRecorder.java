@@ -65,6 +65,10 @@ public final class CompactVideoRecorder {
         // the composer's record column centre in the host's x, which the right-hand corners keep clear of; NaN
         // while there's no laid-out composer to measure
         float columnX();
+
+        // the composer's view-once line in the host's y, under which the record column is: the top-right corner
+        // reaches the screen edge only above it; NaN, as columnX
+        float onceLine();
     }
 
     public static final int COMPACT_DP = 112;
@@ -77,6 +81,9 @@ public final class CompactVideoRecorder {
     private static final int FLIP_DP = 44;
     private static final int INSET_DP = (TOGGLE_DP - FLIP_DP) / 2;
     private static final long TOGGLE_MS = 220;
+    // the locked record column's slot pitch, ChatActivityEnterView.ControlsView: lockSize dp(44) plus the dpf2(24)
+    // gap it passes to RecordControlsColumn.update; the toggle's highest slot is two above the view-once line
+    private static final int COLUMN_STEP_DP = 44 + 24;
     // the saved corner's bits; NaConfig stores 0..3 and anything else reads as bottom left
     private static final int CORNER_BOTTOM_LEFT = 0, CORNER_RIGHT = 1, CORNER_TOP = 2;
     // how far the fingers go before a two-finger touch is called a resize or a move
@@ -470,14 +477,23 @@ public final class CompactVideoRecorder {
         }
     }
 
-    // Puts the circle's centre at x, y, kept within the four docks, and notes the corner it would snap to.
+    // Puts the circle's centre at x, y, kept within the four docks and off the record column, and notes the corner
+    // it would snap to. The column is an obstacle, not a wall: above it the circle reaches the screen edge.
     private void moveTo(float x, float y) {
-        final float minX = dockCenterX(CORNER_BOTTOM_LEFT), maxX = dockCenterX(CORNER_RIGHT);
-        final float minY = dockCenterY(CORNER_TOP), maxY = dockCenterY(CORNER_BOTTOM_LEFT);
-        final float cx = Math.max(minX, Math.min(maxX, x)), cy = Math.max(minY, Math.min(maxY, y));
+        final float minX = dockCenterX(CORNER_BOTTOM_LEFT), wallX = wallX(), maxX = edgeX();
+        final float minY = dockCenterY(CORNER_TOP), maxY = dockCenterY(CORNER_BOTTOM_LEFT), freeY = freeY();
+        float cx = Math.max(minX, Math.min(maxX, x)), cy = Math.max(minY, Math.min(maxY, y));
+        if (cx > wallX && cy > freeY) {
+            // into the column: it stops on the side it came from, on top if it was above, else beside it
+            if (dockCenterX() + dragX > wallX && freeY >= minY) {
+                cy = freeY;
+            } else {
+                cx = wallX;
+            }
+        }
         dragX = cx - dockCenterX();
         dragY = cy - dockCenterY();
-        final int target = (cx > (minX + maxX) / 2f ? CORNER_RIGHT : 0) | (cy < (minY + maxY) / 2f ? CORNER_TOP : 0);
+        final int target = (cx > (minX + wallX) / 2f ? CORNER_RIGHT : 0) | (cy < (minY + maxY) / 2f ? CORNER_TOP : 0);
         if (target != moveTarget) {
             moveTarget = target;
             // the one sign the snap target changed; follows the system's touch feedback setting
@@ -654,22 +670,47 @@ public final class CompactVideoRecorder {
         return dockCenterY(corner);
     }
 
-    // Left: EDGE_DP in from the edge. Right: EDGE_DP short of the record column's 48dp target, at the top too, where
-    // the column reaches with the keyboard up or in landscape; never left of the left dock. Kept clear of the
-    // system bars and a cutout.
+    // Left: EDGE_DP in from the edge. Right: EDGE_DP in from the screen edge where the circle clears the top of the
+    // record column, else EDGE_DP short of the column's 48dp target. Kept clear of the system bars and a cutout.
     private float dockCenterX(int at) {
-        final float half = compactPx() / 2f;
-        final float left = safeInsets().left + dp(EDGE_DP) + half;
-        float x = left;
-        if ((at & CORNER_RIGHT) != 0) {
-            float column = callback.columnX();
-            if (Float.isNaN(column)) {
-                // the flip's own fallback, so a first recording, whose column isn't laid out yet, doesn't step
-                column = host.getMeasuredWidth() - AndroidUtilities.dp2(26);
-            }
-            x = Math.max(left, column - dp(TOGGLE_DP / 2f + EDGE_DP) - half);
+        if ((at & CORNER_RIGHT) == 0) {
+            return leftX();
         }
+        return dockCenterY(at) <= freeY() ? edgeX() : wallX();
+    }
+
+    private float leftX() {
+        final float half = compactPx() / 2f;
+        return Math.min(safeInsets().left + dp(EDGE_DP) + half, Math.max(half, host.getMeasuredWidth() - half));
+    }
+
+    // The furthest right beside the record column; never left of the left dock.
+    private float wallX() {
+        final float half = compactPx() / 2f;
+        float column = callback.columnX();
+        if (Float.isNaN(column)) {
+            // the flip's own fallback, so a first recording, whose column isn't laid out yet, doesn't step
+            column = host.getMeasuredWidth() - AndroidUtilities.dp2(26);
+        }
+        final float x = Math.max(safeInsets().left + dp(EDGE_DP) + half, column - dp(TOGGLE_DP / 2f + EDGE_DP) - half);
         return Math.min(x, Math.max(half, host.getMeasuredWidth() - half));
+    }
+
+    // The furthest right above the record column.
+    private float edgeX() {
+        final float half = compactPx() / 2f;
+        final float x = host.getMeasuredWidth() - safeInsets().right - dp(EDGE_DP) - half;
+        return Math.max(wallX(), Math.min(x, Math.max(half, host.getMeasuredWidth() - half)));
+    }
+
+    // The lowest the circle's centre goes and still clears the top of the record column, with the toggle at its
+    // highest slot; -inf with no composer to measure, so the column then walls off the whole right side.
+    private float freeY() {
+        final float once = callback.onceLine();
+        if (Float.isNaN(once)) {
+            return Float.NEGATIVE_INFINITY;
+        }
+        return once - dp(2 * COLUMN_STEP_DP + TOGGLE_DP / 2f + EDGE_DP) - compactPx() / 2f;
     }
 
     // Bottom: above the recording bar, which the host keeps as its bottom padding (that padding already ends 12dp

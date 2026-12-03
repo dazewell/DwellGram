@@ -285,6 +285,11 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                     public float columnX() {
                         return InstantZoomControlView.onceColumn(InstantCameraView.this, delegate);
                     }
+
+                    @Override
+                    public float onceLine() {
+                        return InstantZoomControlView.onceLine(InstantCameraView.this, delegate);
+                    }
                 });
         recorder.hideWhenCompact(buttonsLayout, zoomControlView, flashBrightnessSlider);
         recorder.updateColors(Theme.getColor(Theme.key_chat_messagePanelBackground, resourcesProvider), glyphColor(isDarkAppearance()));
