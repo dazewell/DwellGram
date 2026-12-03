@@ -357,17 +357,18 @@ declined and why) goes in the handback's Review line.
 
 **Then request Codex's review**, once the bug hunt has answered (`no-code`
 included) and its fixes are pushed — or straight away if the hunt cannot run:
-CLI signed out, usage exhausted, the session failed. Check Auto-fix is on first.
+CLI signed out, usage exhausted, the session failed.
 
 ```powershell
 .\.github\scripts\request-codex-review.ps1 -PullRequest <n> [-Instructions '<focus>']
 ```
 
 Instructions are optional: what changed since its last review, or a risk the
-hunt could not reach; never your design reasoning. Don't wait on it. Findings
-arrive as review threads through Auto-fix and are closed like any other; a clean
-pass is a plain comment that may not wake you, so run it once with `-Status`
-before the handback. Two per PR; `-Force` only when dazewell asks.
+hunt could not reach; never your design reasoning. Don't wait on it: findings
+arrive as review threads through Auto-fix and are closed like any other. A clean
+pass (a 👍 or a comment) wakes nothing, and a tool without Auto-fix gets no
+findings either, so run it once with `-Status` before the handback. Two per PR;
+`-Force` only when dazewell asks.
 
 **Request the on-device APK build the moment you want something tested** —
 apply `build-apk` right after the push, before CI, round 2 or the bug hunt. A later fix re-applies the label; name the current build when you ask.
