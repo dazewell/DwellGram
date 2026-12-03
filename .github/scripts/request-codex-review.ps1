@@ -16,9 +16,11 @@
 #   already-reviewed  Codex already reviewed this head; nothing sent
 #   reviewed-clean    -Status: Codex found no major issues on this head
 #   reviewed-findings -Status: Codex left a review with comments on this head
+#   refused           -Status: Codex answered the last request without reviewing
+#                     (no environment, usage limit); bot_reply says why. Such a
+#                     request spends no budget, and a new one may be posted.
 #   not-requested     -Status: no request covers this head yet
-# bot_reply carries Codex's latest reply after the last request, so a usage-limit
-# or setup message is visible rather than read as silence.
+# bot_reply carries Codex's latest reply after the last request.
 # Refusals and API failures throw instead.
 
 [CmdletBinding()]
@@ -34,8 +36,8 @@ param(
     [string]$Instructions,
     [string]$InstructionsFile,
     [switch]$Status,
-    # Past the budget or onto a reviewed head only when dazewell asked for
-    # another Codex review by name.
+    # Past the budget, a request in flight, or onto a reviewed head only when
+    # dazewell asked for another Codex review by name.
     [switch]$Force
 )
 
@@ -74,8 +76,8 @@ function Test-Bot {
 
 function Test-Request {
     param($Comment)
-    -not (Test-Bot $Comment.user) -and $null -ne $Comment.body -and
-        $Comment.body.TrimStart().StartsWith($Trigger, [StringComparison]::OrdinalIgnoreCase)
+    # Anywhere in the comment: requests written by hand need not lead with it.
+    -not (Test-Bot $Comment.user) -and $null -ne $Comment.body -and $Comment.body -match '(?i)@codex\s+review\b'
 }
 
 # Codex stamps what it reviewed as **Reviewed commit:** `<short sha>`.
@@ -96,7 +98,9 @@ function Get-CodexState {
         Where-Object { Test-Bot $_.user } |
         Where-Object { $_.PSObject.Properties['submitted_at'] -and $_.submitted_at })
     $Requests = @($Comments | Where-Object { Test-Request $_ } | Sort-Object created_at)
-    $Replies = @($Comments | Where-Object { Test-Bot $_.user } | Sort-Object created_at)
+    # The running summary Codex keeps edited on the PR is neither an answer nor a refusal.
+    $Replies = @($Comments | Where-Object { (Test-Bot $_.user) -and $_.body -notmatch 'codex-pull-request-review-summary' } |
+        Sort-Object created_at)
 
     $HeadReview = $Reviews | Where-Object { $_.commit_id -eq $HeadSha } |
         Sort-Object submitted_at | Select-Object -Last 1
@@ -104,20 +108,46 @@ function Get-CodexState {
         (Test-Head (Get-ReviewedSha $_.body)) -and $_.body -match "Didn't find any major issues"
     } | Select-Object -Last 1
 
+    # What answered each request: the first bot event after it and before the
+    # next one. A review or a receipt means Codex reviewed; any other reply
+    # (no environment, usage limit) means it refused, which spends no budget.
+    $Events = @(
+        $Reviews | ForEach-Object { [pscustomobject]@{ At = [datetime]$_.submitted_at; Reviewed = $true } }
+        $Replies | ForEach-Object { [pscustomobject]@{ At = [datetime]$_.created_at; Reviewed = $null -ne (Get-ReviewedSha $_.body) } }
+    ) | Sort-Object At
+    $Outcomes = for ($i = 0; $i -lt $Requests.Count; $i++) {
+        $From = [datetime]$Requests[$i].created_at
+        $To = if ($i + 1 -lt $Requests.Count) { [datetime]$Requests[$i + 1].created_at } else { [datetime]::MaxValue }
+        $First = $Events | Where-Object { $_.At -gt $From -and $_.At -lt $To } | Select-Object -First 1
+        if ($null -eq $First) { 'unanswered' } elseif ($First.Reviewed) { 'reviewed' } else { 'refused' }
+    }
+    $Outcomes = @($Outcomes)
+
+    # A clean pass may be only a 👍 from Codex on the request, with no comment.
+    # Read it for the last request; it covers the head if nothing was committed
+    # after the request.
     $LastRequest = $Requests | Select-Object -Last 1
-    $LastAnswer = @(
-        $Reviews | ForEach-Object { [datetime]$_.submitted_at }
-        $Replies | Where-Object { Get-ReviewedSha $_.body } | ForEach-Object { [datetime]$_.created_at }
-    ) | Sort-Object | Select-Object -Last 1
-    $InFlight = $null -ne $LastRequest -and
-        ([datetime]$LastRequest.created_at).ToUniversalTime() -gt (Get-Date).ToUniversalTime().AddMinutes(-$InFlightMinutes) -and
-        ($null -eq $LastAnswer -or [datetime]$LastRequest.created_at -gt $LastAnswer)
+    if ($null -ne $LastRequest -and $Outcomes[-1] -eq 'unanswered') {
+        $Thumbs = @(Get-Pages "repos/$Repository/issues/comments/$($LastRequest.id)/reactions" |
+            Where-Object { (Test-Bot $_.user) -and $_.content -eq '+1' })
+        if ($Thumbs.Count -gt 0) {
+            $Outcomes[-1] = 'reviewed'
+            $HeadDate = [datetime](Invoke-Gh @('api', "repos/$Repository/commits/$HeadSha", '--jq', '.commit.committer.date'))
+            if ($null -eq $HeadClean -and $HeadDate -le [datetime]$LastRequest.created_at) { $HeadClean = $LastRequest }
+        }
+    }
+    $Used = @($Outcomes | Where-Object { $_ -ne 'refused' }).Count
+    $LastOutcome = $Outcomes | Select-Object -Last 1
+    $InFlight = $LastOutcome -eq 'unanswered' -and
+        ([datetime]$LastRequest.created_at).ToUniversalTime() -gt (Get-Date).ToUniversalTime().AddMinutes(-$InFlightMinutes)
     $BotReply = if ($null -ne $LastRequest) {
         $Replies | Where-Object { [datetime]$_.created_at -gt [datetime]$LastRequest.created_at } | Select-Object -Last 1
     }
 
     [pscustomobject]@{
         Requests   = $Requests
+        Used       = $Used
+        Refused    = $LastOutcome -eq 'refused'
         HeadReview = $HeadReview
         HeadClean  = $HeadClean
         InFlight   = $InFlight
@@ -132,7 +162,7 @@ function Write-Result {
         repository     = $Repository
         pull_request   = $PullRequest
         head_sha       = $HeadSha
-        requests_used  = $Codex.Requests.Count
+        requests_used  = $Codex.Used
         request_budget = $Budget
         bot_reply      = $null
     }
@@ -163,6 +193,8 @@ if ($Status) {
         Write-Result 'reviewed-findings' @{ review_url = $Codex.HeadReview.html_url; comments = $Count }
     } elseif ($null -ne $Codex.HeadClean) {
         Write-Result 'reviewed-clean' @{ reply_url = $Codex.HeadClean.html_url }
+    } elseif ($Codex.Refused) {
+        Write-Result 'refused'
     } elseif ($Codex.InFlight) {
         Write-Result 'pending'
     } else {
@@ -181,12 +213,12 @@ if (-not $Force -and ($null -ne $Codex.HeadReview -or $null -ne $Codex.HeadClean
     Write-Result 'already-reviewed'
     return
 }
-if ($Codex.InFlight) {
+if ($Codex.InFlight -and -not $Force) {
     Write-Result 'pending'
     return
 }
-if ($Codex.Requests.Count -ge $Budget -and -not $Force) {
-    throw "$Repository#$PullRequest has used $($Codex.Requests.Count) of $Budget Codex reviews. Stop and report instead of requesting another."
+if ($Codex.Used -ge $Budget -and -not $Force) {
+    throw "$Repository#$PullRequest has used $($Codex.Used) of $Budget Codex reviews. Stop and report instead of requesting another."
 }
 
 $Text = $Trigger
