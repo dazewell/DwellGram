@@ -135,7 +135,8 @@ function Get-CodexState {
     # (no environment, usage limit) means it refused, which spends no budget.
     $Events = @(
         $Reviews | ForEach-Object { [pscustomobject]@{ At = [datetime]$_.submitted_at; Reviewed = $true } }
-        $Replies | ForEach-Object { [pscustomobject]@{ At = [datetime]$_.created_at; Reviewed = $null -ne (Get-ReviewedSha $_.body) } }
+        $Replies | ForEach-Object { [pscustomobject]@{ At = [datetime]$_.created_at
+            Reviewed = $null -ne (Get-ReviewedSha $_.body) -or $_.body -match "Didn't find any major issues" } }
     ) | Sort-Object At
     $Outcomes = for ($i = 0; $i -lt $Requests.Count; $i++) {
         $From = [datetime]$Requests[$i].created_at
@@ -145,8 +146,13 @@ function Get-CodexState {
     }
     $Outcomes = @($Outcomes)
     $LastRequest = $Requests | Select-Object -Last 1
-    # A clean pass may be only a 👍, which leaves no event; the state names it.
-    if ($Outcomes.Count -gt 0 -and $Outcomes[-1] -eq 'unanswered' -and $StateOnHead) { $Outcomes[-1] = 'reviewed' }
+    # A clean pass may be only a 👍, or an unstamped comment, so the summary
+    # settles the last request: completed and edited after it means reviewed,
+    # whichever commit it names. Head matching only decides coverage, above.
+    if ($Outcomes.Count -gt 0 -and $null -ne $Review -and $Review.PSObject.Properties['status'] -and
+        $Review.status -eq 'completed' -and [datetime]$Summary.updated_at -gt [datetime]$LastRequest.created_at) {
+        $Outcomes[-1] = 'reviewed'
+    }
     $Used = @($Outcomes | Where-Object { $_ -ne 'refused' }).Count
     $LastOutcome = $Outcomes | Select-Object -Last 1
     $InFlight = $LastOutcome -eq 'unanswered' -and
