@@ -78,7 +78,7 @@ public final class CompactVideoRecorder {
     private static final int INSET_DP = (TOGGLE_DP - FLIP_DP) / 2;
     private static final long TOGGLE_MS = 220;
     // the saved corner's bits; NaConfig stores 0..3 and anything else reads as bottom left
-    private static final int CORNER_RIGHT = 1, CORNER_TOP = 2;
+    private static final int CORNER_BOTTOM_LEFT = 0, CORNER_RIGHT = 1, CORNER_TOP = 2;
     // how far the fingers go before a two-finger touch is called a resize or a move
     private static final int SLOP_DP = 10;
     private static final int GESTURE_NONE = 0, GESTURE_PENDING = 1, GESTURE_RESIZE = 2, GESTURE_MOVE = 3, GESTURE_SPENT = 4;
@@ -245,7 +245,7 @@ public final class CompactVideoRecorder {
         final int savedDp = xyz.nextalone.nagram.NaConfig.INSTANCE.getCompactVideoRecordingSize().Int();
         sizePx = dp(Math.max(MIN_DP, Math.min(MAX_DP, savedDp)));
         final int savedCorner = xyz.nextalone.nagram.NaConfig.INSTANCE.getCompactVideoRecordingCorner().Int();
-        corner = savedCorner >= 0 && savedCorner <= (CORNER_RIGHT | CORNER_TOP) ? savedCorner : 0;
+        corner = savedCorner >= 0 && savedCorner <= (CORNER_RIGHT | CORNER_TOP) ? savedCorner : CORNER_BOTTOM_LEFT;
         toggle.setVisibility(offered ? View.VISIBLE : View.GONE);
         if (!RecordControlsColumn.owns(toggle)) {
             toggle.setAlpha(0f);
@@ -472,8 +472,8 @@ public final class CompactVideoRecorder {
 
     // Puts the circle's centre at x, y, kept within the four docks, and notes the corner it would snap to.
     private void moveTo(float x, float y) {
-        final float minX = dockCenterX(0), maxX = dockCenterX(CORNER_RIGHT);
-        final float minY = dockCenterY(CORNER_TOP), maxY = dockCenterY(0);
+        final float minX = dockCenterX(CORNER_BOTTOM_LEFT), maxX = dockCenterX(CORNER_RIGHT);
+        final float minY = dockCenterY(CORNER_TOP), maxY = dockCenterY(CORNER_BOTTOM_LEFT);
         final float cx = Math.max(minX, Math.min(maxX, x)), cy = Math.max(minY, Math.min(maxY, y));
         dragX = cx - dockCenterX();
         dragY = cy - dockCenterY();
@@ -657,11 +657,11 @@ public final class CompactVideoRecorder {
     // Left: EDGE_DP in from the edge. Right: EDGE_DP short of the record column's 48dp target, at the top too, where
     // the column reaches with the keyboard up or in landscape; never left of the left dock. Kept clear of the
     // system bars and a cutout.
-    private float dockCenterX(int corner) {
+    private float dockCenterX(int at) {
         final float half = compactPx() / 2f;
         final float left = safeInsets().left + dp(EDGE_DP) + half;
         float x = left;
-        if ((corner & CORNER_RIGHT) != 0) {
+        if ((at & CORNER_RIGHT) != 0) {
             float column = callback.columnX();
             if (Float.isNaN(column)) {
                 // the flip's own fallback, so a first recording, whose column isn't laid out yet, doesn't step
@@ -674,10 +674,10 @@ public final class CompactVideoRecorder {
 
     // Bottom: above the recording bar, which the host keeps as its bottom padding (that padding already ends 12dp
     // above the bar). Top: under the action bar, per dockTop().
-    private float dockCenterY(int corner) {
+    private float dockCenterY(int at) {
         final float half = compactPx() / 2f;
         final float top = dockTop();
-        final float y = (corner & CORNER_TOP) != 0 ? top + half : host.getMeasuredHeight() - host.getPaddingBottom() - half;
+        final float y = (at & CORNER_TOP) != 0 ? top + half : host.getMeasuredHeight() - host.getPaddingBottom() - half;
         return Math.min(Math.max(y, top + half), Math.max(top + half, host.getMeasuredHeight() - half));
     }
 
