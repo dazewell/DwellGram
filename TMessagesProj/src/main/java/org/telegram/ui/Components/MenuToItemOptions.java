@@ -36,7 +36,8 @@ public class MenuToItemOptions implements Menu {
     }
 
     public MenuToItemOptions(@NonNull ItemOptions itemOptions, @NonNull EditTextCaption editText) {
-        this(itemOptions, editText::performMenuAction, editText.getOnPremiumMenuLockClickListener(), editText::shouldShowQuoteButton);
+        // NagramX: our fillActionModeMenu adds Cut/Copy/Paste, which performMenuAction ignores; fall through like the system popup does.
+        this(itemOptions, id -> { if (!editText.performMenuAction(id)) editText.onTextContextMenuItem(id); }, editText.getOnPremiumMenuLockClickListener(), editText::shouldShowQuoteButton);
     }
 
     @Override
