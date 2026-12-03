@@ -1190,6 +1190,14 @@ object NaConfig {
             ConfigItem.configTypeInt,
             112
         )
+    // The docked circle's corner, set by dragging it with two fingers: 0 bottom-left, 1 bottom-right, 2 top-left,
+    // 3 top-right; anything else reads as bottom-left in CompactVideoRecorder
+    val compactVideoRecordingCorner =
+        addConfig(
+            "CompactVideoRecordingCorner",
+            ConfigItem.configTypeInt,
+            0
+        )
     val infiniteRecordingCeiling =
         addConfig(
             "InfiniteRecordingCeiling",

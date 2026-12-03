@@ -61,7 +61,12 @@ public final class VideoHoldToSend {
     public static final int SWIPE_DOWN = 1;
     public static final int SWIPE_LEFT = 2;
     public static final int SWIPE_RIGHT = 3;
+    // where drawLabel puts the label: CompactVideoRecorder.labelSide()
+    public static final int LABEL_ABOVE = 0;
+    public static final int LABEL_BELOW = 1;
+    public static final int LABEL_HIDDEN = 2;
     private static final float LABEL_FADE_PER_MS = 1f / 150f;
+    private boolean labelBelow;
 
     private final Utilities.Callback0Return<Boolean> canSend;
     private final Runnable send;
@@ -273,12 +278,13 @@ public final class VideoHoldToSend {
         arrow.draw(canvas);
     }
 
-    // The how-to label, drawn by the host above the circle, clear of the recording-time arc. The host keeps at
-    // least 64dp free above the circle, which this fits in. It teaches, then gets out of the way: a full pill, with
-    // the swipes on a second line until the first swipe, and after LEARNED_SENDS hold-to-sends a small "Hold to send".
-    public void drawLabel(Canvas canvas, View host, View circle) {
+    // The how-to label, drawn by the host above the circle (below it when docked at the top, faded out while it is
+    // dragged), clear of the recording-time arc. The host keeps at least 64dp free on that side, which this fits in.
+    // It teaches, then gets out of the way: a full pill, with the swipes on a second line until the first swipe, and
+    // after LEARNED_SENDS hold-to-sends a small "Hold to send".
+    public void drawLabel(Canvas canvas, View host, View circle, int side) {
         this.host = host;
-        final boolean visible = NaConfig.INSTANCE.getVideoMessagesHoldToSend().Bool() && canSend.run();
+        final boolean visible = side != LABEL_HIDDEN && NaConfig.INSTANCE.getVideoMessagesHoldToSend().Bool() && canSend.run();
         final long now = SystemClock.elapsedRealtime();
         final long dt = labelLastDraw == 0 ? 16 : Math.min(64, now - labelLastDraw);
         labelLastDraw = now;
@@ -311,11 +317,17 @@ public final class VideoHoldToSend {
         final float textWidth = paint.measureText(text);
         CompactVideoRecorder.visibleBounds(circle, AndroidUtilities.rectTmp);
         final float circleTop = AndroidUtilities.rectTmp.top;
+        final float circleBottom = AndroidUtilities.rectTmp.bottom;
         final float circleCenterX = AndroidUtilities.rectTmp.centerX();
+        if (side != LABEL_HIDDEN) {
+            labelBelow = side == LABEL_BELOW; // fading out for a drag, it stays on the side it was on
+        }
+        final boolean below = labelBelow;
+        final boolean room = below ? circleBottom + dp(64) <= host.getHeight() - host.getPaddingBottom() : circleTop >= dp(64);
         String hint = null;
         float hintWidth = 0;
         // Skipped rather than clipped wherever the room or the width isn't there
-        if (!quiet && !NaConfig.INSTANCE.getVideoMessagesSwipeLearned().Bool() && canSwipe.run() && circleTop >= dp(64)) {
+        if (!quiet && !NaConfig.INSTANCE.getVideoMessagesSwipeLearned().Bool() && canSwipe.run() && room) {
             hint = LocaleController.getString(R.string.VideoMessagesGesturesHint);
             hintPaint.setTypeface(android.graphics.Typeface.DEFAULT);
             hintWidth = hintPaint.measureText(hint);
@@ -329,8 +341,8 @@ public final class VideoHoldToSend {
         final float width = Math.max(textWidth, hintWidth) + (quiet ? dp(16) : dp(20));
         // over the circle, but kept on screen when the circle is docked against an edge
         final float cx = Math.max(width / 2f + dp(8), Math.min(circleCenterX, host.getWidth() - width / 2f - dp(8)));
-        final float bottom = circleTop - dp(20);
-        labelRect.set(cx - width / 2f, bottom - height, cx + width / 2f, bottom);
+        final float top = below ? circleBottom + dp(20) : circleTop - dp(20) - height;
+        labelRect.set(cx - width / 2f, top, cx + width / 2f, top + height);
         labelBackground.setAlpha((int) (0x4d * alpha));
         paint.setAlpha((int) (255 * alpha));
         final float radius = quiet ? dp(9) : dp(12);

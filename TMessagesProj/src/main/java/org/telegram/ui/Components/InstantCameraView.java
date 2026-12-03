@@ -280,6 +280,16 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                         }
                         maybePinchToZoomTouchMode = false;
                     }
+
+                    @Override
+                    public float columnX() {
+                        return InstantZoomControlView.onceColumn(InstantCameraView.this, delegate);
+                    }
+
+                    @Override
+                    public float onceLine() {
+                        return InstantZoomControlView.onceLine(InstantCameraView.this, delegate);
+                    }
                 });
         recorder.hideWhenCompact(buttonsLayout, zoomControlView, flashBrightnessSlider);
         recorder.updateColors(Theme.getColor(Theme.key_chat_messagePanelBackground, resourcesProvider), glyphColor(isDarkAppearance()));
@@ -940,7 +950,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             }
             canvas.restore();
         }
-        holdToSend.drawLabel(canvas, this, cameraContainer); // NagramX (#video-hold-send): above the circle and its arc
+        holdToSend.drawLabel(canvas, this, cameraContainer, compactRecorder != null ? compactRecorder.labelSide() : com.dazewell.gram.videonote.VideoHoldToSend.LABEL_ABOVE); // NagramX (#video-hold-send, #compact-video-position): beside the circle and its arc, below it in a top corner
     }
 
     private boolean setVisibilityFromPause;
