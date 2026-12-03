@@ -31,9 +31,10 @@ is in `repo-branch-flow`.
 
 The moment a PR is yours — opened or picked up — turn the desktop app's
 Auto-fix on, don't offer it: `mcp__ccd_pr__get_status`, `bind_pr` if it does not
-report the PR, then `set_monitor` with `auto_fix: true` and the PR url. The app's
-default does not reach sessions, and without it Codex's review and CI failures
-never arrive. If `set_monitor` refuses, say so in the handback.
+report the PR, then `set_monitor` with `auto_fix: true` and the PR url. The app
+binds a PR when it sees `gh pr create`, which `set-pr-body.ps1` hides, so its
+default never applies; without Auto-fix, Codex's review and CI failures never
+arrive. If `set_monitor` refuses, say so in the handback.
 
 ## Subagents
 
