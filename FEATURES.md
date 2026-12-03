@@ -45,9 +45,9 @@ Private chats now show a reply glyph and count next to a message's timestamp, br
 
 *Bookmark* and *Remove bookmark* sit in the message menu and, for several messages at once, the selection bar's ⋯; up to 300 per chat. *Bookmarks* in the chat's menu, or a row in the bookmarked-chats list, opens that chat's bookmarks as a normal chat; the arrow beside each jumps to it in the chat. Off by default; enable *Bookmark* under N-Settings → Chat → Menu and Buttons → Message Menu.
 
-### Save scope by chat type <!-- #save-scope -->
+### Save scope by chat type <!-- #save-scope --> <!-- #save-deleted-types -->
 
-Tap the *Save Deleted Messages* or *Save Edits History* row under N-Settings → Experimental (the switch end still toggles it) to pick which chats it covers: private chats, public or private channels, public or private groups. All five are on by default. Anything already saved stays viewable.
+Tap the *Save Deleted Messages* or *Save Edits History* row under N-Settings → Experimental (the switch end still toggles it) to pick which chats it covers: private chats, public or private channels, public or private groups. For deleted messages, the arrow beside each picks which content types it keeps, such as text, photos or voice messages. Everything is on by default. Anything already saved stays viewable.
 
 ### Edits history shows what changed <!-- #edits-history-diff -->
 

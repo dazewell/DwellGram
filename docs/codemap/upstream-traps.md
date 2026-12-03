@@ -3329,3 +3329,15 @@ mode. Inline code now takes the bundled `fonts/rmono.ttf` (`TextStyleSpan.java:9
 Code blocks (`CodeHighlighting.java:94`, `:235`) still use the system family.
 
 *(Established 2026-11-30, `#composer-inline-code`, fix confirmed on a device, PR 692.)*
+
+## `MessageObject`'s static media checks read link previews and service photos as media
+
+The `TLRPC.Message` helpers look inside a web page's document or photo: `isPhoto` (`MessageObject.java:11071`),
+`isVideoMessage` (`:11116`), `isGifMessage` (`:11051`), `isMusicMessage` (`:11040`), `isVoiceMessage` (`:11085`) and
+`isRoundVideoMessage` (`:11058`). So a text message whose link preview is a video counts as a video. `isPhoto` is also
+true for a service message with `action.photo` (`:11074`), such as a changed chat photo. `isStickerMessage` only accepts
+webp and webm, so TGS stickers fail it, and `isAnimatedStickerMessage` reads `message.dialog_id`, which a stored copy
+may not carry. To sort messages by what they are, test `action` and `TL_messageMediaWebPage` first, as
+`SaveScope.contentType` does.
+
+*(Established 2026-12-02, `#save-deleted-types`, code-read.)*

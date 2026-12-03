@@ -715,7 +715,8 @@ public abstract class AyuMessageUtils {
 
     public static boolean shouldSaveMedia(int accountId, long dialogId) {
         if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() && NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool()) {
-            // keeps the cached files of a deleted message only when the deleted saver will take it
+            // keeps the cached files of a deleted message when the deleted saver takes its chat type; decided per
+            // chat, so files of a content type the Save Deleted sheet unticked are kept too (#save-deleted-types)
             return SaveScope.allowsDeleted(accountId, dialogId) && shouldSaveMediaIn(accountId, dialogId);
         }
         return false;
