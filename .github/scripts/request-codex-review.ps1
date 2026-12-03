@@ -3,19 +3,24 @@
 # Asks Codex to review a pull request by posting an `@codex review` comment,
 # optionally followed by extra instructions. Codex answers on the PR: findings
 # arrive as a review with inline comments (the desktop app's Auto-fix delivers
-# those to the session), a clean pass as a plain comment saying it found no
-# major issues. Every request spends Codex usage, so this refuses drafts, a
+# those to the session), a clean pass as a 👍 or a plain comment. It also keeps
+# one summary comment edited with a machine-readable codex-review-state, which
+# is what this trusts first. Every request spends Codex usage, so this refuses drafts, a
 # head Codex already reviewed, a request still in flight, and anything past the
 # per-PR budget.
 #
 # -Status posts nothing and reports what Codex has said about the current head.
+#
+# Codex answers replies in its own threads too, as a review on the current head
+# (#700: "create an environment"), so a reply there is not free.
 #
 # Prints one JSON object. status is one of:
 #   requested         the comment was posted and read back
 #   pending           a request is still unanswered; nothing new sent
 #   already-reviewed  Codex already reviewed this head; nothing sent
 #   reviewed-clean    -Status: Codex found no major issues on this head
-#   reviewed-findings -Status: Codex left a review with comments on this head
+#   reviewed-findings -Status: Codex left findings on this head; unresolved
+#                     says whether Codex still counts any as open
 #   refused           -Status: Codex answered the last request without reviewing
 #                     (no environment, usage limit); bot_reply says why. Such a
 #                     request spends no budget, and a new one may be posted.
@@ -94,19 +99,36 @@ function Test-Head {
 
 function Get-CodexState {
     $Comments = @(Get-Pages "repos/$Repository/issues/$PullRequest/comments")
+    # Only a review carrying Codex's receipt is a code review. Its answers to a
+    # reply in one of its threads are filed as reviews too, on whatever the head is.
     $Reviews = @(Get-Pages "repos/$Repository/pulls/$PullRequest/reviews" |
         Where-Object { Test-Bot $_.user } |
-        Where-Object { $_.PSObject.Properties['submitted_at'] -and $_.submitted_at })
+        Where-Object { $_.PSObject.Properties['submitted_at'] -and $_.submitted_at } |
+        Where-Object { $_.body -match 'codex-review-receipt' -or (Get-ReviewedSha $_.body) })
     $Requests = @($Comments | Where-Object { Test-Request $_ } | Sort-Object created_at)
     # The running summary Codex keeps edited on the PR is neither an answer nor a refusal.
     $Replies = @($Comments | Where-Object { (Test-Bot $_.user) -and $_.body -notmatch 'codex-pull-request-review-summary' } |
         Sort-Object created_at)
 
+    # The summary carries <!-- codex-review-state:v1 {json} -->. Its code_review
+    # names the commit last reviewed and whether it had findings. Unparseable or
+    # absent state falls back to the reviews and receipts below.
+    $Review = $null
+    $Summary = $Comments | Where-Object { (Test-Bot $_.user) -and $_.body -match 'codex-review-state:v1 (\{.*?\}) -->' } |
+        Select-Object -Last 1
+    if ($null -ne $Summary -and $Summary.body -match 'codex-review-state:v1 (\{.*?\}) -->') {
+        $Review = try { ($Matches[1] | ConvertFrom-Json).code_review } catch { $null }
+    }
+    $StateOnHead = $null -ne $Review -and $Review.PSObject.Properties['commit_sha'] -and
+        $Review.commit_sha -eq $HeadSha -and $Review.status -eq 'completed'
+
     $HeadReview = $Reviews | Where-Object { $_.commit_id -eq $HeadSha } |
         Sort-Object submitted_at | Select-Object -Last 1
-    $HeadClean = $Replies | Where-Object {
-        (Test-Head (Get-ReviewedSha $_.body)) -and $_.body -match "Didn't find any major issues"
-    } | Select-Object -Last 1
+    $HeadClean = if ($StateOnHead -and -not $Review.has_any_findings) { $Summary } else {
+        $Replies | Where-Object {
+            (Test-Head (Get-ReviewedSha $_.body)) -and $_.body -match "Didn't find any major issues"
+        } | Select-Object -Last 1
+    }
 
     # What answered each request: the first bot event after it and before the
     # next one. A review or a receipt means Codex reviewed; any other reply
@@ -122,20 +144,9 @@ function Get-CodexState {
         if ($null -eq $First) { 'unanswered' } elseif ($First.Reviewed) { 'reviewed' } else { 'refused' }
     }
     $Outcomes = @($Outcomes)
-
-    # A clean pass may be only a 👍 from Codex on the request, with no comment.
-    # Read it for the last request; it covers the head if nothing was committed
-    # after the request.
     $LastRequest = $Requests | Select-Object -Last 1
-    if ($null -ne $LastRequest -and $Outcomes[-1] -eq 'unanswered') {
-        $Thumbs = @(Get-Pages "repos/$Repository/issues/comments/$($LastRequest.id)/reactions" |
-            Where-Object { (Test-Bot $_.user) -and $_.content -eq '+1' })
-        if ($Thumbs.Count -gt 0) {
-            $Outcomes[-1] = 'reviewed'
-            $HeadDate = [datetime](Invoke-Gh @('api', "repos/$Repository/commits/$HeadSha", '--jq', '.commit.committer.date'))
-            if ($null -eq $HeadClean -and $HeadDate -le [datetime]$LastRequest.created_at) { $HeadClean = $LastRequest }
-        }
-    }
+    # A clean pass may be only a 👍, which leaves no event; the state names it.
+    if ($Outcomes.Count -gt 0 -and $Outcomes[-1] -eq 'unanswered' -and $StateOnHead) { $Outcomes[-1] = 'reviewed' }
     $Used = @($Outcomes | Where-Object { $_ -ne 'refused' }).Count
     $LastOutcome = $Outcomes | Select-Object -Last 1
     $InFlight = $LastOutcome -eq 'unanswered' -and
@@ -148,6 +159,8 @@ function Get-CodexState {
         Requests   = $Requests
         Used       = $Used
         Refused    = $LastOutcome -eq 'refused'
+        State      = $Review
+        StateFinds = $StateOnHead -and $Review.has_any_findings
         HeadReview = $HeadReview
         HeadClean  = $HeadClean
         InFlight   = $InFlight
@@ -165,6 +178,7 @@ function Write-Result {
         requests_used  = $Codex.Used
         request_budget = $Budget
         bot_reply      = $null
+        codex_state    = $Codex.State
     }
     if ($null -ne $Codex.BotReply) {
         $Body = $Codex.BotReply.body -replace '<!--.*?-->', '' -replace '(?s)<details>.*', ''
@@ -187,10 +201,14 @@ $HeadSha = $Pr.head.sha
 $Codex = Get-CodexState
 
 if ($Status) {
-    if ($null -ne $Codex.HeadReview) {
-        $Count = @(Get-Pages "repos/$Repository/pulls/$PullRequest/comments" |
-            Where-Object { $_.pull_request_review_id -eq $Codex.HeadReview.id }).Count
-        Write-Result 'reviewed-findings' @{ review_url = $Codex.HeadReview.html_url; comments = $Count }
+    if ($null -ne $Codex.HeadReview -or $Codex.StateFinds) {
+        $Extra = @{ unresolved = if ($Codex.StateFinds) { [bool]$Codex.State.has_unresolved_findings } else { $null } }
+        if ($null -ne $Codex.HeadReview) {
+            $Extra.review_url = $Codex.HeadReview.html_url
+            $Extra.comments = @(Get-Pages "repos/$Repository/pulls/$PullRequest/comments" |
+                Where-Object { $_.pull_request_review_id -eq $Codex.HeadReview.id }).Count
+        }
+        Write-Result 'reviewed-findings' $Extra
     } elseif ($null -ne $Codex.HeadClean) {
         Write-Result 'reviewed-clean' @{ reply_url = $Codex.HeadClean.html_url }
     } elseif ($Codex.Refused) {
@@ -209,7 +227,7 @@ if ($Pr.state -ne 'open') {
 if ($Pr.draft) {
     throw "$Repository#$PullRequest is a draft. Mark it ready (gh pr ready $PullRequest) before requesting a review."
 }
-if (-not $Force -and ($null -ne $Codex.HeadReview -or $null -ne $Codex.HeadClean)) {
+if (-not $Force -and ($null -ne $Codex.HeadReview -or $Codex.StateFinds -or $null -ne $Codex.HeadClean)) {
     Write-Result 'already-reviewed'
     return
 }
