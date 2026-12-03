@@ -695,6 +695,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         // also pinned by setMinWidth()) -- so this tick cannot repeatedly trigger PR #146's
         // width-based re-centering.
         updateTimeZonePill();
+        // NagramX: #seen-at's "2h ago" is relative to now, and nothing re-formats a status that hasn't changed
+        if (parentFragment != null && parentFragment.getCurrentChat() == null && parentFragment.getCurrentUser() != null && com.dazewell.gram.seenat.SeenRelative.applies()) updateSubtitle(false);
         scheduleTimeZonePillTick();
     }
 
