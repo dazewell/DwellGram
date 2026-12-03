@@ -105,10 +105,10 @@ skipped gate passed.
   `process-rules.yml` accepts `-` as an equally valid separator. With hooks on,
   `.githooks/post-commit` dates an undated local branch when it is committed to
   and `.githooks/pre-push` blocks pushing one.
-- PRs target `dev` and are **not drafts**. The outside review is the bug hunt,
-  `.github/scripts/invoke-bug-hunt.ps1`: a cold failure-scenario read in a
-  clean session, run once the head is worth it. Budget and timing are in
-  `repo-branch-flow`. PR bodies are created and edited only through
+- PRs target `dev` and are **not drafts**. The outside reviews are the bug hunt
+  (`.github/scripts/invoke-bug-hunt.ps1`, a cold failure-scenario read) and
+  then Codex (`request-codex-review.ps1`), also run if the hunt cannot. Budget
+  and timing are in `repo-branch-flow`. PR bodies are created and edited only through
   `.github/scripts/set-pr-body.ps1`, which reads them back.
 - **Close every review point before handoff**: fix it, or reply explaining why
   not, then resolve the thread. Verify none remain unresolved.
@@ -157,7 +157,7 @@ the cap is checked when a doc changes — not the corpus total, which is
 irrelevant while files load on demand.
 
 - **Always-on** (`AGENTS.md` + `CLAUDE.md` + the running agent file): **≤ 40 KB**.
-  Today 39 KB.
+  Today 39.9 KB: full.
 - **Typical change** (always-on + `repo-workflow`): **≤ 60 KB**. Today 59 KB.
 - Each skill body stays within Anthropic's 10–20 KB guidance. `repo-branch-flow`
   (20.5 KB) and `repo-process-lifecycle` (20.5 KB) sit just over and are not to
