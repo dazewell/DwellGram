@@ -373,14 +373,16 @@ public final class CompactVideoRecorder {
                 }
                 final float x1 = ev.getX(i1), y1 = ev.getY(i1), x2 = ev.getX(i2), y2 = ev.getY(i2);
                 if (gesture == GESTURE_PENDING) {
-                    // travel is how far the fingers' midpoint went, spread how far they went apart (or turned): in a
-                    // pinch with one thumb still the midpoint travels too, just less than the spread
+                    // travel is how far the fingers' midpoint went, spread how far they went apart (or turned). A
+                    // pinch with one thumb still moves the midpoint exactly as far as the spread, so a tie is a pinch,
+                    // and a move needs the fingers clearly going together. Biased to resize on purpose: a drag taken
+                    // for a resize does nothing under the 5% filter, while a pinch taken for a move slides the circle.
                     final float travel = (float) Math.hypot((x1 + x2 - startX1 - startX2) / 2f, (y1 + y2 - startY1 - startY2) / 2f);
                     final float spread = (float) Math.hypot(x2 - x1 - (startX2 - startX1), y2 - y1 - (startY2 - startY1)) / 2f;
                     if (Math.max(travel, spread) < dp(SLOP_DP)) {
                         return true;
                     }
-                    if (travel > spread) {
+                    if (travel > 2f * spread) {
                         gesture = GESTURE_MOVE;
                         // from here, so the circle doesn't jump by the slop
                         moveStartX = dockCenterX() + dragX;
