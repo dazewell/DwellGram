@@ -399,7 +399,8 @@ public class MessageImagePreview extends Dialog {
             }
             SendMessagesHelper.SendingMediaInfo info = new SendMessagesHelper.SendingMediaInfo();
             info.path = path;
-            if (!TextUtils.isEmpty(comment)) {
+            boolean commentAsCaption = !TextUtils.isEmpty(comment) && comment.length() <= account.getMessagesController().getCaptionMaxLengthLimit();
+            if (commentAsCaption) {
                 // The picker's comment field rides along as the caption, as LaunchActivity does for shared photos.
                 CharSequence[] text = new CharSequence[]{comment};
                 info.entities = MediaDataController.getInstance(account.getCurrentAccount()).getEntities(text, false);
@@ -407,6 +408,10 @@ public class MessageImagePreview extends Dialog {
             }
             ArrayList<SendMessagesHelper.SendingMediaInfo> infos = new ArrayList<>();
             infos.add(info);
+            if (!TextUtils.isEmpty(comment) && !commentAsCaption) {
+                // Too long for a caption: it goes as its own text, split as needed, the way LaunchActivity handles it.
+                SendMessagesHelper.prepareSendingText(account, comment, key.dialogId, key.topicId, notify, scheduleDate, scheduleRepeatPeriod, 0);
+            }
             SendMessagesHelper.prepareSendingMedia(account, infos, key.dialogId, replyTo, replyTo, null, null, asFile, false, null, notify, scheduleDate, scheduleRepeatPeriod, 0, false, null, null, 0, false, 0, 0, null);
         }
     }
