@@ -3374,3 +3374,17 @@ may not carry. To sort messages by what they are, test `action` and `TL_messageM
 `SaveScope.contentType` does.
 
 *(Established 2026-12-02, `#save-deleted-types`, code-read.)*
+
+## A `ChatMessageCell` drawn outside the chat list is missing parts the list draws for it
+
+Drawing real message cells anywhere else (an image export, a preview) has four traps. The cell has to be attached to
+a window: photos, custom emoji and reactions only start loading in `checkImageReceiversAttachState`
+(`ChatMessageCell.java:6236`). The side avatar in groups comes from the chat list's `drawChild`, not the cell
+(`ChatActivity.java:7050`). A cell bound with a `GroupedMessages` skips its own time and caption and leaves them to the
+list's draw pass (`ChatMessageCell.java:12935`, `shouldDrawCaptionLayout` at `:20938`), so bind album items without
+their group. Bubble widths follow `getParentWidth()`, which is the screen width, not the cell's (`:24336`). Also, an
+article message's `RichMessageLayout` lives on the shared `MessageObject` and holds one view at a time
+(`RichMessageLayout.java:693`), so a second cell takes it from the chat's cell. `MessageImageCard` handles all of
+these.
+
+*(Established 2026-12-05, `#message-image`, code-read and architect review, PR 704.)*
