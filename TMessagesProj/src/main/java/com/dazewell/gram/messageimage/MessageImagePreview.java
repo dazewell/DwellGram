@@ -252,12 +252,12 @@ public class MessageImagePreview extends Dialog {
     @Override
     public void show() {
         super.show();
-        menu.setAlpha(0f);
+        menu.setVisibility(View.INVISIBLE); // not just transparent: an unseen row must not take a tap
         animate(true, null);
         // The menu follows the card by a beat, with the same entry as the message long-press menu.
         AndroidUtilities.runOnUIThread(() -> {
             if (!dismissing) {
-                menu.setAlpha(1f);
+                menu.setVisibility(View.VISIBLE);
                 ActionBarPopupWindow.startAnimation(menu);
             }
         }, 60);
