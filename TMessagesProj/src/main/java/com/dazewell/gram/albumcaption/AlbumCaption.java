@@ -301,7 +301,8 @@ public final class AlbumCaption {
         // Opened from the full-screen preview, the viewer edits the preview's selection; it reaches the photo layout
         // only on close. Pull it across before reading, and again after the apply, which can check an unchecked photo.
         final ChatAttachAlertPhotoLayoutPreview preview = alert.getPhotoPreviewLayout();
-        final boolean fromPreview = photos && preview != null && alert.getCurrentAttachLayout() == preview;
+        // Only the per-photo collection below reads the photo layout's selection, so stock mode skips the sync.
+        final boolean fromPreview = photos && enabled() && preview != null && alert.getCurrentAttachLayout() == preview;
         if (fromPreview) {
             preview.syncSelectionToPhotoLayout();
         }
