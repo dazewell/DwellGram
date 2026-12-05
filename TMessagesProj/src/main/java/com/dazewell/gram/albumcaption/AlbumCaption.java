@@ -284,33 +284,45 @@ public final class AlbumCaption {
     }
 
     /**
-     * What to put back in the message box after an app lock rebuilds the chat (#attach-caption-guard). The
-     * attachments cannot be restored, so every caption of a selected photo comes back as text, in send order,
-     * separated by a blank line. With a single caption this is that caption alone, as before.
+     * What to put back in the message box after an app lock or a process kill (#attach-caption-guard), or null.
+     * The attachments cannot be restored, so with per-photo captions on, every selected photo's caption comes
+     * back as text, in send order, separated by a blank line. With it off, the sheet's one caption does: stock
+     * sends only the first photo's, and the others still hold stale copies the viewer left on them.
      *
-     * <p>The viewer is asked to apply first: the chat fragment pauses before the viewer does, so text still
-     * sitting in the viewer's editor is not on its photo yet.
+     * <p>The viewer is asked to apply first, in both modes: the chat fragment pauses before the viewer does, so
+     * text still sitting in the viewer's editor is not on its photo, or in the sheet's field, yet.
      */
-    public static CharSequence rescueText(ChatAttachAlert alert, CharSequence stock) {
-        if (alert == null || !enabled() || !alert.isShowing() || !onPhotoSurface(alert)) {
-            return stock;
+    public static CharSequence rescueText(ChatAttachAlert alert) {
+        if (alert == null || !alert.isShowing()) {
+            return null;
         }
+        final boolean photos = onPhotoSurface(alert);
         final ChatAttachAlertPhotoLayout layout = alert.getPhotoLayout();
-        if (layout == null) {
-            return stock;
-        }
         // Opened from the full-screen preview, the viewer edits the preview's selection; it reaches the photo layout
         // only on close. Pull it across before reading, and again after the apply, which can check an unchecked photo.
         final ChatAttachAlertPhotoLayoutPreview preview = alert.getPhotoPreviewLayout();
-        final boolean fromPreview = preview != null && alert.getCurrentAttachLayout() == preview;
+        final boolean fromPreview = photos && preview != null && alert.getCurrentAttachLayout() == preview;
         if (fromPreview) {
             preview.syncSelectionToPhotoLayout();
         }
-        if (PhotoViewer.hasInstance()) {
+        if (photos && PhotoViewer.hasInstance()) {
             PhotoViewer.getInstance().applyCaptionForRescue();
             if (fromPreview) {
                 preview.syncSelectionToPhotoLayout();
             }
+        }
+        // Every attach layout -- photos, video, documents, music, contacts -- writes one of these two fields.
+        CharSequence stock = alert.lastAppliedPreviewCaption;
+        if (TextUtils.isEmpty(stock) && alert.getCommentView() != null) {
+            stock = alert.getCommentView().getText();
+        }
+        // In stock mode the preview's viewer never hands its caption to the sheet, so an empty field can still
+        // have text sitting in the viewer.
+        if (TextUtils.isEmpty(stock) && photos && PhotoViewer.hasInstance()) {
+            stock = PhotoViewer.getInstance().getCurrentCaptionText();
+        }
+        if (!enabled() || !photos || layout == null) {
+            return stock;
         }
         final ArrayList<CharSequence> parts = new ArrayList<>();
         final ArrayList<Object> order = layout.getSelectedPhotosOrder();
