@@ -357,6 +357,9 @@ public class MessageImagePreview extends Dialog {
             Runnable clearSelection = this.clearSelection;
             picker.setDelegate((fragment, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
                 send(AccountInstance.getInstance(fragment.getCurrentAccount()), file.getAbsolutePath(), width, height, dids, notify, scheduleDate);
+                if (topicsFragment != null) {
+                    topicsFragment.removeSelfFromStack(); // otherwise finishFragment closes the topics list, not the picker
+                }
                 fragment.finishFragment();
                 if (clearSelection != null) {
                     clearSelection.run();
