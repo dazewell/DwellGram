@@ -51,17 +51,16 @@ public final class AttachCaptionStore {
         if (TextUtils.isEmpty(caption)) {
             return;
         }
-        // getEntities rewrites the element it is handed, so it gets a copy, never the sheet's live Editable.
-        final CharSequence[] box = new CharSequence[]{new SpannableStringBuilder(caption)};
-        final ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(account).getEntities(box, true);
-        if (TextUtils.isEmpty(box[0])) {
-            return;
-        }
+        // Literal: the rescue puts back what was typed, so unfinished markdown such as a lone ``` must not be parsed
+        // into an entity it can't be rebuilt from. Only the real formatting spans become entities. A copy goes in,
+        // never the sheet's live Editable.
+        final SpannableStringBuilder copy = new SpannableStringBuilder(caption);
+        final ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(account).getEntitiesForLiteralText(copy, true);
         final SerializedData data = new SerializedData();
         try {
             data.writeInt32(VERSION);
             data.writeInt64(System.currentTimeMillis());
-            data.writeString(box[0].toString());
+            data.writeString(copy.toString());
             final int count = entities == null ? 0 : entities.size();
             data.writeInt32(count);
             for (int i = 0; i < count; i++) {
