@@ -317,11 +317,14 @@ public class MessageImagePreview extends Dialog {
         dismiss();
     }
 
-    // One fixed name for the clipboard and share copies, so they overwrite each other instead of piling up in cache.
-    private static final String SHARED_NAME = "message_image.png";
+    // Every export gets its own file: the clipboard, a share target and an upload all hold a URI or path and read it
+    // later, so reusing a name would change a picture already handed out. Telegram's cache cleanup reclaims them.
+    private static String exportName() {
+        return "message_image_" + System.currentTimeMillis() + ".png";
+    }
 
     private void copy() {
-        export(SHARED_NAME, file -> {
+        export(exportName(), file -> {
             boolean[] copied = new boolean[1];
             MessageHelper.addFileToClipboard(file, () -> copied[0] = true);
             if (!copied[0]) {
@@ -334,7 +337,7 @@ public class MessageImagePreview extends Dialog {
     }
 
     private void share() {
-        export(SHARED_NAME, file -> {
+        export(exportName(), file -> {
             Activity activity = chat.getParentActivity();
             if (activity == null) {
                 return;
@@ -356,8 +359,7 @@ public class MessageImagePreview extends Dialog {
     }
 
     private void sendTo() {
-        // A file of its own: the upload reads it after this returns, so a later Copy must not overwrite it.
-        export("message_image_" + System.currentTimeMillis() + ".png", file -> {
+        export(exportName(), file -> {
             int width = card.getWidth(), height = card.getHeight();
             // Written before the picker opens: pushing the picker pauses the chat, which dismisses this dialog.
             Bundle args = new Bundle();
