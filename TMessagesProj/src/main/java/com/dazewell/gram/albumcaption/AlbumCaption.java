@@ -293,7 +293,8 @@ public final class AlbumCaption {
      * text still sitting in the viewer's editor is not on its photo, or in the sheet's field, yet.
      */
     public static CharSequence rescueText(ChatAttachAlert alert) {
-        if (alert == null || !alert.isShowing()) {
+        // Not isShowing(): the sheet's dialog is hidden while the full-screen viewer is open over it.
+        if (alert == null || alert.isDismissed()) {
             return null;
         }
         final boolean photos = onPhotoSurface(alert);

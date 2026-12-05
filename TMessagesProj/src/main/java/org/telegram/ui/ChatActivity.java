@@ -33772,11 +33772,12 @@ public class ChatActivity extends BaseFragment implements
         // NagramX: the attach sheet's caption has to be taken here, not at the rebuild. While the passcode view is
         // up, LaunchActivity.onResume calls actionBarLayout.dismissDialogs() -> dismissCurrentDialog(), which tears
         // the sheet down through dismissInternal() -- so by the time the unlock rebuilds createView, it is already
-        // gone. Saved to disk because ColorOS kills the cached process minutes after the screen locks. Only written
-        // while the sheet is up: LaunchActivity.onPause pauses this fragment again while the passcode is showing (a
-        // fingerprint prompt, the screen going off), and that pause must not overwrite the record with nothing.
+        // gone. Saved to disk in case the process dies before the unlock. Gated on !isDismissed(), not isShowing():
+        // the sheet's dialog is hidden while the full-screen photo viewer covers it, which is when captions get
+        // typed. A user close or send sets the flag; the passcode's dismissInternal() does not, but a pause after
+        // it can only write the same text again, and an empty rescue writes nothing.
         android.util.Log.i("NaxSmoke", "NAX_SMOKE_attach-caption-guard onPause build=" + BuildConfig.BUILD_VERSION_STRING + " acc=" + currentAccount + " mode=" + chatMode + " thread=" + threadMessageId + " alertNonNull=" + (chatAttachAlert != null) + " alertShowing=" + (chatAttachAlert != null && chatAttachAlert.isShowing()) + " viewerVisible=" + (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) + " passcodeWaiting=" + SharedConfig.isWaitingForPasscodeEnter + " appLocked=" + SharedConfig.appLocked); // NAX_SMOKE probe
-        if (chatAttachAlert != null && chatAttachAlert.isShowing()) {
+        if (chatAttachAlert != null && !chatAttachAlert.isDismissed()) {
             com.dazewell.gram.helpers.AttachCaptionStore.save(currentAccount, dialog_id, threadMessageId, chatMode, com.dazewell.gram.albumcaption.AlbumCaption.rescueText(chatAttachAlert));
         }
         // NagramX: a round video that's still capturing -- live with the finger down, or hands-free/locked --

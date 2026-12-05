@@ -23,7 +23,14 @@ longer showing.
 
 Traced on device: at `createView` the alert object was still non-null but
 `isShowing()` was already false, so a rescue gated on it never fired. Read the
-sheet in `ChatActivity.onPause()` instead, where it is genuinely up.
+sheet in `ChatActivity.onPause()` instead, but don't gate on `isShowing()`
+there either: while the full-screen photo viewer is open over the sheet, which
+is where per-photo captions are typed, the sheet's dialog is hidden and
+`isShowing()` is false (traced on device: `alertShowing=false
+viewerVisible=true` at the lock's pause). Gate on `!isDismissed()`.
+`BottomSheet.dismiss()` sets that flag (`BottomSheet.java:2193`), and
+`show()` clears it (`:1773`). `ChatAttachAlert.dismissInternal()` never sets
+it (`ChatAttachAlert.java:7164`).
 
 *(Established 2026-09-21, `#attach-caption-guard`; citations re-checked 2026-12-04.)*
 
@@ -37,12 +44,12 @@ fingerprint prompt, or the screen going off again before unlocking, runs
 `ChatActivity.onPause` a second time with no resume in between, after the
 dialogs above are gone. Anything `onPause` *recomputes* from live state is
 overwritten with an empty value there. The attach-caption rescue did exactly
-that and lost every caption; it now writes only while the sheet is showing
-(`ChatActivity.java:33772-33774`).
+that. It now skips an empty rescue (`AttachCaptionStore.save`), so a later
+pause can only rewrite the same text (`ChatActivity.java:33780`).
 
-And none of it survives a kill: ColorOS (`Cached(nirvana)` in
-`dumpsys activity exit-info`) kills the cached app within minutes of the
-screen locking, so a pause-time stash that must outlive a lock goes to disk
+An in-memory stash also doesn't survive a kill. ColorOS kills cached apps in
+the background (`Cached(nirvana)` in `dumpsys activity exit-info`, seen on the
+Official package), so a pause-time stash that must outlive a lock goes to disk
 with `commit()` (`AttachCaptionStore`, as `VideoDraftStore` does).
 
 Not covered: a kill while the *system* camera or picker is open. Android
@@ -2785,7 +2792,7 @@ Four facts that decide whether a typed attach caption survives.
   was overridden (`:1442`).
 - **The chat pauses before the viewer.** `LaunchActivity.onPause` runs `actionBarLayout.onPause()` first
   (`LaunchActivity.java:7104`) and `PhotoViewer.onPause()` after (`:7125`), so the chat fragment's caption snapshot
-  (`ChatActivity.java:33772-33774`) is taken before the viewer applies the text still in its editor. The snapshot
+  (`ChatActivity.java:33780-33781`) is taken before the viewer applies the text still in its editor. The snapshot
   has to ask the viewer to apply first (`PhotoViewer.applyCaptionForRescue`, `:10381`), in both caption modes.
 
 *(Established 2026-10-16, `#album-caption`; citations re-checked 2026-12-04.)*
