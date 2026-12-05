@@ -70,7 +70,8 @@ public final class AttachCaptionStore {
             if (encoded.length() <= MAX_ENCODED_LENGTH) {
                 // commit(), as VideoDraftStore does: this runs from onPause, and a queued apply() can still be
                 // pending when ColorOS kills the cached process, which is the case this store exists for.
-                prefs(account).edit().putString(key(dialogId, threadId, chatMode), encoded).commit();
+                final boolean probeOk = prefs(account).edit().putString(key(dialogId, threadId, chatMode), encoded).commit();
+                android.util.Log.i("NaxSmoke", "NAX_SMOKE_attach-caption-guard save textLen=" + copy.length() + " entities=" + count + " committed=" + probeOk); // NAX_SMOKE probe
             }
         } catch (Exception ignore) {
             // An entity that can't serialize is not worth losing the pause over; the old record, if any, stays.
@@ -96,6 +97,7 @@ public final class AttachCaptionStore {
         final SharedPreferences p = prefs(account);
         final String k = key(dialogId, threadId, chatMode);
         final String encoded = p.getString(k, null);
+        android.util.Log.i("NaxSmoke", "NAX_SMOKE_attach-caption-guard take found=" + (encoded != null) + " keys=" + p.getAll().size()); // NAX_SMOKE probe
         if (encoded == null) {
             return null;
         }
