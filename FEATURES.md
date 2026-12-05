@@ -297,6 +297,8 @@ Telegram's forward API cannot forward a message that hasn't been sent yet. The s
 
 *Stash*, in the message menu or the selection bar's ⋯, moves messages into this chat's Scheduled list: pick a time and they're re-sent there without a sender, several spaced three minutes apart. Then, like *Repost as Copy*, a bar offers to *Delete* the originals for 15 seconds, following you into Scheduled while you check; letting it go keeps them. Off by default; turn it on under N-Settings → Chat → Message Menu.
 
+### Share as image <!-- #message-image -->
+
 ### Pin or number several messages at once <!-- #bulk-actions -->
 
 Select messages to *Pin all* (applies your pin choice to the whole selection) or *Reply with numbers* to create an indexed table of contents via numbered replies.

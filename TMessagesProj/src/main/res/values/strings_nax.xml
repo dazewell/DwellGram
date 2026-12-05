@@ -1054,4 +1054,13 @@
     <string name="ReactionEditDateFixInfo">In private chats, Telegram moves an edited message\'s edit date to the moment someone adds or removes a reaction. When on, the last real edit date this device saw is kept and shown instead. Messages already stamped before this was turned on can\'t be fixed.</string>
     <string name="EmojiSetDeleteDownloadedInfo">The set is removed from this device. Tap it in the list to download it again.</string>
     <string name="SaveDeletedTypeText">Text</string>
+    <!-- Selected messages as a picture to copy, send or share #message-image -->
+    <string name="ShareAsImage">Share as image</string>
+    <string name="ShareAsImageCopy">Copy image</string>
+    <string name="ShareAsImageSend">Send to…</string>
+    <string name="ShareAsImageSent">Image sent to %1$s</string>
+    <string name="ShareAsImageSentMany">Image sent to %1$d chats</string>
+    <string name="ShareAsImageTooMany">Select up to %1$d messages to share as an image</string>
+    <string name="ShareAsImageTooLong">Too long for one image. Select fewer messages.</string>
+    <string name="ShareAsImageFailed">Couldn\'t make the image</string>
 </resources>
