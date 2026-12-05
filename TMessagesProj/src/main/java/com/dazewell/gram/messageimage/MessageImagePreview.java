@@ -88,6 +88,14 @@ public class MessageImagePreview extends Dialog {
             BulletinFactory.of(chat).createErrorBulletin(formatString(R.string.ShareAsImageTooMany, MAX_MESSAGES)).show();
             return;
         }
+        for (MessageObject m : selected) {
+            // An article's layout lives on the shared MessageObject and holds one view at a time: drawing it here
+            // would take it from the chat's cell and blank that cell once the preview closes.
+            if (m.type == MessageObject.TYPE_ARTICLE) {
+                BulletinFactory.of(chat).createErrorBulletin(getString(R.string.ShareAsImageArticle)).show();
+                return;
+            }
+        }
         ArrayList<MessageObject> messages = new ArrayList<>(selected);
         // Selection order is arbitrary and spans the two merged dialogs; the picture reads in chat order.
         Collections.sort(messages, (a, b) -> {

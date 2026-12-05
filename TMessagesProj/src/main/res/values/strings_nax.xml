@@ -1062,5 +1062,6 @@
     <string name="ShareAsImageSentMany">Image sent to %1$d chats</string>
     <string name="ShareAsImageTooMany">Select up to %1$d messages to share as an image</string>
     <string name="ShareAsImageTooLong">Too long for one image. Select fewer messages.</string>
+    <string name="ShareAsImageArticle">Articles can\'t be shared as an image</string>
     <string name="ShareAsImageFailed">Couldn\'t make the image</string>
 </resources>
