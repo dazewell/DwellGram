@@ -18,19 +18,17 @@ import java.util.ArrayList;
 /**
  * Durable copy of the attach-sheet caption rescue (#attach-caption-guard).
  *
- * <p>The rescue used to live in a ChatActivity field, which a process kill wipes. ColorOS kills a cached app
- * within minutes of the screen locking, so on that phone the in-memory copy was gone before the passcode ever
- * came up. This keeps the same text in a per-account prefs file until the chat resumes.
+ * <p>The rescue used to live in a ChatActivity field, which a process kill wipes, and ColorOS kills cached apps
+ * in the background. This keeps the same text in a per-account prefs file until the chat resumes.
  *
- * <p>One record per (dialog, thread, chat mode). Written only while the sheet is up; taken or dropped on the
- * next resume of that chat. A record older than a day is dropped on read. Main thread only.
+ * <p>One record per (dialog, thread, chat mode). Written only while the sheet is open; taken or dropped on the
+ * next resume of that chat. A record older than a day is dropped on read. No size cap: a large selection with
+ * long per-photo captions is exactly what is most costly to lose. Main thread only.
  */
 public final class AttachCaptionStore {
 
     private static final String PREFIX = "attachcaption_";
     private static final long EXPIRY_MS = 24L * 60 * 60 * 1000;
-    // A sanity bound on a stored value, not a caption limit: several 4096-char captions plus entities fit well under it.
-    private static final int MAX_ENCODED_LENGTH = 262144;
     private static final int MAX_ENTITIES = 4096;
     private static final int VERSION = 1;
 
@@ -67,11 +65,9 @@ public final class AttachCaptionStore {
                 entities.get(i).serializeToStream(data);
             }
             final String encoded = Base64.encodeToString(data.toByteArray(), Base64.NO_WRAP);
-            if (encoded.length() <= MAX_ENCODED_LENGTH) {
-                // commit(), as VideoDraftStore does: this runs from onPause, and a queued apply() can still be
-                // pending when ColorOS kills the cached process, which is the case this store exists for.
-                prefs(account).edit().putString(key(dialogId, threadId, chatMode), encoded).commit();
-            }
+            // commit(), as VideoDraftStore does: this runs from onPause, and a queued apply() can still be
+            // pending if the process is killed before the unlock.
+            prefs(account).edit().putString(key(dialogId, threadId, chatMode), encoded).commit();
         } catch (Exception ignore) {
             // An entity that can't serialize is not worth losing the pause over; the old record, if any, stays.
         } finally {
@@ -100,9 +96,6 @@ public final class AttachCaptionStore {
             return null;
         }
         p.edit().remove(k).apply();
-        if (encoded.length() > MAX_ENCODED_LENGTH) {
-            return null;
-        }
         SerializedData data = null;
         try {
             data = new SerializedData(Base64.decode(encoded, Base64.NO_WRAP));
