@@ -9,14 +9,14 @@ Re-verify the citation before relying on it — see the README.
 A fork feature that wants the attach sheet's state across an app lock cannot
 read it in `ChatActivity.createView()`. The sheet is excluded from
 `BaseFragment.onPause()`'s dialog dismissal by `dismissDialogOnPause`
-(`ChatActivity.java:15613`), which makes it look like it survives to the
+(`ChatActivity.java:16483-16484`), which makes it look like it survives to the
 rebuild — it does not.
 
 While the passcode view is showing, `LaunchActivity.onResume()` takes the
 `else` branch and calls `actionBarLayout.dismissDialogs()`
-(`LaunchActivity.java:7175`) → `INavigationLayout.dismissDialogs()`
+(`LaunchActivity.java:7448`) → `INavigationLayout.dismissDialogs()`
 (`INavigationLayout.java:281-287`) → `ChatActivity.dismissCurrentDialog()`
-(`:32106`), which tears the sheet down with `dismissInternal()` (`:32109`).
+(`:33351`), which tears the sheet down with `dismissInternal()` (`:33354`).
 That runs on the pause side of the lock. The unlock's
 `rebuildFragments` → `createView()` comes later, and by then the sheet is no
 longer showing.
@@ -25,7 +25,27 @@ Traced on device: at `createView` the alert object was still non-null but
 `isShowing()` was already false, so a rescue gated on it never fired. Read the
 sheet in `ChatActivity.onPause()` instead, where it is genuinely up.
 
-*(Established 2026-09-21, `#attach-caption-guard`.)*
+*(Established 2026-09-21, `#attach-caption-guard`; citations re-checked 2026-12-04.)*
+
+## The chat is paused again while the passcode is up
+
+`LaunchActivity.onResume` skips the fragment's `onResume` while the passcode
+view is showing (`LaunchActivity.java:7437-7448`), but `LaunchActivity.onPause`
+pauses the top fragment on every activity pause regardless
+(`LaunchActivity.java:7104` → `ActionBarLayout.java:1152-1155`). So a
+fingerprint prompt, or the screen going off again before unlocking, runs
+`ChatActivity.onPause` a second time with no resume in between, after the
+dialogs above are gone. Anything `onPause` *recomputes* from live state is
+overwritten with an empty value there. The attach-caption rescue did exactly
+that and lost every caption; it now writes only while the sheet is showing
+(`ChatActivity.java:33772-33774`).
+
+And none of it survives a kill: ColorOS (`Cached(nirvana)` in
+`dumpsys activity exit-info`) kills the cached app within minutes of the
+screen locking, so a pause-time stash that must outlive a lock goes to disk
+with `commit()` (`AttachCaptionStore`, as `VideoDraftStore` does).
+
+*(Established 2026-12-04, `#attach-caption-guard`.)*
 
 ## A typed attachment caption only reaches the model through `applyCaption`
 
@@ -2758,11 +2778,11 @@ Four facts that decide whether a typed attach caption survives.
   `PhotoViewer.java:2973`), so a caption applied there reached the photo (`PhotoViewer.java:10376`) but never the sheet's field until it
   was overridden (`:1433`).
 - **The chat pauses before the viewer.** `LaunchActivity.onPause` runs `actionBarLayout.onPause()` first
-  (`LaunchActivity.java:6937`) and `PhotoViewer.onPause()` after (`:6958`), so the chat fragment's caption snapshot
-  (`ChatActivity.java:32731-32740`) is taken before the viewer applies the text still in its editor. The snapshot
-  has to ask the viewer to apply first (`PhotoViewer.applyCaptionForRescue`, `:10352`).
+  (`LaunchActivity.java:7104`) and `PhotoViewer.onPause()` after (`:7125`), so the chat fragment's caption snapshot
+  (`ChatActivity.java:33772-33774`) is taken before the viewer applies the text still in its editor. The snapshot
+  has to ask the viewer to apply first (`PhotoViewer.applyCaptionForRescue`, `:10381`), in both caption modes.
 
-*(Established 2026-10-16, `#album-caption`.)*
+*(Established 2026-10-16, `#album-caption`; citations re-checked 2026-12-04.)*
 
 ## Switching Ghost off flips the config before anyone answers the prompt
 
