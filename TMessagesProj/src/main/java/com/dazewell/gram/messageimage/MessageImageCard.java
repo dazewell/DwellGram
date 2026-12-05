@@ -6,16 +6,12 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
-import androidx.collection.LongSparseArray;
-import androidx.recyclerview.widget.GridLayoutManager;
-import androidx.recyclerview.widget.GridLayoutManagerFixed;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -43,7 +39,6 @@ class MessageImageCard extends FrameLayout {
 
     private final ChatActivity chat;
     private final ArrayList<MessageObject> messages; // oldest first
-    private final LongSparseArray<MessageObject.GroupedMessages> groups = new LongSparseArray<>();
     private final RecyclerListView listView;
     private final int pad = dp(10);
     private int contentLeft;
@@ -53,131 +48,16 @@ class MessageImageCard extends FrameLayout {
         this.chat = chat;
         this.messages = messages;
         setWillNotDraw(false);
-        buildGroups();
 
         listView = new RecyclerListView(context, chat.themeDelegate);
         listView.setItemAnimator(null);
         listView.setOverScrollMode(OVER_SCROLL_NEVER);
         listView.setVerticalScrollBarEnabled(false);
-        // Albums lay out exactly like the chat list: a reversed 1000-span grid (same setup as MessageEntityView).
-        GridLayoutManagerFixed layoutManager = new GridLayoutManagerFixed(context, 1000, LinearLayoutManager.VERTICAL, true) {
-            @Override
-            public boolean supportsPredictiveItemAnimations() {
-                return false;
-            }
-
-            @Override
-            public boolean shouldLayoutChildFromOpositeSide(View child) {
-                return child instanceof ChatMessageCell && !((ChatMessageCell) child).getMessageObject().isOutOwner();
-            }
-
-            @Override
-            protected boolean hasSiblingChild(int position) {
-                MessageObject message = messageAt(position);
-                MessageObject.GroupedMessages group = message == null ? null : groupOf(message);
-                if (group == null) {
-                    return false;
-                }
-                MessageObject.GroupedMessagePosition pos = group.getPosition(message);
-                if (pos == null || pos.minX == pos.maxX || pos.minY != pos.maxY || pos.minY == 0) {
-                    return false;
-                }
-                for (int a = 0; a < group.posArray.size(); a++) {
-                    MessageObject.GroupedMessagePosition p = group.posArray.get(a);
-                    if (p != pos && p.minY <= pos.minY && p.maxY >= pos.minY) {
-                        return true;
-                    }
-                }
-                return false;
-            }
-        };
-        layoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
-            @Override
-            public int getSpanSize(int position) {
-                MessageObject message = messageAt(position);
-                MessageObject.GroupedMessages group = message == null ? null : groupOf(message);
-                MessageObject.GroupedMessagePosition pos = group == null ? null : group.getPosition(message);
-                return pos != null ? pos.spanSize : 1000;
-            }
-        });
-        listView.setLayoutManager(layoutManager);
-        listView.addItemDecoration(new RecyclerView.ItemDecoration() {
-            @Override
-            public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
-                outRect.bottom = 0;
-                if (!(view instanceof ChatMessageCell)) {
-                    return;
-                }
-                ChatMessageCell cell = (ChatMessageCell) view;
-                MessageObject.GroupedMessages group = cell.getCurrentMessagesGroup();
-                MessageObject.GroupedMessagePosition position = cell.getCurrentPosition();
-                if (group == null || position == null || position.siblingHeights == null) {
-                    return;
-                }
-                float maxHeight = Math.max(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y) * 0.5f;
-                int h = cell.getExtraInsetHeight();
-                for (int a = 0; a < position.siblingHeights.length; a++) {
-                    h += (int) Math.ceil(maxHeight * position.siblingHeights[a]);
-                }
-                h += (position.maxY - position.minY) * Math.round(7 * AndroidUtilities.density);
-                for (int a = 0; a < group.posArray.size(); a++) {
-                    MessageObject.GroupedMessagePosition pos = group.posArray.get(a);
-                    if (pos.minY != position.minY || pos.minX == position.minX && pos.maxX == position.maxX && pos.minY == position.minY && pos.maxY == position.maxY) {
-                        continue;
-                    }
-                    h -= (int) Math.ceil(maxHeight * pos.ph) - dp(4);
-                    break;
-                }
-                outRect.bottom = -h;
-            }
-        });
+        // Album items are bound without their group: a grouped cell leaves its caption, time and name to the chat
+        // list's own draw pass (ChatMessageCell forceNotDrawTime / shouldDrawCaptionLayout), which this list lacks.
+        listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, true));
         listView.setAdapter(new Adapter());
         addView(listView);
-    }
-
-    /** Only messages that share an album with another selected one are grouped; a lone album item is a plain message. */
-    private void buildGroups() {
-        LongSparseArray<ArrayList<MessageObject>> byGroup = new LongSparseArray<>();
-        for (MessageObject m : messages) {
-            if (!m.hasValidGroupId()) {
-                continue;
-            }
-            ArrayList<MessageObject> list = byGroup.get(m.getGroupIdForUse());
-            if (list == null) {
-                byGroup.put(m.getGroupIdForUse(), list = new ArrayList<>());
-            }
-            list.add(m);
-        }
-        for (int i = 0; i < byGroup.size(); i++) {
-            ArrayList<MessageObject> list = byGroup.valueAt(i);
-            if (list.size() < 2) {
-                continue;
-            }
-            MessageObject.GroupedMessages group = new MessageObject.GroupedMessages();
-            group.reversed = false;
-            group.groupId = byGroup.keyAt(i);
-            group.messages.addAll(list);
-            group.calculate();
-            groups.put(group.groupId, group);
-        }
-    }
-
-    private MessageObject.GroupedMessages groupOf(MessageObject m) {
-        return m.hasValidGroupId() ? groups.get(m.getGroupIdForUse()) : null;
-    }
-
-    private MessageObject messageAt(int adapterPosition) {
-        int i = messages.size() - 1 - adapterPosition;
-        return i >= 0 && i < messages.size() ? messages.get(i) : null;
-    }
-
-    /** The nearest selected message before (dir -1) or after (dir 1) index i that is not in the same album. */
-    private MessageObject neighbour(int i, int dir, MessageObject.GroupedMessages group) {
-        int j = i + dir;
-        while (group != null && j >= 0 && j < messages.size() && groupOf(messages.get(j)) == group) {
-            j += dir;
-        }
-        return j >= 0 && j < messages.size() ? messages.get(j) : null;
     }
 
     /** Whether lower continues upper's bubble run, the core of ChatActivity's pinnedBottom rule. */
@@ -303,17 +183,9 @@ class MessageImageCard extends FrameLayout {
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             int i = messages.size() - 1 - position;
             MessageObject message = messages.get(i);
-            MessageObject.GroupedMessages group = groupOf(message);
-            MessageObject.GroupedMessagePosition pos = group == null ? null : group.getPosition(message);
-            boolean pinnedTop = pos != null && (pos.flags & MessageObject.POSITION_FLAG_TOP) == 0;
-            if (!pinnedTop) {
-                pinnedTop = joins(neighbour(i, -1, group), message);
-            }
-            boolean pinnedBottom = pos != null && (pos.flags & MessageObject.POSITION_FLAG_BOTTOM) == 0;
-            if (!pinnedBottom) {
-                pinnedBottom = joins(message, neighbour(i, 1, group));
-            }
-            ((ChatMessageCell) holder.itemView).setMessageObject(message, group, pinnedBottom, pinnedTop, false);
+            boolean pinnedTop = i > 0 && joins(messages.get(i - 1), message);
+            boolean pinnedBottom = i + 1 < messages.size() && joins(message, messages.get(i + 1));
+            ((ChatMessageCell) holder.itemView).setMessageObject(message, null, pinnedBottom, pinnedTop, false);
         }
 
         @Override
