@@ -24,6 +24,7 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -46,6 +47,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
@@ -356,7 +358,7 @@ public class MessageImagePreview extends Dialog {
             ChatActivity chat = this.chat;
             Runnable clearSelection = this.clearSelection;
             picker.setDelegate((fragment, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
-                send(AccountInstance.getInstance(fragment.getCurrentAccount()), file.getAbsolutePath(), width, height, dids, notify, scheduleDate);
+                send(AccountInstance.getInstance(fragment.getCurrentAccount()), file.getAbsolutePath(), width, height, dids, message, notify, scheduleDate, scheduleRepeatPeriod);
                 if (topicsFragment != null) {
                     topicsFragment.removeSelfFromStack(); // otherwise finishFragment closes the topics list, not the picker
                 }
@@ -371,7 +373,7 @@ public class MessageImagePreview extends Dialog {
         });
     }
 
-    private static void send(AccountInstance account, String path, int width, int height, ArrayList<MessagesStorage.TopicKey> dids, boolean notify, int scheduleDate) {
+    private static void send(AccountInstance account, String path, int width, int height, ArrayList<MessagesStorage.TopicKey> dids, CharSequence comment, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
         // A photo send is recompressed to getPhotoSize() on its long side; past about 1.5x that the text goes soft,
         // so a tall card goes as a file and keeps every pixel.
         boolean asFile = Math.max(width, height) > AndroidUtilities.getPhotoSize() * 3 / 2;
@@ -387,9 +389,15 @@ public class MessageImagePreview extends Dialog {
             }
             SendMessagesHelper.SendingMediaInfo info = new SendMessagesHelper.SendingMediaInfo();
             info.path = path;
+            if (!TextUtils.isEmpty(comment)) {
+                // The picker's comment field rides along as the caption, as LaunchActivity does for shared photos.
+                CharSequence[] text = new CharSequence[]{comment};
+                info.entities = MediaDataController.getInstance(account.getCurrentAccount()).getEntities(text, false);
+                info.caption = text[0].toString();
+            }
             ArrayList<SendMessagesHelper.SendingMediaInfo> infos = new ArrayList<>();
             infos.add(info);
-            SendMessagesHelper.prepareSendingMedia(account, infos, key.dialogId, replyTo, replyTo, null, null, asFile, false, null, notify, scheduleDate, 0, 0, false, null, null, 0, false, 0, 0, null);
+            SendMessagesHelper.prepareSendingMedia(account, infos, key.dialogId, replyTo, replyTo, null, null, asFile, false, null, notify, scheduleDate, scheduleRepeatPeriod, 0, false, null, null, 0, false, 0, 0, null);
         }
     }
 
