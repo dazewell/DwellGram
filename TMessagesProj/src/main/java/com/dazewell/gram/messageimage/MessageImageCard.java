@@ -40,7 +40,7 @@ class MessageImageCard extends FrameLayout {
     private final ChatActivity chat;
     private final ArrayList<MessageObject> messages; // oldest first
     private final RecyclerListView listView;
-    private final int pad = dp(10);
+    private final int pad = dp(16);
     private int contentLeft;
 
     MessageImageCard(Context context, ChatActivity chat, ArrayList<MessageObject> messages) {

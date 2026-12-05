@@ -18,14 +18,10 @@ import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
 import android.graphics.Shader;
-import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -34,9 +30,7 @@ import android.view.ViewOutlineProvider;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.FileProvider;
@@ -55,11 +49,15 @@ import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.ActionBarMenuItem;
+import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
+import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.ScrimOptions;
 import org.telegram.ui.DialogsActivity;
 
 import java.io.File;
@@ -102,22 +100,27 @@ public class MessageImagePreview extends Dialog {
             int byDate = Integer.compare(a.messageOwner.date, b.messageOwner.date);
             return byDate != 0 ? byDate : Integer.compare(a.getId(), b.getId());
         });
-        // Snapshot before showing so the blur is of the chat, not of this dialog.
+        // Snapshot before showing so the blur is of the chat, not of this dialog. Same colour correction as the
+        // message long-press scrim; the second (menu) bitmap is not needed here.
         Bitmap[] blur = new Bitmap[1];
-        AndroidUtilities.makeGlobalBlurBitmap(bitmap -> blur[0] = bitmap, 12f);
+        ScrimOptions.makeGlobalBlurBitmaps((background, options) -> {
+            blur[0] = background;
+            options.recycle();
+        });
         chat.showDialog(new MessageImagePreview(chat, messages, blur[0], clearSelection));
     }
 
     private final ChatActivity chat;
     private final Runnable clearSelection;
     private final FrameLayout windowView;
-    private final ScrollView scrollView;
+    private final Column column;
     private final ScaledHost cardHost;
     private final MessageImageCard card;
-    private final LinearLayout buttons;
+    private final ActionBarPopupWindow.ActionBarPopupWindowLayout menu;
     private final Paint blurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Matrix blurMatrix = new Matrix();
     private final Bitmap blurBitmap;
+    private final int dim;
     private float openProgress;
     private boolean dismissing;
     private boolean busy;
@@ -131,6 +134,9 @@ public class MessageImagePreview extends Dialog {
         if (blurBitmap != null) {
             blurPaint.setShader(new BitmapShader(blurBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
         }
+        // Light enough that the chat still shows through; ItemOptions picks its scrim by the same brightness test.
+        boolean light = AndroidUtilities.computePerceivedBrightness(Theme.getColor(Theme.key_windowBackgroundWhite, chat.themeDelegate)) > .705f;
+        dim = light ? 0x33000000 : 0x40000000;
 
         windowView = new FrameLayout(getContext()) {
             @Override
@@ -143,7 +149,7 @@ public class MessageImagePreview extends Dialog {
                     blurPaint.setAlpha((int) (0xFF * openProgress));
                     canvas.drawRect(0, 0, getWidth(), getHeight(), blurPaint);
                 }
-                canvas.drawColor(Theme.multAlpha(0x66000000, openProgress));
+                canvas.drawColor(Theme.multAlpha(dim, openProgress));
                 super.dispatchDraw(canvas);
             }
         };
@@ -155,42 +161,74 @@ public class MessageImagePreview extends Dialog {
 
         card = new MessageImageCard(getContext(), chat, messages);
         cardHost = new ScaledHost(card);
-        FrameLayout scrollContent = new FrameLayout(getContext());
-        // A tap on the empty space around the card closes, like a tap on the backdrop.
-        scrollContent.setOnClickListener(v -> dismiss());
-        scrollContent.addView(cardHost, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
-        scrollView = new ScrollView(getContext());
-        scrollView.setFillViewport(true);
-        scrollView.setVerticalScrollBarEnabled(false);
-        scrollView.setClipToPadding(false);
-        scrollView.setPadding(dp(16), dp(16), dp(16), dp(16));
-        scrollView.addView(scrollContent, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        windowView.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 0, 0, 84));
 
-        buttons = new LinearLayout(getContext());
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.setBackground(Theme.createRoundRectDrawable(dp(16), Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, chat.themeDelegate)));
-        buttons.addView(makeButton(R.drawable.msg_copy, getString(R.string.ShareAsImageCopy), v -> copy()), LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));
-        buttons.addView(makeButton(R.drawable.msg_forward, getString(R.string.ShareAsImageSend), v -> sendTo()), LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));
-        buttons.addView(makeButton(R.drawable.msg_shareout, getString(R.string.ShareFile), v -> share()), LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));
-        windowView.addView(buttons, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 68, Gravity.BOTTOM, 16, 0, 16, 12));
+        // The message long-press menu, as MessageSendPreview puts under its lifted bubble.
+        menu = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), chat.themeDelegate);
+        menu.setClickable(true); // a tap between rows must not fall through and close the preview
+        addMenuItem(true, false, R.drawable.msg_copy, getString(R.string.ShareAsImageCopy), this::copy);
+        addMenuItem(false, false, R.drawable.msg_forward, getString(R.string.ShareAsImageSend), this::sendTo);
+        addMenuItem(false, true, R.drawable.msg_shareout, getString(R.string.ShareFile), this::share);
+
+        column = new Column();
+        column.setOnClickListener(v -> dismiss());
+        column.addView(cardHost);
+        column.addView(menu);
+        ScrollView scrollView = new ScrollView(getContext()) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                // Explicit rather than fillViewport + gravity, which left the card pinned to the top on a device.
+                column.minHeight = MeasureSpec.getSize(heightMeasureSpec);
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            }
+        };
+        scrollView.setVerticalScrollBarEnabled(false);
+        scrollView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scrollView.setClipChildren(false);
+        scrollView.addView(column, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        windowView.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
     }
 
-    private View makeButton(int icon, CharSequence text, View.OnClickListener listener) {
-        TextView button = new TextView(getContext());
-        int color = Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, chat.themeDelegate);
-        Drawable drawable = getContext().getResources().getDrawable(icon).mutate();
-        drawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_actionBarDefaultSubmenuItemIcon, chat.themeDelegate), PorterDuff.Mode.SRC_IN));
-        button.setCompoundDrawablesWithIntrinsicBounds(null, drawable, null, null);
-        button.setCompoundDrawablePadding(dp(4));
-        button.setGravity(Gravity.CENTER);
-        button.setTextColor(color);
-        button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        button.setMaxLines(2);
-        button.setText(text);
-        button.setBackground(Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector, chat.themeDelegate), 16, 16));
-        button.setOnClickListener(listener);
-        return button;
+    private void addMenuItem(boolean first, boolean last, int icon, CharSequence text, Runnable action) {
+        ActionBarMenuSubItem item = ActionBarMenuItem.addItem(first, last, menu, icon, text, false, chat.themeDelegate);
+        item.setMinimumWidth(dp(220));
+        item.setOnClickListener(v -> action.run());
+    }
+
+    /**
+     * The card with the menu 10dp beneath it, centred as one block in the free space (a touch above the middle),
+     * or stacked from the top and scrolled when the card is taller than the screen.
+     */
+    private class Column extends ViewGroup {
+        int minHeight;
+        private final int side = dp(16), top = dp(16), bottom = dp(24), gap = dp(10);
+
+        Column() {
+            super(MessageImagePreview.this.getContext());
+            setClipChildren(false);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int width = MeasureSpec.getSize(widthMeasureSpec);
+            int available = MeasureSpec.makeMeasureSpec(Math.max(0, width - side * 2), MeasureSpec.AT_MOST);
+            int unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            cardHost.measure(available, unspecified);
+            menu.measure(available, unspecified);
+            int content = cardHost.getMeasuredHeight() + gap + menu.getMeasuredHeight();
+            setMeasuredDimension(width, Math.max(minHeight, top + content + bottom));
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int width = r - l, height = b - t;
+            int content = cardHost.getMeasuredHeight() + gap + menu.getMeasuredHeight();
+            int y = top + content + bottom <= height ? Math.max(top, (height - content) / 2 - (int) (height * 0.02f)) : top;
+            int cardX = (width - cardHost.getMeasuredWidth()) / 2;
+            cardHost.layout(cardX, y, cardX + cardHost.getMeasuredWidth(), y + cardHost.getMeasuredHeight());
+            y += cardHost.getMeasuredHeight() + gap;
+            int menuX = (width - menu.getMeasuredWidth()) / 2;
+            menu.layout(menuX, y, menuX + menu.getMeasuredWidth(), y + menu.getMeasuredHeight());
+        }
     }
 
     @Override
@@ -214,7 +252,15 @@ public class MessageImagePreview extends Dialog {
     @Override
     public void show() {
         super.show();
+        menu.setAlpha(0f);
         animate(true, null);
+        // The menu follows the card by a beat, with the same entry as the message long-press menu.
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!dismissing) {
+                menu.setAlpha(1f);
+                ActionBarPopupWindow.startAnimation(menu);
+            }
+        }, 60);
     }
 
     @Override
@@ -232,18 +278,20 @@ public class MessageImagePreview extends Dialog {
         });
     }
 
-    /** The iOS-style lift: the card springs up from slightly smaller while the chat blurs out behind it. */
+    /** iOS-style lift: the card settles from slightly smaller about its own centre, no overshoot, as the chat blurs. */
     private void animate(boolean open, Runnable end) {
+        float menuFrom = menu.getAlpha();
         ValueAnimator animator = ValueAnimator.ofFloat(openProgress, open ? 1f : 0f);
         animator.addUpdateListener(a -> {
             openProgress = (float) a.getAnimatedValue();
             windowView.invalidate();
-            float scale = 0.85f + 0.15f * openProgress;
-            scrollView.setAlpha(Math.min(1f, openProgress * 1.5f));
-            scrollView.setScaleX(scale);
-            scrollView.setScaleY(scale);
-            buttons.setAlpha(openProgress);
-            buttons.setTranslationY(dp(24) * (1f - openProgress));
+            float scale = open ? 0.92f + 0.08f * openProgress : 0.96f + 0.04f * openProgress;
+            cardHost.setScaleX(scale);
+            cardHost.setScaleY(scale);
+            cardHost.setAlpha(open ? Math.min(1f, openProgress * 2f) : openProgress);
+            if (!open) {
+                menu.setAlpha(menuFrom * openProgress);
+            }
         });
         if (end != null) {
             animator.addListener(new AnimatorListenerAdapter() {
@@ -253,8 +301,8 @@ public class MessageImagePreview extends Dialog {
                 }
             });
         }
-        animator.setDuration(open ? 380 : 200);
-        animator.setInterpolator(open ? CubicBezierInterpolator.EASE_OUT_BACK : CubicBezierInterpolator.EASE_OUT_QUINT);
+        animator.setDuration(open ? 280 : 180);
+        animator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
         animator.start();
     }
 
@@ -277,7 +325,7 @@ public class MessageImagePreview extends Dialog {
             return;
         }
         busy = true;
-        buttons.setAlpha(0.5f); // the PNG encode can take a second on a tall card
+        menu.setAlpha(0.5f); // the PNG encode can take a second on a tall card
         Bitmap finalBitmap = bitmap;
         Utilities.globalQueue.postRunnable(() -> {
             File file = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), name);
@@ -292,7 +340,7 @@ public class MessageImagePreview extends Dialog {
             boolean ok = saved;
             AndroidUtilities.runOnUIThread(() -> {
                 busy = false;
-                buttons.setAlpha(1f);
+                menu.setAlpha(1f);
                 if (dismissing) {
                     return; // closed while writing: do nothing the user didn't wait for
                 }
@@ -458,7 +506,7 @@ public class MessageImagePreview extends Dialog {
             setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(16));
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(20));
                 }
             });
         }
