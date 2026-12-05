@@ -1,0 +1,548 @@
+package com.dazewell.gram.messageimage;
+
+import static org.telegram.messenger.AndroidUtilities.dp;
+import static org.telegram.messenger.LocaleController.formatString;
+import static org.telegram.messenger.LocaleController.getString;
+
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.Dialog;
+import android.content.ClipData;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.Shader;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.ScrollView;
+
+import androidx.annotation.NonNull;
+import androidx.core.content.FileProvider;
+
+import org.telegram.messenger.AccountInstance;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MediaDataController;
+import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesStorage;
+import org.telegram.messenger.R;
+import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.ActionBarMenuItem;
+import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
+import org.telegram.ui.ActionBar.ActionBarPopupWindow;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.CubicBezierInterpolator;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.ScrimOptions;
+import org.telegram.ui.DialogsActivity;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+
+import tw.nekomimi.nekogram.helpers.MessageHelper;
+
+/**
+ * "Share as image": the selected messages lifted over a blurred chat, with Copy image, Send to… and Share below.
+ * #message-image
+ */
+public class MessageImagePreview extends Dialog {
+
+    private static final int MAX_MESSAGES = 15;
+    // A taller card is refused rather than shrunk until it's unreadable; ~20 MB of ARGB at a 1080px-wide card.
+    private static final int MAX_HEIGHT = 5000;
+
+    /** Entry point from the selection menu. Clears the selection only once something was copied, shared or sent. */
+    public static void show(ChatActivity chat, ArrayList<MessageObject> selected, Runnable clearSelection) {
+        if (chat.getParentActivity() == null || selected.isEmpty()) {
+            return;
+        }
+        if (selected.size() > MAX_MESSAGES) {
+            BulletinFactory.of(chat).createErrorBulletin(formatString(R.string.ShareAsImageTooMany, MAX_MESSAGES)).show();
+            return;
+        }
+        for (MessageObject m : selected) {
+            // An article's layout lives on the shared MessageObject and holds one view at a time: drawing it here
+            // would take it from the chat's cell and blank that cell once the preview closes.
+            if (m.type == MessageObject.TYPE_ARTICLE) {
+                BulletinFactory.of(chat).createErrorBulletin(getString(R.string.ShareAsImageArticle)).show();
+                return;
+            }
+        }
+        ArrayList<MessageObject> messages = new ArrayList<>(selected);
+        // Selection order is arbitrary and spans the two merged dialogs; the picture reads in chat order.
+        Collections.sort(messages, (a, b) -> {
+            int byDate = Integer.compare(a.messageOwner.date, b.messageOwner.date);
+            return byDate != 0 ? byDate : Integer.compare(a.getId(), b.getId());
+        });
+        // Snapshot before showing so the blur is of the chat, not of this dialog. Same colour correction as the
+        // message long-press scrim; the second (menu) bitmap is not needed here.
+        Bitmap[] blur = new Bitmap[1];
+        ScrimOptions.makeGlobalBlurBitmaps((background, options) -> {
+            blur[0] = background;
+            options.recycle();
+        });
+        chat.showDialog(new MessageImagePreview(chat, messages, blur[0], clearSelection));
+    }
+
+    private final ChatActivity chat;
+    private final Runnable clearSelection;
+    private final FrameLayout windowView;
+    private final Column column;
+    private final ScaledHost cardHost;
+    private final MessageImageCard card;
+    private final ActionBarPopupWindow.ActionBarPopupWindowLayout menu;
+    private final Paint blurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Matrix blurMatrix = new Matrix();
+    private final Bitmap blurBitmap;
+    private final int dim;
+    private float openProgress;
+    private boolean dismissing;
+    private boolean busy;
+
+    @SuppressLint("ClickableViewAccessibility")
+    private MessageImagePreview(ChatActivity chat, ArrayList<MessageObject> messages, Bitmap blurBitmap, Runnable clearSelection) {
+        super(chat.getParentActivity(), R.style.TransparentDialog);
+        this.chat = chat;
+        this.clearSelection = clearSelection;
+        this.blurBitmap = blurBitmap;
+        if (blurBitmap != null) {
+            blurPaint.setShader(new BitmapShader(blurBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        }
+        // Light enough that the chat still shows through; ItemOptions picks its scrim by the same brightness test.
+        boolean light = AndroidUtilities.computePerceivedBrightness(Theme.getColor(Theme.key_windowBackgroundWhite, chat.themeDelegate)) > .705f;
+        dim = light ? 0x33000000 : 0x40000000;
+
+        windowView = new FrameLayout(getContext()) {
+            @Override
+            protected void dispatchDraw(@NonNull Canvas canvas) {
+                if (blurBitmap != null) {
+                    blurMatrix.reset();
+                    float s = (float) getWidth() / blurBitmap.getWidth();
+                    blurMatrix.postScale(s, s);
+                    blurPaint.getShader().setLocalMatrix(blurMatrix);
+                    blurPaint.setAlpha((int) (0xFF * openProgress));
+                    canvas.drawRect(0, 0, getWidth(), getHeight(), blurPaint);
+                }
+                canvas.drawColor(Theme.multAlpha(dim, openProgress));
+                super.dispatchDraw(canvas);
+            }
+        };
+        windowView.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets.consumeSystemWindowInsets();
+        });
+        windowView.setOnClickListener(v -> dismiss());
+
+        card = new MessageImageCard(getContext(), chat, messages);
+        cardHost = new ScaledHost(card);
+
+        // The message long-press menu, as MessageSendPreview puts under its lifted bubble.
+        menu = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), chat.themeDelegate);
+        menu.setClickable(true); // a tap between rows must not fall through and close the preview
+        addMenuItem(true, false, R.drawable.msg_copy, getString(R.string.ShareAsImageCopy), this::copy);
+        addMenuItem(false, false, R.drawable.msg_forward, getString(R.string.ShareAsImageSend), this::sendTo);
+        addMenuItem(false, true, R.drawable.msg_shareout, getString(R.string.ShareFile), this::share);
+
+        column = new Column();
+        column.setOnClickListener(v -> dismiss());
+        column.addView(cardHost);
+        column.addView(menu);
+        ScrollView scrollView = new ScrollView(getContext()) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                // Explicit rather than fillViewport + gravity, which left the card pinned to the top on a device.
+                column.minHeight = MeasureSpec.getSize(heightMeasureSpec);
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            }
+        };
+        scrollView.setVerticalScrollBarEnabled(false);
+        scrollView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scrollView.setClipChildren(false);
+        scrollView.addView(column, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        windowView.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+    }
+
+    private void addMenuItem(boolean first, boolean last, int icon, CharSequence text, Runnable action) {
+        ActionBarMenuSubItem item = ActionBarMenuItem.addItem(first, last, menu, icon, text, false, chat.themeDelegate);
+        item.setMinimumWidth(dp(220));
+        item.setOnClickListener(v -> action.run());
+    }
+
+    /**
+     * The card with the menu 10dp beneath it, centred as one block in the free space (a touch above the middle),
+     * or stacked from the top and scrolled when the card is taller than the screen.
+     */
+    private class Column extends ViewGroup {
+        int minHeight;
+        private final int side = dp(16), top = dp(16), bottom = dp(24), gap = dp(10);
+
+        /** 10dp to the visible panel: the popup background starts with a transparent shadow inset (getPadding). */
+        private int gap() {
+            return gap - menu.getPadding().top;
+        }
+
+        Column() {
+            super(MessageImagePreview.this.getContext());
+            setClipChildren(false);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int width = MeasureSpec.getSize(widthMeasureSpec);
+            int available = MeasureSpec.makeMeasureSpec(Math.max(0, width - side * 2), MeasureSpec.AT_MOST);
+            int unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            cardHost.measure(available, unspecified);
+            menu.measure(available, unspecified);
+            int content = cardHost.getMeasuredHeight() + gap() + menu.getMeasuredHeight();
+            setMeasuredDimension(width, Math.max(minHeight, top + content + bottom));
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int width = r - l, height = b - t;
+            int content = cardHost.getMeasuredHeight() + gap() + menu.getMeasuredHeight();
+            int y = top + content + bottom <= height ? Math.max(top, (height - content) / 2 - (int) (height * 0.02f)) : top;
+            int cardX = (width - cardHost.getMeasuredWidth()) / 2;
+            cardHost.layout(cardX, y, cardX + cardHost.getMeasuredWidth(), y + cardHost.getMeasuredHeight());
+            y += cardHost.getMeasuredHeight() + gap();
+            int menuX = (width - menu.getMeasuredWidth()) / 2;
+            menu.layout(menuX, y, menuX + menu.getMeasuredWidth(), y + menu.getMeasuredHeight());
+        }
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Window window = getWindow();
+        AndroidUtilities.enableEdgeToEdge(window);
+        window.setWindowAnimations(R.style.DialogNoAnimation);
+        setContentView(windowView, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        WindowManager.LayoutParams params = window.getAttributes();
+        params.width = ViewGroup.LayoutParams.MATCH_PARENT;
+        params.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        params.gravity = Gravity.FILL;
+        params.dimAmount = 0;
+        params.flags &= ~WindowManager.LayoutParams.FLAG_DIM_BEHIND;
+        params.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR | WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
+        window.setAttributes(params);
+        AndroidUtilities.setLightNavigationBar(windowView, !Theme.isCurrentThemeDark());
+    }
+
+    @Override
+    public void show() {
+        super.show();
+        menu.setVisibility(View.INVISIBLE); // not just transparent: an unseen row must not take a tap
+        animate(true, null);
+        // The menu follows the card by a beat, with the same entry as the message long-press menu.
+        AndroidUtilities.runOnUIThread(() -> {
+            if (!dismissing) {
+                menu.setVisibility(View.VISIBLE);
+                ActionBarPopupWindow.startAnimation(menu);
+            }
+        }, 60);
+    }
+
+    @Override
+    public void dismiss() {
+        if (dismissing) {
+            return;
+        }
+        dismissing = true;
+        animate(false, () -> {
+            try {
+                super.dismiss();
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        });
+    }
+
+    /** iOS-style lift: the card settles from slightly smaller about its own centre, no overshoot, as the chat blurs. */
+    private void animate(boolean open, Runnable end) {
+        float menuFrom = menu.getAlpha();
+        ValueAnimator animator = ValueAnimator.ofFloat(openProgress, open ? 1f : 0f);
+        animator.addUpdateListener(a -> {
+            openProgress = (float) a.getAnimatedValue();
+            windowView.invalidate();
+            float scale = open ? 0.92f + 0.08f * openProgress : 0.96f + 0.04f * openProgress;
+            cardHost.setScaleX(scale);
+            cardHost.setScaleY(scale);
+            cardHost.setAlpha(open ? Math.min(1f, openProgress * 2f) : openProgress);
+            if (!open) {
+                menu.setAlpha(menuFrom * openProgress);
+            }
+        });
+        if (end != null) {
+            animator.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    end.run();
+                }
+            });
+        }
+        animator.setDuration(open ? 280 : 180);
+        animator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        animator.start();
+    }
+
+    // ---- actions ----
+
+    /** Renders the card and writes it as a PNG off the main thread, then hands the file to onFile on the main thread. */
+    private void export(String name, Utilities.Callback<File> onFile) {
+        if (busy || dismissing) {
+            return;
+        }
+        Bitmap bitmap;
+        try {
+            bitmap = card.render(MAX_HEIGHT);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            bitmap = null;
+        }
+        if (bitmap == null) {
+            fail(card.getHeight() > MAX_HEIGHT ? R.string.ShareAsImageTooLong : R.string.ShareAsImageFailed);
+            return;
+        }
+        busy = true;
+        menu.setAlpha(0.5f); // the PNG encode can take a second on a tall card
+        Bitmap finalBitmap = bitmap;
+        Utilities.globalQueue.postRunnable(() -> {
+            File file = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), name);
+            boolean saved = false;
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                saved = finalBitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+            } catch (Exception e) {
+                FileLog.e(e);
+            } finally {
+                finalBitmap.recycle();
+            }
+            boolean ok = saved;
+            AndroidUtilities.runOnUIThread(() -> {
+                busy = false;
+                menu.setAlpha(1f);
+                if (dismissing) {
+                    return; // closed while writing: do nothing the user didn't wait for
+                }
+                if (ok) {
+                    onFile.run(file);
+                } else {
+                    fail(R.string.ShareAsImageFailed);
+                }
+            });
+        });
+    }
+
+    private void fail(int text) {
+        BulletinFactory.of(chat).createErrorBulletin(getString(text)).show();
+        dismiss();
+    }
+
+    private void done() {
+        if (clearSelection != null) {
+            clearSelection.run();
+        }
+        dismiss();
+    }
+
+    // Every export gets its own file: the clipboard, a share target and an upload all hold a URI or path and read it
+    // later, so reusing a name would change a picture already handed out. Telegram's cache cleanup reclaims them.
+    private static String exportName() {
+        return "message_image_" + System.currentTimeMillis() + ".png";
+    }
+
+    private void copy() {
+        export(exportName(), file -> {
+            boolean[] copied = new boolean[1];
+            MessageHelper.addFileToClipboard(file, () -> copied[0] = true);
+            if (!copied[0]) {
+                fail(R.string.ShareAsImageFailed);
+                return;
+            }
+            done();
+            BulletinFactory.of(chat).createCopyBulletin(getString(R.string.PhotoCopied)).show();
+        });
+    }
+
+    private void share() {
+        export(exportName(), file -> {
+            Activity activity = chat.getParentActivity();
+            if (activity == null) {
+                return;
+            }
+            try {
+                Uri uri = FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", file);
+                Intent intent = new Intent(Intent.ACTION_SEND);
+                intent.setType("image/png");
+                intent.putExtra(Intent.EXTRA_STREAM, uri);
+                intent.setClipData(ClipData.newRawUri(null, uri));
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                activity.startActivity(Intent.createChooser(intent, getString(R.string.ShareFile)));
+                done();
+            } catch (Exception e) {
+                FileLog.e(e);
+                fail(R.string.ShareAsImageFailed);
+            }
+        });
+    }
+
+    private void sendTo() {
+        export(exportName(), file -> {
+            int width = card.getWidth(), height = card.getHeight();
+            // Written before the picker opens: pushing the picker pauses the chat, which dismisses this dialog.
+            Bundle args = new Bundle();
+            args.putBoolean("onlySelect", true);
+            args.putBoolean("canSelectTopics", true);
+            args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+            DialogsActivity picker = new DialogsActivity(args);
+            ChatActivity chat = this.chat;
+            Runnable clearSelection = this.clearSelection;
+            picker.setDelegate((fragment, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
+                send(AccountInstance.getInstance(fragment.getCurrentAccount()), file.getAbsolutePath(), width, height, dids, message, notify, scheduleDate, scheduleRepeatPeriod);
+                if (topicsFragment != null) {
+                    topicsFragment.removeSelfFromStack(); // otherwise finishFragment closes the topics list, not the picker
+                }
+                fragment.finishFragment();
+                if (clearSelection != null) {
+                    clearSelection.run();
+                }
+                showSent(chat, fragment.getCurrentAccount(), dids);
+                return true;
+            });
+            chat.presentFragment(picker);
+        });
+    }
+
+    private static void send(AccountInstance account, String path, int width, int height, ArrayList<MessagesStorage.TopicKey> dids, CharSequence comment, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
+        // A photo send is recompressed to getPhotoSize() on its long side; past about 1.5x that the text goes soft,
+        // so a tall card goes as a file and keeps every pixel.
+        boolean asFile = Math.max(width, height) > AndroidUtilities.getPhotoSize() * 3 / 2;
+        for (MessagesStorage.TopicKey key : dids) {
+            MessageObject replyTo = null;
+            // In a monoforum the picker's topicId is the chosen conversation's peer, not a topic (TopicsFragment).
+            boolean mono = account.getMessagesController().isMonoForum(key.dialogId);
+            long monoForumPeerId = mono ? key.topicId : 0;
+            if (key.topicId != 0 && !mono) {
+                // Without the topic's start message the picture would land in General (as LaunchActivity does it).
+                TLRPC.TL_forumTopic topic = account.getMessagesController().getTopicsController().findTopic(-key.dialogId, key.topicId);
+                if (topic != null && topic.topicStartMessage != null) {
+                    replyTo = new MessageObject(account.getCurrentAccount(), topic.topicStartMessage, false, false);
+                    replyTo.isTopicMainMessage = true;
+                }
+            }
+            SendMessagesHelper.SendingMediaInfo info = new SendMessagesHelper.SendingMediaInfo();
+            info.path = path;
+            boolean commentAsCaption = !TextUtils.isEmpty(comment) && comment.length() <= account.getMessagesController().getCaptionMaxLengthLimit();
+            if (commentAsCaption) {
+                // The picker's comment field rides along as the caption, as LaunchActivity does for shared photos.
+                CharSequence[] text = new CharSequence[]{comment};
+                info.entities = MediaDataController.getInstance(account.getCurrentAccount()).getEntities(text, false);
+                info.caption = text[0].toString();
+            }
+            ArrayList<SendMessagesHelper.SendingMediaInfo> infos = new ArrayList<>();
+            infos.add(info);
+            if (!TextUtils.isEmpty(comment) && !commentAsCaption) {
+                // Too long for a caption: it goes as its own text, split as needed, the way LaunchActivity handles it.
+                if (mono) {
+                    // prepareSendingText has no monoforum peer, so this one goes direct, as ShareAlert sends a comment.
+                    CharSequence[] text = new CharSequence[]{comment};
+                    ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(account.getCurrentAccount()).getEntities(text, true);
+                    SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text[0].toString(), key.dialogId, null, null, null, true, entities, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
+                    params.monoForumPeer = monoForumPeerId;
+                    account.getSendMessagesHelper().sendMessage(params);
+                } else {
+                    SendMessagesHelper.prepareSendingText(account, comment, key.dialogId, key.topicId, notify, scheduleDate, scheduleRepeatPeriod, 0);
+                }
+            }
+            SendMessagesHelper.prepareSendingMedia(account, infos, key.dialogId, replyTo, replyTo, null, null, asFile, false, null, notify, scheduleDate, scheduleRepeatPeriod, 0, false, null, null, 0, false, 0, monoForumPeerId, null);
+        }
+    }
+
+    private static void showSent(ChatActivity chat, int account, ArrayList<MessagesStorage.TopicKey> dids) {
+        String text;
+        if (dids.size() == 1) {
+            long did = dids.get(0).dialogId;
+            String name = did == UserConfig.getInstance(account).getClientUserId() ? getString(R.string.SavedMessages) : DialogObject.getName(account, did);
+            text = formatString(R.string.ShareAsImageSent, name);
+        } else {
+            text = formatString(R.string.ShareAsImageSentMany, dids.size());
+        }
+        BulletinFactory.of(chat).createSimpleBulletin(R.raw.forward, text).show();
+    }
+
+    /**
+     * Holds the card at its natural size and shrinks it to the available width when it is wider, reporting the
+     * shrunk size so the scroll view scrolls the right distance. Swallows touches so the bubbles stay inert.
+     */
+    private static class ScaledHost extends FrameLayout {
+        private final View child;
+        private float scale = 1f;
+
+        ScaledHost(View child) {
+            super(child.getContext());
+            this.child = child;
+            addView(child);
+            setClipToOutline(true);
+            setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(20));
+                }
+            });
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            child.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            int available = MeasureSpec.getSize(widthMeasureSpec);
+            scale = available > 0 && child.getMeasuredWidth() > available ? (float) available / child.getMeasuredWidth() : 1f;
+            setMeasuredDimension((int) (child.getMeasuredWidth() * scale), (int) (child.getMeasuredHeight() * scale));
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            child.layout(0, 0, child.getMeasuredWidth(), child.getMeasuredHeight());
+            child.setPivotX(0);
+            child.setPivotY(0);
+            child.setScaleX(scale);
+            child.setScaleY(scale);
+            invalidateOutline();
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent ev) {
+            return true;
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            return true;
+        }
+    }
+}

@@ -519,6 +519,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkbtn_stash = 2107; // NagramX: #stash message menu / selection item
     private final static int nkbtn_bookmarks_remove = 2108; // NagramX: #bookmarks-chat selection item
     private final static int nkbtn_bookmark_selection = 2109; // NagramX: #bookmarks-selection selection item
+    private final static int nkbtn_message_image = 2110; // NagramX: #message-image selection item
 
     public int shareAlertDebugMode = DEBUG_SHARE_ALERT_MODE_NORMAL;
     public boolean shareAlertDebugTopicsSlowMotion;
@@ -12124,6 +12125,8 @@ public class ChatActivity extends BaseFragment implements
         }
         actionModeOtherItem.addSubItem(nkbtn_translate, LlmConfig.llmIsDefaultProvider() ? R.drawable.magic_stick_solar : R.drawable.ic_translate, LocaleController.getString(R.string.Translate));
         actionModeOtherItem.addSubItem(nkbtn_sharemessage, R.drawable.msg_shareout, LocaleController.getString(R.string.ShareMessages));
+        // NagramX: #message-image. A picture of a message is a copy of it, so it follows forwarding's rules.
+        if (!noforward && currentEncryptedChat == null) actionModeOtherItem.addSubItem(nkbtn_message_image, R.drawable.msg_gallery, LocaleController.getString(R.string.ShareAsImage));
         actionModeOtherItem.addSubItem(nkbtn_unpin, R.drawable.msg_unpin, LocaleController.getString(R.string.UnpinMessage));
         // NagramX: bulk-pin every selected message sequentially, reusing the single-message pin dialog
         boolean canPinAll;
@@ -22185,6 +22188,8 @@ public class ChatActivity extends BaseFragment implements
                 if (stashItem != null) {
                     stashItem.setVisibility(canForward && canSendMessage && naxStashAllowed());
                 }
+                ActionBarMenuSubItem messageImageItem = actionModeOtherItem == null ? null : actionModeOtherItem.getSubItem(nkbtn_message_image); // NagramX: #message-image
+                if (messageImageItem != null) messageImageItem.setVisibility(canForward);
                 if (reportItem != null) {
                     reportItem.setVisibility(canReport);
                 }
@@ -49517,6 +49522,8 @@ public class ChatActivity extends BaseFragment implements
             nkRemoveBookmarkRows(removed);
         } else if (id == nkbtn_bookmark_selection) {
             nkBookmarkSelection();
+        } else if (id == nkbtn_message_image) { // NagramX: #message-image
+            com.dazewell.gram.messageimage.MessageImagePreview.show(this, getSelectedMessages1(), this::clearSelectionMode);
         } else if (id == nkheaderbtn_hide_title) {
             if (avatarContainer != null) {
                 avatarContainer.setTitle("");
