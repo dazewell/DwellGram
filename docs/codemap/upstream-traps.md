@@ -45,7 +45,7 @@ fingerprint prompt, or the screen going off again before unlocking, runs
 dialogs above are gone. Anything `onPause` *recomputes* from live state is
 overwritten with an empty value there. The attach-caption rescue did exactly
 that. It now skips an empty rescue (`AttachCaptionStore.save`), so a later
-pause can only rewrite the same text (`ChatActivity.java:33780`).
+pause can only rewrite the same text (`ChatActivity.java:33773`).
 
 An in-memory stash also doesn't survive a kill. ColorOS kills cached apps in
 the background (`Cached(nirvana)` in `dumpsys activity exit-info`, seen on the
@@ -2792,7 +2792,7 @@ Four facts that decide whether a typed attach caption survives.
   was overridden (`:1442`).
 - **The chat pauses before the viewer.** `LaunchActivity.onPause` runs `actionBarLayout.onPause()` first
   (`LaunchActivity.java:7104`) and `PhotoViewer.onPause()` after (`:7125`), so the chat fragment's caption snapshot
-  (`ChatActivity.java:33780-33781`) is taken before the viewer applies the text still in its editor. The snapshot
+  (`ChatActivity.java:33773-33774`) is taken before the viewer applies the text still in its editor. The snapshot
   has to ask the viewer to apply first (`PhotoViewer.applyCaptionForRescue`, `:10381`), in both caption modes.
 
 *(Established 2026-10-16, `#album-caption`; citations re-checked 2026-12-04.)*
