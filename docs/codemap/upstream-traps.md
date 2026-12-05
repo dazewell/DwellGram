@@ -9,23 +9,55 @@ Re-verify the citation before relying on it — see the README.
 A fork feature that wants the attach sheet's state across an app lock cannot
 read it in `ChatActivity.createView()`. The sheet is excluded from
 `BaseFragment.onPause()`'s dialog dismissal by `dismissDialogOnPause`
-(`ChatActivity.java:15613`), which makes it look like it survives to the
+(`ChatActivity.java:16483-16484`), which makes it look like it survives to the
 rebuild — it does not.
 
 While the passcode view is showing, `LaunchActivity.onResume()` takes the
 `else` branch and calls `actionBarLayout.dismissDialogs()`
-(`LaunchActivity.java:7175`) → `INavigationLayout.dismissDialogs()`
+(`LaunchActivity.java:7448`) → `INavigationLayout.dismissDialogs()`
 (`INavigationLayout.java:281-287`) → `ChatActivity.dismissCurrentDialog()`
-(`:32106`), which tears the sheet down with `dismissInternal()` (`:32109`).
+(`:33351`), which tears the sheet down with `dismissInternal()` (`:33354`).
 That runs on the pause side of the lock. The unlock's
 `rebuildFragments` → `createView()` comes later, and by then the sheet is no
 longer showing.
 
 Traced on device: at `createView` the alert object was still non-null but
 `isShowing()` was already false, so a rescue gated on it never fired. Read the
-sheet in `ChatActivity.onPause()` instead, where it is genuinely up.
+sheet in `ChatActivity.onPause()` instead, but don't gate on `isShowing()`
+there either: while the full-screen photo viewer is open over the sheet, which
+is where per-photo captions are typed, the sheet's dialog is hidden and
+`isShowing()` is false (traced on device: `alertShowing=false
+viewerVisible=true` at the lock's pause). Gate on `!isDismissed()`.
+`BottomSheet.dismiss()` sets that flag (`BottomSheet.java:2193`), and
+`show()` clears it (`:1773`). `ChatAttachAlert.dismissInternal()` never sets
+it (`ChatAttachAlert.java:7164`).
 
-*(Established 2026-09-21, `#attach-caption-guard`.)*
+*(Established 2026-09-21, `#attach-caption-guard`; citations re-checked 2026-12-04.)*
+
+## The chat is paused again while the passcode is up
+
+`LaunchActivity.onResume` skips the fragment's `onResume` while the passcode
+view is showing (`LaunchActivity.java:7437-7448`), but `LaunchActivity.onPause`
+pauses the top fragment on every activity pause regardless
+(`LaunchActivity.java:7104` → `ActionBarLayout.java:1152-1155`). So a
+fingerprint prompt, or the screen going off again before unlocking, runs
+`ChatActivity.onPause` a second time with no resume in between, after the
+dialogs above are gone. Anything `onPause` *recomputes* from live state is
+overwritten with an empty value there. The attach-caption rescue did exactly
+that. It now skips an empty rescue (`AttachCaptionStore.save`), so a later
+pause can only rewrite the same text (`ChatActivity.java:33773`).
+
+An in-memory stash also doesn't survive a kill. ColorOS kills cached apps in
+the background (`Cached(nirvana)` in `dumpsys activity exit-info`, seen on the
+Official package), so a pause-time stash that must outlive a lock goes to disk
+with `commit()` (`AttachCaptionStore`, as `VideoDraftStore` does).
+
+Not covered: a kill while the *system* camera or picker is open. Android
+delivers the result before `onResume`, and `onActivityResultFragment` builds a
+fresh sheet first (`ChatActivity.java:23451-23454`), so the resume sees a live
+sheet and drops the record. The in-memory rescue lost that case too.
+
+*(Established 2026-12-04, `#attach-caption-guard`.)*
 
 ## A typed attachment caption only reaches the model through `applyCaption`
 
@@ -2746,23 +2778,24 @@ screens has to be re-made on the top screen (`StashOffer.java`).
 Four facts that decide whether a typed attach caption survives.
 
 - **Only the grid's checkbox resets a photo.** `addToSelectedPhotos(entry, index)` calls `object.reset()` only when
-  `index >= 0` (`ChatAttachAlertPhotoLayout.java:1842-1845`), and the one caller that passes an index is the grid
-  cell (`:4493`). The viewer's check button passes `-1` (`:300`), so unchecking there keeps the caption and the crop, paint and filter edits (the stars price, spoiler and
-  quality flags are still cleared, `:1830-1833`). `PhotoEntry.reset()` clears the caption along with crop, paint and filters.
+  `index >= 0` (`ChatAttachAlertPhotoLayout.java:1847-1851`), and the one caller that passes an index is the grid
+  cell (`:4519`). The viewer's check button passes `-1` (`:302`), so unchecking there keeps the caption and the crop, paint and filter edits (the stars price, spoiler and
+  quality flags are still cleared, `:1835-1838`). `PhotoEntry.reset()` clears the caption along with crop, paint and filters;
+  with per-photo captions on, the grid uncheck puts the caption back around it (`:1849`, `:1851`).
 - **The sheet's send swaps in a clone.** `applyCaption(text)` puts a `PhotoEntry.clone()` of the first photo into
-  `selectedPhotos` (`ChatAttachAlertPhotoLayout.java:3671`, `MediaController.java:741`) before steps that can be
+  `selectedPhotos` (`ChatAttachAlertPhotoLayout.java:3702`, `:3709`, `MediaController.java:819`) before steps that can be
   cancelled, while the grid viewer edits the originals. Opening the viewer also stores the field's live `Editable`
-  on the first photo as its caption (`:1040`), not a copy.
+  on the first photo as its caption (`:1045`, `:1049`), not a copy.
 - **The full-screen preview never told the sheet about a caption.** `GroupingPhotoViewerProvider` extends the empty
-  `EmptyPhotoViewerProvider` (`ChatAttachAlertPhotoLayoutPreview.java:1420`, base `onApplyCaption` at
-  `PhotoViewer.java:2973`), so a caption applied there reached the photo (`PhotoViewer.java:10376`) but never the sheet's field until it
-  was overridden (`:1433`).
+  `EmptyPhotoViewerProvider` (`ChatAttachAlertPhotoLayoutPreview.java:1429`, base `onApplyCaption` at
+  `PhotoViewer.java:2967`), so a caption applied there reached the photo (`PhotoViewer.java:10405`) but never the sheet's field until it
+  was overridden (`:1442`).
 - **The chat pauses before the viewer.** `LaunchActivity.onPause` runs `actionBarLayout.onPause()` first
-  (`LaunchActivity.java:6937`) and `PhotoViewer.onPause()` after (`:6958`), so the chat fragment's caption snapshot
-  (`ChatActivity.java:32731-32740`) is taken before the viewer applies the text still in its editor. The snapshot
-  has to ask the viewer to apply first (`PhotoViewer.applyCaptionForRescue`, `:10352`).
+  (`LaunchActivity.java:7104`) and `PhotoViewer.onPause()` after (`:7125`), so the chat fragment's caption snapshot
+  (`ChatActivity.java:33773-33774`) is taken before the viewer applies the text still in its editor. The snapshot
+  has to ask the viewer to apply first (`PhotoViewer.applyCaptionForRescue`, `:10381`), in both caption modes.
 
-*(Established 2026-10-16, `#album-caption`.)*
+*(Established 2026-10-16, `#album-caption`; citations re-checked 2026-12-04.)*
 
 ## Switching Ghost off flips the config before anyone answers the prompt
 
