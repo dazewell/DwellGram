@@ -323,7 +323,6 @@ public final class AlbumCaption {
         if (TextUtils.isEmpty(stock) && photos && PhotoViewer.hasInstance()) {
             stock = PhotoViewer.getInstance().getCurrentCaptionText();
         }
-        android.util.Log.i("NaxSmoke", "NAX_SMOKE_attach-caption-guard rescue enabled=" + enabled() + " photos=" + photos + " fromPreview=" + fromPreview + " layout=" + (alert.getCurrentAttachLayout() == null ? "null" : alert.getCurrentAttachLayout().getClass().getSimpleName()) + " stockLen=" + (stock == null ? -1 : stock.length()) + " selected=" + (layout == null ? -1 : layout.getSelectedPhotosOrder().size())); // NAX_SMOKE probe
         if (!enabled() || !photos || layout == null) {
             return stock;
         }
@@ -343,7 +342,6 @@ public final class AlbumCaption {
                 parts.add(caption);
             }
         }
-        android.util.Log.i("NaxSmoke", "NAX_SMOKE_attach-caption-guard rescue parts=" + parts.size()); // NAX_SMOKE probe
         if (parts.isEmpty()) {
             return stock;
         }

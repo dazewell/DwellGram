@@ -4316,7 +4316,6 @@ public class ChatActivity extends BaseFragment implements
         canSaveDocumentsCount = 0;
 
         hasOwnBackground = true;
-        android.util.Log.i("NaxSmoke", "NAX_SMOKE_attach-caption-guard createView build=" + BuildConfig.BUILD_VERSION_STRING + " app=" + BuildConfig.APPLICATION_ID + " acc=" + currentAccount + " alertNonNull=" + (chatAttachAlert != null) + " alertShowing=" + (chatAttachAlert != null && chatAttachAlert.isShowing())); // NAX_SMOKE probe
         if (chatAttachAlert != null) {
             try {
                 if (chatAttachAlert.isShowing()) {
@@ -33350,7 +33349,6 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void dismissCurrentDialog() {
-        android.util.Log.i("NaxSmoke", "NAX_SMOKE_attach-caption-guard dismissCurrentDialog alertNonNull=" + (chatAttachAlert != null) + " isVisibleDialog=" + (chatAttachAlert != null && visibleDialog == chatAttachAlert) + " alertShowing=" + (chatAttachAlert != null && chatAttachAlert.isShowing())); // NAX_SMOKE probe
         if (chatAttachAlert != null && visibleDialog == chatAttachAlert) {
             chatAttachAlert.getPhotoLayout().closeCamera(false);
             chatAttachAlert.dismissInternal();
@@ -33592,7 +33590,6 @@ public class ChatActivity extends BaseFragment implements
         // unlock always rebuilds, and the rebuild nulls it), so the record is dropped rather than pushed into the
         // composer. isShowing() would be wrong here: a system picker's result sends and dismisses the sheet before
         // this runs, and its window goes away late.
-        android.util.Log.i("NaxSmoke", "NAX_SMOKE_attach-caption-guard onResume alertNonNull=" + (chatAttachAlert != null) + " alertShowing=" + (chatAttachAlert != null && chatAttachAlert.isShowing()) + " enterView=" + (chatActivityEnterView != null) + " mode=" + chatMode + " thread=" + threadMessageId); // NAX_SMOKE probe
         if (chatAttachAlert != null) {
             com.dazewell.gram.helpers.AttachCaptionStore.clear(currentAccount, dialog_id, threadMessageId, chatMode);
         } else if (chatActivityEnterView != null) {
@@ -33600,9 +33597,6 @@ public class ChatActivity extends BaseFragment implements
             if (rescued != null) {
                 chatActivityEnterView.setFieldText(rescued);
             }
-            android.util.Log.i("NaxSmoke", "NAX_SMOKE_attach-caption-guard onResume took=" + (rescued == null ? -1 : rescued.length()) + " fieldLen=" + (chatActivityEnterView.getFieldText() == null ? -1 : chatActivityEnterView.getFieldText().length())); // NAX_SMOKE probe
-            final ChatActivityEnterView probeView = chatActivityEnterView; // NAX_SMOKE probe
-            AndroidUtilities.runOnUIThread(() -> android.util.Log.i("NaxSmoke", "NAX_SMOKE_attach-caption-guard onResume+1500 fieldLen=" + (probeView.getFieldText() == null ? -1 : probeView.getFieldText().length()) + " sameView=" + (probeView == chatActivityEnterView)), 1500); // NAX_SMOKE probe
         }
         applyChatLinkMessageMaybe();
         if (bottomChannelButtonsLayout != null && bottomChannelButtonsLayout.getVisibility() != View.VISIBLE && !actionBar.isSearchFieldVisible() && chatMode != MODE_SEARCH && !BaseFragment.hasSheets(this)) {
@@ -33776,7 +33770,6 @@ public class ChatActivity extends BaseFragment implements
         // the sheet's dialog is hidden while the full-screen photo viewer covers it, which is when captions get
         // typed. A user close or send sets the flag; the passcode's dismissInternal() does not, but a pause after
         // it can only write the same text again, and an empty rescue writes nothing.
-        android.util.Log.i("NaxSmoke", "NAX_SMOKE_attach-caption-guard onPause build=" + BuildConfig.BUILD_VERSION_STRING + " acc=" + currentAccount + " mode=" + chatMode + " thread=" + threadMessageId + " alertNonNull=" + (chatAttachAlert != null) + " alertShowing=" + (chatAttachAlert != null && chatAttachAlert.isShowing()) + " viewerVisible=" + (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) + " passcodeWaiting=" + SharedConfig.isWaitingForPasscodeEnter + " appLocked=" + SharedConfig.appLocked); // NAX_SMOKE probe
         if (chatAttachAlert != null && !chatAttachAlert.isDismissed()) {
             com.dazewell.gram.helpers.AttachCaptionStore.save(currentAccount, dialog_id, threadMessageId, chatMode, com.dazewell.gram.albumcaption.AlbumCaption.rescueText(chatAttachAlert));
         }
