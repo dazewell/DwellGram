@@ -391,7 +391,10 @@ public class MessageImagePreview extends Dialog {
         boolean asFile = Math.max(width, height) > AndroidUtilities.getPhotoSize() * 3 / 2;
         for (MessagesStorage.TopicKey key : dids) {
             MessageObject replyTo = null;
-            if (key.topicId != 0) {
+            // In a monoforum the picker's topicId is the chosen conversation's peer, not a topic (TopicsFragment).
+            boolean mono = account.getMessagesController().isMonoForum(key.dialogId);
+            long monoForumPeerId = mono ? key.topicId : 0;
+            if (key.topicId != 0 && !mono) {
                 // Without the topic's start message the picture would land in General (as LaunchActivity does it).
                 TLRPC.TL_forumTopic topic = account.getMessagesController().getTopicsController().findTopic(-key.dialogId, key.topicId);
                 if (topic != null && topic.topicStartMessage != null) {
@@ -412,9 +415,18 @@ public class MessageImagePreview extends Dialog {
             infos.add(info);
             if (!TextUtils.isEmpty(comment) && !commentAsCaption) {
                 // Too long for a caption: it goes as its own text, split as needed, the way LaunchActivity handles it.
-                SendMessagesHelper.prepareSendingText(account, comment, key.dialogId, key.topicId, notify, scheduleDate, scheduleRepeatPeriod, 0);
+                if (mono) {
+                    // prepareSendingText has no monoforum peer, so this one goes direct, as ShareAlert sends a comment.
+                    CharSequence[] text = new CharSequence[]{comment};
+                    ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(account.getCurrentAccount()).getEntities(text, true);
+                    SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text[0].toString(), key.dialogId, null, null, null, true, entities, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
+                    params.monoForumPeer = monoForumPeerId;
+                    account.getSendMessagesHelper().sendMessage(params);
+                } else {
+                    SendMessagesHelper.prepareSendingText(account, comment, key.dialogId, key.topicId, notify, scheduleDate, scheduleRepeatPeriod, 0);
+                }
             }
-            SendMessagesHelper.prepareSendingMedia(account, infos, key.dialogId, replyTo, replyTo, null, null, asFile, false, null, notify, scheduleDate, scheduleRepeatPeriod, 0, false, null, null, 0, false, 0, 0, null);
+            SendMessagesHelper.prepareSendingMedia(account, infos, key.dialogId, replyTo, replyTo, null, null, asFile, false, null, notify, scheduleDate, scheduleRepeatPeriod, 0, false, null, null, 0, false, 0, monoForumPeerId, null);
         }
     }
 
