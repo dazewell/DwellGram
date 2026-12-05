@@ -277,6 +277,7 @@ public class MessageImagePreview extends Dialog {
             return;
         }
         busy = true;
+        buttons.setAlpha(0.5f); // the PNG encode can take a second on a tall card
         Bitmap finalBitmap = bitmap;
         Utilities.globalQueue.postRunnable(() -> {
             File file = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), name);
@@ -291,6 +292,7 @@ public class MessageImagePreview extends Dialog {
             boolean ok = saved;
             AndroidUtilities.runOnUIThread(() -> {
                 busy = false;
+                buttons.setAlpha(1f);
                 if (dismissing) {
                     return; // closed while writing: do nothing the user didn't wait for
                 }

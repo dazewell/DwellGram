@@ -109,14 +109,11 @@ class MessageImageCard extends FrameLayout {
             canvas.drawColor(Theme.getColor(Theme.key_chat_wallpaper, chat.themeDelegate));
             return;
         }
-        // The drawable is shared with the live chat; drawBackgroundDrawable puts its bounds back, alpha is ours to restore.
-        int alpha = wallpaper.getAlpha();
-        wallpaper.setAlpha(255);
+        // The drawable is shared with the live chat; drawBackgroundDrawable puts its bounds and callback back.
         StoryEntry.drawBackgroundDrawable(canvas, wallpaper, getWidth(), getHeight());
-        wallpaper.setAlpha(alpha);
     }
 
-    /** The card at full size, spoilers left covered. Null when it would be too large to hold. */
+    /** The card at full size, exactly as previewed (a spoiler revealed in the chat stays revealed). Null when too tall. */
     Bitmap render(int maxHeight) {
         if (getWidth() <= 0 || getHeight() <= 0 || getHeight() > maxHeight) {
             return null;
