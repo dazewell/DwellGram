@@ -202,6 +202,11 @@ public class MessageImagePreview extends Dialog {
         int minHeight;
         private final int side = dp(16), top = dp(16), bottom = dp(24), gap = dp(10);
 
+        /** 10dp to the visible panel: the popup background starts with a transparent shadow inset (getPadding). */
+        private int gap() {
+            return gap - menu.getPadding().top;
+        }
+
         Column() {
             super(MessageImagePreview.this.getContext());
             setClipChildren(false);
@@ -214,18 +219,18 @@ public class MessageImagePreview extends Dialog {
             int unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
             cardHost.measure(available, unspecified);
             menu.measure(available, unspecified);
-            int content = cardHost.getMeasuredHeight() + gap + menu.getMeasuredHeight();
+            int content = cardHost.getMeasuredHeight() + gap() + menu.getMeasuredHeight();
             setMeasuredDimension(width, Math.max(minHeight, top + content + bottom));
         }
 
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
             int width = r - l, height = b - t;
-            int content = cardHost.getMeasuredHeight() + gap + menu.getMeasuredHeight();
+            int content = cardHost.getMeasuredHeight() + gap() + menu.getMeasuredHeight();
             int y = top + content + bottom <= height ? Math.max(top, (height - content) / 2 - (int) (height * 0.02f)) : top;
             int cardX = (width - cardHost.getMeasuredWidth()) / 2;
             cardHost.layout(cardX, y, cardX + cardHost.getMeasuredWidth(), y + cardHost.getMeasuredHeight());
-            y += cardHost.getMeasuredHeight() + gap;
+            y += cardHost.getMeasuredHeight() + gap();
             int menuX = (width - menu.getMeasuredWidth()) / 2;
             menu.layout(menuX, y, menuX + menu.getMeasuredWidth(), y + menu.getMeasuredHeight());
         }
