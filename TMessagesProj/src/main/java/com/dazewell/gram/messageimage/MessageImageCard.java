@@ -239,8 +239,9 @@ class MessageImageCard extends FrameLayout {
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             boolean chatLike = isChatLike(chat);
-            // Names on in a private chat, where the chat never draws them: name the other side's bubbles.
-            boolean forceNames = options.names && !chatLike;
+            // Names on where the chat draws none on these bubbles (a private chat, a channel, only your own
+            // messages): name every bubble, so the picture says who wrote each.
+            boolean forceNames = options.names && !options.chatNames;
             ChatMessageCell cell = new ChatMessageCell(parent.getContext(), chat.getCurrentAccount(), false, null, resources) {
                 @Override
                 protected boolean isNeedAuthorName() {
@@ -248,7 +249,7 @@ class MessageImageCard extends FrameLayout {
                         return false;
                     }
                     MessageObject message = getMessageObject();
-                    if (forceNames && message != null && !pinnedTop && !message.isOutOwner()) {
+                    if (forceNames && message != null && !pinnedTop) {
                         return true;
                     }
                     return super.isNeedAuthorName();
@@ -274,7 +275,9 @@ class MessageImageCard extends FrameLayout {
             };
             cell.setDelegate(new ChatMessageCell.ChatMessageCellDelegate() {});
             applyChatFlags(cell, chat);
-            cell.isChat = chatLike && options.names; // off drops the side avatar with the name: the cell draws both or neither
+            // Off drops the side avatar with the chat's names: the cell draws both or neither. Where the chat names
+            // none of these, the flag stays as the chat sets it.
+            cell.isChat = chatLike && (options.names || !options.chatNames);
             return new RecyclerListView.Holder(cell);
         }
 

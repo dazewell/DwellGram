@@ -178,7 +178,13 @@ public class MessageImagePreview extends Dialog {
         });
         windowView.setOnClickListener(v -> dismiss());
 
-        options.names = MessageImageCard.isChatLike(chat);
+        boolean incoming = false;
+        for (MessageObject m : messages) {
+            incoming |= !m.isOutOwner();
+        }
+        // The chat names other people's bubbles in groups, Saved Messages and Replies; never yours, nor a channel's posts.
+        options.chatNames = incoming && MessageImageCard.isChatLike(chat) && !ChatObject.isChannelAndNotMegaGroup(chat.getCurrentChat());
+        options.names = options.chatNames;
         card = new MessageImageCard(getContext(), chat, messages, options, theme());
         cardHost = new ScaledHost(card);
 
@@ -221,18 +227,14 @@ public class MessageImagePreview extends Dialog {
     /** Below a gap: a check row for each part that is in the picture and can be left out, then the look. */
     private void addOptionRows() {
         ActionBarMenuItem.addColoredGap(menu, chat.themeDelegate);
-        TLRPC.Chat currentChat = chat.getCurrentChat();
-        boolean incoming = false, reactions = false, replies = false;
+        boolean reactions = false, replies = false;
         for (MessageObject m : messages) {
-            incoming |= !m.isOutOwner();
             TLRPC.TL_messageReactions r = m.messageOwner.reactions;
             reactions |= m.shouldDrawReactions() && r != null && r.results != null && !r.results.isEmpty();
             replies |= MessageImageCard.hasReplyPanel(chat, m);
         }
-        // Your own bubbles never carry a name, and a channel's posts don't either.
-        if (incoming && !ChatObject.isChannelAndNotMegaGroup(currentChat)) {
-            addCheckRow(R.drawable.msg_openprofile, getString(R.string.ShareAsImageSenderName), options.names, () -> options.names = !options.names);
-        }
+        // Every bubble can carry a name, so this one is always offered (see MessageImageOptions.chatNames).
+        addCheckRow(R.drawable.msg_openprofile, getString(R.string.ShareAsImageSenderName), options.names, () -> options.names = !options.names);
         if (reactions) {
             addCheckRow(R.drawable.msg_reactions2, getString(R.string.Reactions), options.reactions, () -> options.reactions = !options.reactions);
         }
