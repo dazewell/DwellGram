@@ -56,14 +56,16 @@ final class MessageImageOptions {
     }
 
     /**
-     * The message to bind: the original itself unless reactions or the reply have to go, then a copy without them.
-     * Never mutates the original, which the chat is still drawing.
+     * The message to bind: the original itself unless reactions or the reply have to go, or it carries the "edited"
+     * mark, which the picture never shows; then a copy without them. Never mutates the original, which the chat is
+     * still drawing.
      */
     static MessageObject bindable(MessageObject original, boolean dropReactions, boolean dropReply) {
         TLRPC.Message owner = original.messageOwner;
         dropReactions &= owner.reactions != null;
         dropReply &= owner.reply_to != null || owner.replyMessage != null || owner.replyStory != null;
-        if (!dropReactions && !dropReply) {
+        boolean dropEdited = (owner.flags & TLRPC.MESSAGE_FLAG_EDITED) != 0;
+        if (!dropReactions && !dropReply && !dropEdited) {
             return original;
         }
         TLRPC.Message copy = shallowCopy(owner);
@@ -79,6 +81,7 @@ final class MessageImageOptions {
             copy.replyStory = null;
             copy.flags &= ~TLRPC.MESSAGE_FLAG_REPLY; // isReply() reads the flag, not just reply_to
         }
+        copy.flags &= ~TLRPC.MESSAGE_FLAG_EDITED; // the cell's whole "edited" test, albums included (ChatMessageCell)
         // checkMediaExists false: the original already knows, and the check is disk work on the main thread.
         MessageObject result = new MessageObject(original.currentAccount, copy, null, null, null, null, null, true, false, 0, false, false, original.isSaved, original.searchType);
         result.copyStableParams(original); // spoilers as revealed in the chat; also puts replyStory back
