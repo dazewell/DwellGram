@@ -19,8 +19,9 @@ final class MessageImageOptions {
     static final int BACKGROUND_ROUNDED = 1;
     static final int BACKGROUND_TRANSPARENT = 2;
 
-    static final int THEME_CURRENT = 0; // the chat as it looks now
-    static final int THEME_DEFAULT = 2; // Telegram's stock light theme; 1 was Alternate, now read as Current
+    static final int THEME_CURRENT = 0;   // the chat as it looks now
+    static final int THEME_ALTERNATE = 1; // the user's own app theme in the other light/dark mode
+    static final int THEME_DEFAULT = 2;   // Telegram's stock light theme
 
     boolean chatNames; // the chat itself names some of these bubbles; then Sender name starts on and means the chat's names
     boolean names;     // otherwise it starts off, and on names every bubble with a background, yours included
@@ -36,11 +37,11 @@ final class MessageImageOptions {
 
     private static int readTheme() {
         int value = NaConfig.INSTANCE.getMessageImageTheme().Int();
-        return value == THEME_DEFAULT ? THEME_DEFAULT : THEME_CURRENT;
+        return value >= THEME_CURRENT && value <= THEME_DEFAULT ? value : THEME_CURRENT;
     }
 
     void cycleTheme() {
-        theme = theme == THEME_DEFAULT ? THEME_CURRENT : THEME_DEFAULT;
+        theme = (theme + 1) % 3;
         NaConfig.INSTANCE.getMessageImageTheme().setConfigInt(theme);
     }
 

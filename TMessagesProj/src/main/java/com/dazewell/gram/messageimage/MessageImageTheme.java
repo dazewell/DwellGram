@@ -1,46 +1,130 @@
 package com.dazewell.gram.messageimage;
 
+import android.app.Activity;
+import android.content.SharedPreferences;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
 import android.text.TextPaint;
+import android.util.SparseIntArray;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.MessageDrawable;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
 
+import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The card drawn in Telegram's stock light theme rather than the chat's look. Built once per sheet and handed to
- * every rebuilt card.
+ * The card drawn in a look other than the chat's: the user's own app theme in the opposite light/dark mode, or
+ * Telegram's stock light theme. Built once per sheet and handed to every rebuilt card.
  * Shaped after ChatActivity.ThemeDelegate.initDrawables/initPaints, which the cell expects of a chat's provider:
- * every themed drawable and paint gets its own copy tinted from the stock colours, so ticks, icons and service chips
+ * every themed drawable and paint gets its own copy tinted from this table, so ticks, icons and service chips
  * match the bubbles rather than the app.
  */
 final class MessageImageTheme implements Theme.ResourcesProvider {
 
     final Drawable wallpaper;
+    private final boolean dark;
     private final Theme.ResourcesProvider chat;
+    private final SparseIntArray colors; // null: Telegram's stock light theme, which is Theme's default table
     private final int serviceColor, serviceSelectedColor;
     private final HashMap<String, Drawable> drawables = new HashMap<>();
     private final HashMap<String, Paint> paints = new HashMap<>();
     private ColorFilter emojiColorFilter;
+
+    /** The user's own day or night app theme, whichever the chat is not showing now, on that theme's wallpaper. */
+    static MessageImageTheme alternate(ChatActivity chat) {
+        boolean dark = !chat.themeDelegate.isDark();
+        Theme.ThemeInfo theme = alternateTheme(dark);
+        String[] wallpaperLink = new String[1];
+        SparseIntArray colors = themeColors(theme, wallpaperLink);
+        return new MessageImageTheme(chat, dark, colors, themeWallpaper(theme, colors, wallpaperLink[0]));
+    }
+
+    /**
+     * The theme the chat's own day/night switch would go to (ChatActivity.ThemeDelegate.setCurrentTheme): the last
+     * day or dark theme the user picked. Not EmojiThemes.getDefaultThemeInfo, whose dark side is the auto-night
+     * theme, a separate setting that is often left at stock Dark Blue. Only read here, so the live object is fine.
+     */
+    private static Theme.ThemeInfo alternateTheme(boolean dark) {
+        Theme.ThemeInfo active = Theme.getActiveTheme();
+        if (active != null && active.isDark() == dark) {
+            return active;
+        }
+        SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
+        Theme.ThemeInfo theme = Theme.getTheme(preferences.getString(dark ? "lastDarkTheme" : "lastDayTheme", null));
+        return theme != null && theme.isDark() == dark ? theme : Theme.getTheme(dark ? "Dark Blue" : "Blue");
+    }
+
+    /** The theme file's colours with its accent on top (EmojiThemes.getPreviewColors), keeping the wallpaper link. */
+    private static SparseIntArray themeColors(Theme.ThemeInfo theme, String[] wallpaperLink) {
+        SparseIntArray noAccent = null;
+        if (theme.pathToFile != null) {
+            noAccent = Theme.getThemeFileValues(new File(theme.pathToFile), null, wallpaperLink);
+        } else if (theme.assetName != null) {
+            noAccent = Theme.getThemeFileValues(null, theme.assetName, wallpaperLink);
+        }
+        if (noAccent == null) {
+            noAccent = new SparseIntArray();
+        }
+        SparseIntArray colors = noAccent.clone();
+        Theme.ThemeAccent accent = theme.getAccent(false);
+        if (accent != null) {
+            accent.fillAccentColors(noAccent, colors);
+        }
+        return colors;
+    }
+
+    /**
+     * The background the app shows for this theme, built from the same inputs Theme.loadWallpaper uses for the
+     * active one: the wallpaper the user set (kept on the theme and its accent), else the accent's pattern on the
+     * theme's colours. PreviewView's shortcut drops the theme file's own wallpaper colours and lands on the stock
+     * background. The embedded-file offset is left out: that branch of createBackgroundDrawable writes the app's
+     * static wallpaper.
+     */
+    private static Drawable themeWallpaper(Theme.ThemeInfo theme, SparseIntArray colors, String wallpaperLink) {
+        Theme.ThemeAccent accent = theme.getAccent(false);
+        // The accent's copy first: the theme-level one is synced only when the accent is applied
+        // (ThemeInfo.setCurrentAccentId), so on a theme that is not showing it can be a stale accent's wallpaper.
+        Theme.OverrideWallpaperInfo override = accent != null ? accent.overrideWallpaper : theme.overrideWallpaper;
+        File file = null;
+        boolean motion = false;
+        TLRPC.Document document = null;
+        if (accent != null) {
+            file = accent.getPathToWallpaper();
+            motion = accent.patternMotion;
+            if (accent.info != null && accent.info.settings.size() > 0) {
+                TLRPC.ThemeSettings settings = accent.info.settings.get(0);
+                if (settings != null && settings.wallpaper != null) {
+                    document = settings.wallpaper.document;
+                }
+            }
+        }
+        int intensity = override != null ? (int) (override.intensity * 100) : (int) (accent != null ? accent.patternIntensity * 100 : theme.patternIntensity);
+        boolean defaultTheme = theme.firstAccentIsDefault && theme.currentAccentId == Theme.DEFALT_THEME_ACCENT_ID;
+        Theme.BackgroundDrawableSettings settings = Theme.createBackgroundDrawable(theme, override, colors, file, wallpaperLink, -1, intensity, 0, defaultTheme, false, false, motion, document, true);
+        return settings.themedWallpaper != null ? settings.themedWallpaper : settings.wallpaper;
+    }
 
     /**
      * Telegram's stock theme and background. The app answers the stock theme from Theme.getDefaultColor rather than
      * a theme file (Theme.getColorFromTable), so this does too.
      */
     static MessageImageTheme stock(ChatActivity chat) {
-        return new MessageImageTheme(chat, Theme.createDefaultWallpaper());
+        return new MessageImageTheme(chat, false, null, Theme.createDefaultWallpaper());
     }
 
-    private MessageImageTheme(ChatActivity chat, Drawable wallpaper) {
+    private MessageImageTheme(ChatActivity chat, boolean dark, SparseIntArray colors, Drawable wallpaper) {
         this.chat = chat.themeDelegate;
+        this.dark = dark;
+        this.colors = colors;
         this.wallpaper = wallpaper;
         // The service colour comes from the wallpaper, as the chat computes it (ThemeDelegate.initServiceMessageColors).
         int[] service = AndroidUtilities.calcDrawableColor(wallpaper);
@@ -123,7 +207,7 @@ final class MessageImageTheme implements Theme.ResourcesProvider {
         }
     }
 
-    /** The stock table: what Theme.getColorFromTable answers when no theme file is loaded. */
+    /** Theme's own lookup order (Theme.getColorFromTable): the table, then the key's fallback, then the default. */
     @Override
     public int getColor(int key) {
         if (key == Theme.key_chat_serviceBackground) {
@@ -131,6 +215,16 @@ final class MessageImageTheme implements Theme.ResourcesProvider {
         }
         if (key == Theme.key_chat_serviceBackgroundSelected) {
             return serviceSelectedColor;
+        }
+        if (colors != null) {
+            int index = colors.indexOfKey(key);
+            if (index >= 0) {
+                return colors.valueAt(index);
+            }
+            int fallback = Theme.getFallbackKeys().get(key, -1);
+            if (fallback != -1 && (index = colors.indexOfKey(fallback)) >= 0) {
+                return colors.valueAt(index);
+            }
         }
         return Theme.getDefaultColor(key);
     }
@@ -149,7 +243,7 @@ final class MessageImageTheme implements Theme.ResourcesProvider {
 
     @Override
     public boolean isDark() {
-        return false; // the stock theme is the light one
+        return dark;
     }
 
     @Override

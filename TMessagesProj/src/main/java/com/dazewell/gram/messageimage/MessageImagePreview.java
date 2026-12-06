@@ -134,7 +134,7 @@ public class MessageImagePreview extends Dialog {
     private final ActionBarMenuSubItem sendItem;
     private ActionBarMenuSubItem backgroundItem;
     private ActionBarMenuSubItem themeItem;
-    private MessageImageTheme defaultTheme; // built on first use, kept for every rebuild
+    private MessageImageTheme alternateTheme, defaultTheme; // built on first use, kept for every rebuild
     private final Paint blurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Matrix blurMatrix = new Matrix();
     private final Bitmap blurBitmap;
@@ -261,11 +261,14 @@ public class MessageImagePreview extends Dialog {
 
     private MessageImageTheme theme() {
         try {
+            if (options.theme == MessageImageOptions.THEME_ALTERNATE) {
+                return alternateTheme != null ? alternateTheme : (alternateTheme = MessageImageTheme.alternate(chat));
+            }
             if (options.theme == MessageImageOptions.THEME_DEFAULT) {
                 return defaultTheme != null ? defaultTheme : (defaultTheme = MessageImageTheme.stock(chat));
             }
         } catch (Exception e) {
-            FileLog.e(e); // show the chat's own look rather than nothing
+            FileLog.e(e); // a theme file that won't read: show the chat's own look rather than nothing
         }
         return null;
     }
@@ -290,7 +293,9 @@ public class MessageImagePreview extends Dialog {
             : options.background == MessageImageOptions.BACKGROUND_TRANSPARENT ? R.string.ShareAsImageBackgroundTransparent
             : R.string.ShareAsImageBackgroundWallpaper;
         backgroundItem.setSubtext(getString(background));
-        int theme = options.theme == MessageImageOptions.THEME_DEFAULT ? R.string.ShareAsImageThemeDefault : R.string.ShareAsImageThemeCurrent;
+        int theme = options.theme == MessageImageOptions.THEME_ALTERNATE ? R.string.ShareAsImageThemeAlternate
+            : options.theme == MessageImageOptions.THEME_DEFAULT ? R.string.ShareAsImageThemeDefault
+            : R.string.ShareAsImageThemeCurrent;
         themeItem.setSubtext(getString(theme));
         sendItem.setSubtext(options.hasAlpha() ? getString(R.string.ShareAsImageSendAsFile) : null);
     }
