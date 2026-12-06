@@ -84,11 +84,13 @@ public class MessageImagePreview extends Dialog {
     /**
      * Entry point from the message long-press menu, which calls it with the menu and its dim still up. The sheet's
      * blur is a screenshot of every window, so it waits for both to go (the dim fades over 320 ms, then frees its
-     * bitmap) rather than freezing them into the background.
+     * bitmap) rather than freezing them into the background. Dropped if the chat stopped being the resumed, front
+     * screen meanwhile (app backgrounded, another screen opened): a paused fragment still passes the other checks.
      */
     public static void showAfterMenu(ChatActivity chat, ArrayList<MessageObject> messages) {
         AndroidUtilities.runOnUIThread(() -> {
-            if (chat.getParentActivity() != null && !chat.isRemovingFromStack() && chat.getFragmentView() != null) {
+            if (chat.getParentActivity() != null && !chat.isRemovingFromStack() && chat.getFragmentView() != null
+                && !chat.isPaused() && chat.isLastFragment()) {
                 show(chat, messages, null);
             }
         }, 350);
