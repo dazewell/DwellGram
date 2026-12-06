@@ -437,6 +437,9 @@ public class PipRoundVideoView implements NotificationCenter.NotificationCenterD
             @Override
             public void onAnimationCancel(Animator animation) {
                 if (animation.equals(hideShowAnimation)) {
+                    if (!show) {
+                        close(false); // NagramX (#pip-orphan-fix): a cancelled hide (showTemporary from the camera opening) never reached onAnimationEnd's close, so the window outlived its player
+                    }
                     hideShowAnimation = null;
                 }
             }
