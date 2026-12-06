@@ -6,6 +6,9 @@ import org.telegram.tgnet.TLRPC;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 import xyz.nextalone.nagram.NaConfig;
 
@@ -56,16 +59,25 @@ final class MessageImageOptions {
     }
 
     /**
+     * The copies bound into a picture, by identity (MessageObject has no equals override). The private-chat reply
+     * count is looked up by dialog and message id, which a copy shares with the chat's message, so that count is
+     * switched off by recognising the copy (MessageImagePreview.isPictureCopy) rather than by anything the copy carries.
+     */
+    static final Set<MessageObject> copies = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
+    /**
      * The message to bind: the original itself unless reactions or the reply have to go, or it carries the "edited"
-     * mark or a reply count, which the picture never shows; then a copy without them. Never mutates the original, which the chat is
-     * still drawing.
+     * mark or a reply count, which the picture never shows; then a copy without them. Never mutates the original,
+     * which the chat is still drawing.
      */
     static MessageObject bindable(MessageObject original, boolean dropReactions, boolean dropReply) {
         TLRPC.Message owner = original.messageOwner;
         dropReactions &= owner.reactions != null;
         dropReply &= owner.reply_to != null || owner.replyMessage != null || owner.replyStory != null;
         boolean dropEdited = (owner.flags & TLRPC.MESSAGE_FLAG_EDITED) != 0;
-        if (!dropReactions && !dropReply && !dropEdited && owner.replies == null) {
+        boolean dropReplies = owner.replies != null
+            || com.dazewell.gram.personalreplies.PersonalRepliesController.getCount(original.currentAccount, original) > 0;
+        if (!dropReactions && !dropReply && !dropEdited && !dropReplies) {
             return original;
         }
         TLRPC.Message copy = shallowCopy(owner);
@@ -82,7 +94,7 @@ final class MessageImageOptions {
             copy.flags &= ~TLRPC.MESSAGE_FLAG_REPLY; // isReply() reads the flag, not just reply_to
         }
         copy.flags &= ~TLRPC.MESSAGE_FLAG_EDITED; // the flag half of the cell's test; an edit still sending (isEditing) keeps the mark
-        copy.replies = null; // the thread's reply count by the time and a channel post's comment count (MessageObject.hasReplies)
+        copy.replies = null; // a group thread's reply count by the time (MessageObject.hasReplies); the private-chat one is below
         // checkMediaExists false: the original already knows, and the check is disk work on the main thread.
         MessageObject result = new MessageObject(original.currentAccount, copy, null, null, null, null, null, true, false, 0, false, false, original.isSaved, original.searchType);
         result.copyStableParams(original); // spoilers as revealed in the chat; also puts replyStory back
@@ -94,6 +106,7 @@ final class MessageImageOptions {
         result.isMediaSpoilersRevealed = original.isMediaSpoilersRevealed;
         result.mediaExists = original.mediaExists;
         result.attachPathExists = original.attachPathExists;
+        copies.add(result);
         return result;
     }
 

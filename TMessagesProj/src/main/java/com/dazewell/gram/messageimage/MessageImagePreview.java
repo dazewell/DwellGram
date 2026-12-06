@@ -76,6 +76,11 @@ public class MessageImagePreview extends Dialog {
     // A taller card is refused rather than shrunk until it's unreadable; ~20 MB of ARGB at a 1080px-wide card.
     private static final int MAX_HEIGHT = 5000;
 
+    /** A message bound into a picture rather than the chat's own; the private-chat reply count leaves it out. */
+    public static boolean isPictureCopy(MessageObject message) {
+        return message != null && MessageImageOptions.copies.contains(message);
+    }
+
     /**
      * Entry point from the message long-press menu, which calls it with the menu and its dim still up. The sheet's
      * blur is a screenshot of every window, so it waits for both to go (the dim fades over 320 ms, then frees its
