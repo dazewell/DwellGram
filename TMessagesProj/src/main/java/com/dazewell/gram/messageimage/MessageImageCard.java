@@ -82,7 +82,7 @@ class MessageImageCard extends FrameLayout {
         addView(listView);
     }
 
-    /** The chat would draw names on these bubbles (and side avatars): groups, Saved Messages and Replies. */
+    /** The chat would draw names on these bubbles (and side avatars): groups, channels, Saved Messages and Replies. */
     static boolean isChatLike(ChatActivity chat) {
         TLRPC.User user = chat.getCurrentUser();
         return chat.getCurrentChat() != null || UserObject.isUserSelf(user) || UserObject.isReplyUser(user);

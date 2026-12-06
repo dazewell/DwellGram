@@ -81,7 +81,7 @@ final class MessageImageOptions {
             copy.replyStory = null;
             copy.flags &= ~TLRPC.MESSAGE_FLAG_REPLY; // isReply() reads the flag, not just reply_to
         }
-        copy.flags &= ~TLRPC.MESSAGE_FLAG_EDITED; // the cell's whole "edited" test, albums included (ChatMessageCell)
+        copy.flags &= ~TLRPC.MESSAGE_FLAG_EDITED; // the flag half of the cell's test; an edit still sending (isEditing) keeps the mark
         copy.replies = null; // the thread's reply count by the time and a channel post's comment count (MessageObject.hasReplies)
         // checkMediaExists false: the original already knows, and the check is disk work on the main thread.
         MessageObject result = new MessageObject(original.currentAccount, copy, null, null, null, null, null, true, false, 0, false, false, original.isSaved, original.searchType);
