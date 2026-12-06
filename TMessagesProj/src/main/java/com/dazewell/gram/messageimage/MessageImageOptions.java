@@ -10,8 +10,8 @@ import java.lang.reflect.Modifier;
 import xyz.nextalone.nagram.NaConfig;
 
 /**
- * What the picture leaves out and what it sits on. The content toggles start as the chat shows the messages and
- * reset on every open; the background is a matter of taste and is remembered.
+ * What the picture leaves out and what it looks like. The content toggles start as the chat shows the messages and
+ * reset on every open; the background and theme are a matter of taste and are remembered.
  */
 final class MessageImageOptions {
 
@@ -19,14 +19,29 @@ final class MessageImageOptions {
     static final int BACKGROUND_ROUNDED = 1;
     static final int BACKGROUND_TRANSPARENT = 2;
 
+    static final int THEME_CURRENT = 0;   // the chat as it looks now
+    static final int THEME_ALTERNATE = 1; // the user's own app theme in the other light/dark mode
+    static final int THEME_DEFAULT = 2;   // Telegram's stock light theme
+
     boolean names;
     boolean reactions = true;
     boolean reply = true;
     int background = readBackground();
+    int theme = readTheme();
 
     private static int readBackground() {
         int value = NaConfig.INSTANCE.getMessageImageBackground().Int();
         return value >= BACKGROUND_WALLPAPER && value <= BACKGROUND_TRANSPARENT ? value : BACKGROUND_WALLPAPER;
+    }
+
+    private static int readTheme() {
+        int value = NaConfig.INSTANCE.getMessageImageTheme().Int();
+        return value >= THEME_CURRENT && value <= THEME_DEFAULT ? value : THEME_CURRENT;
+    }
+
+    void cycleTheme() {
+        theme = (theme + 1) % 3;
+        NaConfig.INSTANCE.getMessageImageTheme().setConfigInt(theme);
     }
 
     void cycleBackground() {

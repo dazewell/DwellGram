@@ -46,6 +46,8 @@ class MessageImageCard extends FrameLayout {
 
     private final ChatActivity chat;
     private final MessageImageOptions options;
+    private final MessageImageTheme theme; // null: the chat's own look
+    private final Theme.ResourcesProvider resources;
     private final ArrayList<MessageObject> messages; // oldest first, as bound
     private final RecyclerListView listView;
     private final int pad = dp(16);
@@ -55,10 +57,12 @@ class MessageImageCard extends FrameLayout {
     private final RectF rect = new RectF();
     private final Paint cornerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    MessageImageCard(Context context, ChatActivity chat, ArrayList<MessageObject> selected, MessageImageOptions options) {
+    MessageImageCard(Context context, ChatActivity chat, ArrayList<MessageObject> selected, MessageImageOptions options, MessageImageTheme theme) {
         super(context);
         this.chat = chat;
         this.options = options;
+        this.theme = theme;
+        resources = theme != null ? theme : chat.themeDelegate;
         messages = new ArrayList<>(selected.size());
         for (MessageObject message : selected) {
             messages.add(MessageImageOptions.bindable(message, !options.reactions, !options.reply));
@@ -68,7 +72,7 @@ class MessageImageCard extends FrameLayout {
         cornerPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
         corners.setFillType(Path.FillType.INVERSE_WINDING);
 
-        listView = new RecyclerListView(context, chat.themeDelegate);
+        listView = new RecyclerListView(context, resources);
         listView.setItemAnimator(null);
         listView.setOverScrollMode(OVER_SCROLL_NEVER);
         listView.setVerticalScrollBarEnabled(false);
@@ -186,12 +190,12 @@ class MessageImageCard extends FrameLayout {
         }
         boolean rounded = options.background == MessageImageOptions.BACKGROUND_ROUNDED && cornerRadius > 0;
         int restore = rounded ? canvas.saveLayer(0, 0, getWidth(), getHeight(), null) : -1;
-        Drawable wallpaper = chat.themeDelegate.getWallpaperDrawable();
+        Drawable wallpaper = theme != null ? theme.wallpaper : chat.themeDelegate.getWallpaperDrawable();
         if (wallpaper == null) {
             // still loading, or none: the plain chat background colour
-            canvas.drawColor(Theme.getColor(Theme.key_chat_wallpaper, chat.themeDelegate));
+            canvas.drawColor(Theme.getColor(Theme.key_chat_wallpaper, resources));
         } else {
-            // The drawable is shared with the live chat; drawBackgroundDrawable puts its bounds and callback back.
+            // The chat's drawable is shared with the live chat; drawBackgroundDrawable puts its bounds and callback back.
             StoryEntry.drawBackgroundDrawable(canvas, wallpaper, getWidth(), getHeight());
         }
         if (rounded) {
@@ -237,7 +241,7 @@ class MessageImageCard extends FrameLayout {
             boolean chatLike = isChatLike(chat);
             // Names on in a private chat, where the chat never draws them: name the other side's bubbles.
             boolean forceNames = options.names && !chatLike;
-            ChatMessageCell cell = new ChatMessageCell(parent.getContext(), chat.getCurrentAccount(), false, null, chat.themeDelegate) {
+            ChatMessageCell cell = new ChatMessageCell(parent.getContext(), chat.getCurrentAccount(), false, null, resources) {
                 @Override
                 protected boolean isNeedAuthorName() {
                     if (!options.names) {

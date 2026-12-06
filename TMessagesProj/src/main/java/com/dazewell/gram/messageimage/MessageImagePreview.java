@@ -120,6 +120,8 @@ public class MessageImagePreview extends Dialog {
     private final ActionBarPopupWindow.ActionBarPopupWindowLayout menu;
     private final ActionBarMenuSubItem sendItem;
     private ActionBarMenuSubItem backgroundItem;
+    private ActionBarMenuSubItem themeItem;
+    private MessageImageTheme alternateTheme, defaultTheme; // built on first use, kept for every rebuild
     private final Paint blurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Matrix blurMatrix = new Matrix();
     private final Bitmap blurBitmap;
@@ -164,7 +166,7 @@ public class MessageImagePreview extends Dialog {
         windowView.setOnClickListener(v -> dismiss());
 
         options.names = MessageImageCard.isChatLike(chat);
-        card = new MessageImageCard(getContext(), chat, messages, options);
+        card = new MessageImageCard(getContext(), chat, messages, options, theme());
         cardHost = new ScaledHost(card);
 
         // The message long-press menu, as MessageSendPreview puts under its lifted bubble.
@@ -224,14 +226,35 @@ public class MessageImagePreview extends Dialog {
         if (replies) {
             addCheckRow(R.drawable.menu_reply, getString(R.string.Reply), options.reply, () -> options.reply = !options.reply);
         }
-        backgroundItem = addMenuItem(false, true, R.drawable.msg_background, getString(R.string.ShareAsImageBackground), () -> {
+        backgroundItem = addMenuItem(false, false, R.drawable.msg_background, getString(R.string.ShareAsImageBackground), () -> {
             if (!busy) {
                 options.cycleBackground();
                 updateOptionRows();
                 rebuildCard();
             }
         });
+        themeItem = addMenuItem(false, true, R.drawable.msg_theme, getString(R.string.Theme), () -> {
+            if (!busy) {
+                options.cycleTheme();
+                updateOptionRows();
+                rebuildCard();
+            }
+        });
         updateOptionRows();
+    }
+
+    private MessageImageTheme theme() {
+        try {
+            if (options.theme == MessageImageOptions.THEME_ALTERNATE) {
+                return alternateTheme != null ? alternateTheme : (alternateTheme = MessageImageTheme.alternate(chat));
+            }
+            if (options.theme == MessageImageOptions.THEME_DEFAULT) {
+                return defaultTheme != null ? defaultTheme : (defaultTheme = MessageImageTheme.stock(chat));
+            }
+        } catch (Exception e) {
+            FileLog.e(e); // a theme file that won't read: show the chat's own look rather than nothing
+        }
+        return null;
     }
 
     /** toggle flips the option and returns its new value; the check follows it. */
@@ -254,12 +277,16 @@ public class MessageImagePreview extends Dialog {
             : options.background == MessageImageOptions.BACKGROUND_TRANSPARENT ? R.string.ShareAsImageBackgroundTransparent
             : R.string.ShareAsImageBackgroundWallpaper;
         backgroundItem.setSubtext(getString(background));
+        int theme = options.theme == MessageImageOptions.THEME_ALTERNATE ? R.string.ShareAsImageThemeAlternate
+            : options.theme == MessageImageOptions.THEME_DEFAULT ? R.string.ShareAsImageThemeDefault
+            : R.string.ShareAsImageThemeCurrent;
+        themeItem.setSubtext(getString(theme));
         sendItem.setSubtext(options.hasAlpha() ? getString(R.string.ShareAsImageSendAsFile) : null);
     }
 
     /** A fresh card for the new options: cells bind their message once, so rebinding in place would leave stale layouts. */
     private void rebuildCard() {
-        card = new MessageImageCard(getContext(), chat, messages, options);
+        card = new MessageImageCard(getContext(), chat, messages, options, theme());
         cardHost.setCard(card);
     }
 
