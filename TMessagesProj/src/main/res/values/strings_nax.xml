@@ -1071,7 +1071,6 @@
     <string name="ShareAsImageBackgroundTransparent">Transparent</string>
     <string name="ShareAsImageSendAsFile">As a file, keeps transparency</string>
     <string name="ShareAsImageThemeCurrent">Current</string>
-    <string name="ShareAsImageThemeAlternate">Alternate</string>
     <string name="ShareAsImageThemeDefault">Default</string>
     <string name="PlayWhileRecording">Keep playing while recording</string>
     <string name="PlayWhileRecordingAbout">Voice messages, music and video messages keep playing when you start recording a voice or video message, and so does audio from other apps. Use headphones, or the mic picks it up. Overrides Pause music while recording.</string>

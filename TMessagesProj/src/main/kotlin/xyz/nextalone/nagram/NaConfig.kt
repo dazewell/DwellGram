@@ -2074,7 +2074,7 @@ object NaConfig {
         addConfig(
             "MessageImageTheme",
             ConfigItem.configTypeInt,
-            0 // 0: Current, 1: Alternate, 2: Default; MessageImageOptions
+            0 // 0: Current, 2: Default (1 was Alternate, read as Current); MessageImageOptions
         )
     val showShareAsImage =
         addConfig(
