@@ -107,6 +107,15 @@ final class MessageImageTheme implements Theme.ResourcesProvider {
                 drawables.put(entry.getKey(), drawable);
             }
         }
+        // Outgoing gradient bubbles regenerate a static bitmap shared by slot (MessageDrawable.motionBackground). The
+        // live chat behind the sheet uses slot 0, so the two would keep repainting it in each other's colours. Slot 2
+        // belongs to the theme preview screen, which is never up at the same time as this sheet.
+        for (String key : new String[]{Theme.key_drawable_msgOut, Theme.key_drawable_msgOutSelected, Theme.key_drawable_msgOutMedia, Theme.key_drawable_msgOutMediaSelected}) {
+            Drawable drawable = drawables.get(key);
+            if (drawable instanceof MessageDrawable) {
+                ((MessageDrawable) drawable).themePreview = true;
+            }
+        }
     }
 
     private void initPaints() {
