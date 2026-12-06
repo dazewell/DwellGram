@@ -239,8 +239,9 @@ class MessageImageCard extends FrameLayout {
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             boolean chatLike = isChatLike(chat);
-            // Names on where the chat draws none on these bubbles (a private chat, a channel, only your own
-            // messages): name every bubble, so the picture says who wrote each.
+            // Names on where the chat draws none on these bubbles (a private chat, only your own messages): name
+            // every bubble, so the picture says who wrote each. Not a sticker or round video: their name chip sits
+            // outside the bounds the card crops to.
             boolean forceNames = options.names && !options.chatNames;
             ChatMessageCell cell = new ChatMessageCell(parent.getContext(), chat.getCurrentAccount(), false, null, resources) {
                 @Override
@@ -249,7 +250,7 @@ class MessageImageCard extends FrameLayout {
                         return false;
                     }
                     MessageObject message = getMessageObject();
-                    if (forceNames && message != null && !pinnedTop) {
+                    if (forceNames && message != null && !pinnedTop && !message.shouldDrawWithoutBackground()) {
                         return true;
                     }
                     return super.isNeedAuthorName();

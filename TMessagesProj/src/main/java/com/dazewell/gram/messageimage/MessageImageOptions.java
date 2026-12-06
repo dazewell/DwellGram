@@ -24,7 +24,7 @@ final class MessageImageOptions {
     static final int THEME_DEFAULT = 2;   // Telegram's stock light theme
 
     boolean chatNames; // the chat itself names some of these bubbles; then Sender name starts on and means the chat's names
-    boolean names;     // otherwise it starts off, and on names every bubble, yours included
+    boolean names;     // otherwise it starts off, and on names every bubble with a background, yours included
     boolean reactions = true;
     boolean reply = true;
     int background = readBackground();

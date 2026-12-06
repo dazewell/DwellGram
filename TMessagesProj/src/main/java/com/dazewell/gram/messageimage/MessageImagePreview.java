@@ -178,12 +178,13 @@ public class MessageImagePreview extends Dialog {
         });
         windowView.setOnClickListener(v -> dismiss());
 
-        boolean incoming = false;
+        // In groups, channels, Saved Messages and Replies the chat names other people's bubbles, and yours only when
+        // sent as the group (ChatMessageCell.isNeedAuthorName).
+        boolean named = false;
         for (MessageObject m : messages) {
-            incoming |= !m.isOutOwner();
+            named |= !m.isOutOwner() || m.isSupergroup() && m.isFromGroup();
         }
-        // The chat names other people's bubbles in groups, Saved Messages and Replies; never yours, nor a channel's posts.
-        options.chatNames = incoming && MessageImageCard.isChatLike(chat) && !ChatObject.isChannelAndNotMegaGroup(chat.getCurrentChat());
+        options.chatNames = named && MessageImageCard.isChatLike(chat);
         options.names = options.chatNames;
         card = new MessageImageCard(getContext(), chat, messages, options, theme());
         cardHost = new ScaledHost(card);
