@@ -617,10 +617,17 @@ public class MessageImagePreview extends Dialog {
      * Holds the card at its natural size and shrinks it to the available width when it is wider, reporting the
      * shrunk size so the scroll view scrolls the right distance. Swallows touches so the bubbles stay inert.
      * It doesn't clip: the card draws its own corners, so the preview and the PNG are the same picture.
+     * A new card cross-fades in over the old one while the host eases between their sizes, so the menu below and
+     * the centred block follow smoothly rather than jumping when an option adds or drops a name, reply or reaction.
      */
     private static class ScaledHost extends FrameLayout {
         private MessageImageCard child;
-        private float scale = 1f;
+        private MessageImageCard outgoing; // the previous card, fading out; dropped when the change settles
+        private float scale = 1f, outgoingScale = 1f;
+        private float progress = 1f; // of the current change
+        private int fromWidth, fromHeight; // the size shown when the change started
+        private int shownWidth, shownHeight;
+        private ValueAnimator animator;
 
         ScaledHost(MessageImageCard child) {
             super(child.getContext());
@@ -629,27 +636,96 @@ public class MessageImagePreview extends Dialog {
         }
 
         void setCard(MessageImageCard card) {
-            removeView(child);
+            if (animator != null) {
+                // A quick second tap: start from wherever the first change had got to. Cleared first so the
+                // cancelled run's end handler leaves the cards alone.
+                ValueAnimator running = animator;
+                animator = null;
+                running.cancel();
+            }
+            if (outgoing != null) {
+                removeView(outgoing);
+            }
+            outgoing = child;
+            outgoingScale = scale;
+            float outgoingAlpha = child.getAlpha();
+            fromWidth = shownWidth;
+            fromHeight = shownHeight;
             child = card;
+            card.setAlpha(0f);
             addView(card);
+            progress = 0f;
+            animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.addUpdateListener(a -> {
+                progress = (float) a.getAnimatedValue();
+                child.setAlpha(progress);
+                if (outgoing != null) {
+                    outgoing.setAlpha(outgoingAlpha * (1f - progress));
+                }
+                requestLayout();
+            });
+            animator.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    if (animator != animation) {
+                        return; // superseded by a later change, which already took the outgoing card
+                    }
+                    animator = null;
+                    progress = 1f;
+                    child.setAlpha(1f);
+                    if (outgoing != null) {
+                        removeView(outgoing);
+                        outgoing = null;
+                    }
+                    requestLayout();
+                }
+            });
+            animator.setDuration(250);
+            animator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+            animator.start();
+        }
+
+        private static float fit(MessageImageCard card, int available) {
+            card.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            float scale = available > 0 && card.getMeasuredWidth() > available ? (float) available / card.getMeasuredWidth() : 1f;
+            card.setCornerRadius(dp(20) / scale); // 20dp on screen, whatever the shrink
+            return scale;
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            child.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
             int available = MeasureSpec.getSize(widthMeasureSpec);
-            scale = available > 0 && child.getMeasuredWidth() > available ? (float) available / child.getMeasuredWidth() : 1f;
-            child.setCornerRadius(dp(20) / scale); // 20dp on screen, whatever the shrink
-            setMeasuredDimension((int) (child.getMeasuredWidth() * scale), (int) (child.getMeasuredHeight() * scale));
+            scale = fit(child, available);
+            if (outgoing != null) {
+                outgoingScale = fit(outgoing, available);
+            }
+            int width = (int) (child.getMeasuredWidth() * scale), height = (int) (child.getMeasuredHeight() * scale);
+            if (progress < 1f && fromWidth > 0 && fromHeight > 0) {
+                width = AndroidUtilities.lerp(fromWidth, width, progress);
+                height = AndroidUtilities.lerp(fromHeight, height, progress);
+            }
+            shownWidth = width;
+            shownHeight = height;
+            setMeasuredDimension(width, height);
         }
 
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
-            child.layout(0, 0, child.getMeasuredWidth(), child.getMeasuredHeight());
-            child.setPivotX(0);
-            child.setPivotY(0);
-            child.setScaleX(scale);
-            child.setScaleY(scale);
+            place(child, scale, r - l, b - t);
+            if (outgoing != null) {
+                place(outgoing, outgoingScale, r - l, b - t);
+            }
+        }
+
+        /** Centred in the host while it eases between sizes; at rest the card fills it exactly. */
+        private static void place(MessageImageCard card, float scale, int width, int height) {
+            card.layout(0, 0, card.getMeasuredWidth(), card.getMeasuredHeight());
+            card.setPivotX(0);
+            card.setPivotY(0);
+            card.setScaleX(scale);
+            card.setScaleY(scale);
+            card.setTranslationX((width - card.getMeasuredWidth() * scale) / 2f);
+            card.setTranslationY((height - card.getMeasuredHeight() * scale) / 2f);
         }
 
         @Override
