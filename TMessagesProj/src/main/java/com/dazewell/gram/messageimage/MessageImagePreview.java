@@ -227,14 +227,14 @@ public class MessageImagePreview extends Dialog {
             addCheckRow(R.drawable.menu_reply, getString(R.string.Reply), options.reply, () -> options.reply = !options.reply);
         }
         backgroundItem = addMenuItem(false, false, R.drawable.msg_background, getString(R.string.ShareAsImageBackground), () -> {
-            if (!busy) {
+            if (!busy && !dismissing) {
                 options.cycleBackground();
                 updateOptionRows();
                 rebuildCard();
             }
         });
         themeItem = addMenuItem(false, true, R.drawable.msg_theme, getString(R.string.Theme), () -> {
-            if (!busy) {
+            if (!busy && !dismissing) {
                 options.cycleTheme();
                 updateOptionRows();
                 rebuildCard();
@@ -265,7 +265,7 @@ public class MessageImagePreview extends Dialog {
         item.setMinimumWidth(dp(220));
         menu.addView(item, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
         item.setOnClickListener(v -> {
-            if (!busy) {
+            if (!busy && !dismissing) {
                 item.setChecked(toggle.run());
                 rebuildCard();
             }
