@@ -3388,3 +3388,16 @@ article message's `RichMessageLayout` lives on the shared `MessageObject` and ho
 these.
 
 *(Established 2026-12-05, `#message-image`, code-read and architect review, PR 704.)*
+
+## `PipRoundVideoView.getInstance()` still returns a PiP that is closing
+
+`close(true)` only starts a 150 ms fade (`PipRoundVideoView.java:357`); the static `instance` is cleared in
+`close(false)` (`:371`), so for those 150 ms `getInstance()` hands out a dying window while `MediaController` has
+already dropped its reference (`MediaController.java:2746`). Upstream, the window was removed only from the fade's
+`onAnimationEnd`, so anything that cancelled it orphaned the window. `showTemporary` cancels it (`:390`). The old round
+camera does exactly that on every open: `showCamera` kills a playing round video (`InstantCameraView.java:1205`), then
+`startAnimation(true)` (`:1324`) calls `showTemporary(false)` (`:1342`). The circle came back on camera close, frozen,
+with no player, and taps did nothing. `onAnimationCancel` now finishes the close (`PipRoundVideoView.java:438`). Treat
+`getInstance()` as possibly-closing anywhere else that animates it.
+
+*(Established 2026-12-06, `#pip-orphan-fix`, code-read.)*
