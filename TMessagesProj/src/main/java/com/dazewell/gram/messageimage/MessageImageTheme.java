@@ -14,8 +14,8 @@ import org.telegram.ui.ActionBar.EmojiThemes;
 import org.telegram.ui.ActionBar.MessageDrawable;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
-import org.telegram.ui.Stories.recorder.PreviewView;
 
+import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -41,9 +41,57 @@ final class MessageImageTheme implements Theme.ResourcesProvider {
     static MessageImageTheme alternate(ChatActivity chat) {
         boolean dark = !chat.themeDelegate.isDark();
         Theme.ThemeInfo theme = EmojiThemes.getDefaultThemeInfo(dark); // lastDayTheme / lastDarkTheme, as a copy
-        // No chat wallpaper: the theme's own background, the way a story repost picks it (PreviewView).
-        Drawable wallpaper = PreviewView.getBackgroundDrawable(null, chat.getCurrentAccount(), (TLRPC.WallPaper) null, dark);
-        return new MessageImageTheme(chat, dark, EmojiThemes.getPreviewColors(theme), wallpaper);
+        String[] wallpaperLink = new String[1];
+        SparseIntArray colors = themeColors(theme, wallpaperLink);
+        return new MessageImageTheme(chat, dark, colors, themeWallpaper(theme, colors, wallpaperLink[0]));
+    }
+
+    /** The theme file's colours with its accent on top (EmojiThemes.getPreviewColors), keeping the wallpaper link. */
+    private static SparseIntArray themeColors(Theme.ThemeInfo theme, String[] wallpaperLink) {
+        SparseIntArray noAccent = null;
+        if (theme.pathToFile != null) {
+            noAccent = Theme.getThemeFileValues(new File(theme.pathToFile), null, wallpaperLink);
+        } else if (theme.assetName != null) {
+            noAccent = Theme.getThemeFileValues(null, theme.assetName, wallpaperLink);
+        }
+        if (noAccent == null) {
+            noAccent = new SparseIntArray();
+        }
+        SparseIntArray colors = noAccent.clone();
+        Theme.ThemeAccent accent = theme.getAccent(false);
+        if (accent != null) {
+            accent.fillAccentColors(noAccent, colors);
+        }
+        return colors;
+    }
+
+    /**
+     * The background the app shows for this theme, built from the same inputs Theme.loadWallpaper uses for the
+     * active one: the wallpaper the user set (kept on the theme and its accent), else the accent's pattern on the
+     * theme's colours. PreviewView's shortcut drops the theme file's own wallpaper colours and lands on the stock
+     * background. The embedded-file offset is left out: that branch of createBackgroundDrawable writes the app's
+     * static wallpaper.
+     */
+    private static Drawable themeWallpaper(Theme.ThemeInfo theme, SparseIntArray colors, String wallpaperLink) {
+        Theme.ThemeAccent accent = theme.getAccent(false);
+        Theme.OverrideWallpaperInfo override = theme.overrideWallpaper != null ? theme.overrideWallpaper : accent != null ? accent.overrideWallpaper : null;
+        File file = null;
+        boolean motion = false;
+        TLRPC.Document document = null;
+        if (accent != null) {
+            file = accent.getPathToWallpaper();
+            motion = accent.patternMotion;
+            if (accent.info != null && accent.info.settings.size() > 0) {
+                TLRPC.ThemeSettings settings = accent.info.settings.get(0);
+                if (settings != null && settings.wallpaper != null) {
+                    document = settings.wallpaper.document;
+                }
+            }
+        }
+        int intensity = override != null ? (int) (override.intensity * 100) : (int) (accent != null ? accent.patternIntensity * 100 : theme.patternIntensity);
+        boolean defaultTheme = theme.firstAccentIsDefault && theme.currentAccentId == Theme.DEFALT_THEME_ACCENT_ID;
+        Theme.BackgroundDrawableSettings settings = Theme.createBackgroundDrawable(theme, override, colors, file, wallpaperLink, -1, intensity, 0, defaultTheme, false, false, motion, document, true);
+        return settings.themedWallpaper != null ? settings.themedWallpaper : settings.wallpaper;
     }
 
     /**
