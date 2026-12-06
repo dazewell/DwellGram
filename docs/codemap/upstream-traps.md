@@ -3393,11 +3393,18 @@ these.
 
 `close(true)` only starts a 150 ms fade (`PipRoundVideoView.java:357`); the static `instance` is cleared in
 `close(false)` (`:371`), so for those 150 ms `getInstance()` hands out a dying window while `MediaController` has
-already dropped its reference (`MediaController.java:2746`). Upstream, the window was removed only from the fade's
+already dropped its reference (`MediaController.java:2746-2747`). Upstream, the window was removed only from the fade's
 `onAnimationEnd`, so anything that cancelled it orphaned the window. `showTemporary` cancels it (`:390`). The old round
 camera does exactly that on every open: `showCamera` kills a playing round video (`InstantCameraView.java:1205`), then
 `startAnimation(true)` (`:1324`) calls `showTemporary(false)` (`:1342`). The circle came back on camera close, frozen,
-with no player, and taps did nothing. `onAnimationCancel` now finishes the close (`PipRoundVideoView.java:438`). Treat
+with no player, and taps did nothing. `onAnimationCancel` now finishes the close (`PipRoundVideoView.java:441`). Treat
 `getInstance()` as possibly-closing anywhere else that animates it.
 
-*(Established 2026-12-06, `#pip-orphan-fix`, code-read.)*
+A second path leaves the same dead circle with no camera involved. `removeAllMessagesFromDialog` is posted not only
+when history is cleared but by `MessagesStorage.overwriteChannel` (`MessagesStorage.java:11709`) after a
+`channelDifferenceTooLong` (`MessagesController.java:17156`), so coming back to a busy channel after a long pause fires
+it. Its handler tore the round player down with `cleanupPlayer(false, true)`, which never closes the PiP; it now closes
+it (`MediaController.java:2017-2020`). Keep that close out of `cleanupPlayer`: `playMessage`'s replace path reuses the
+PiP across a `notify=false` cleanup.
+
+*(Established 2026-12-06, `#pip-orphan-fix`, code-read and architect review, PR 705.)*
