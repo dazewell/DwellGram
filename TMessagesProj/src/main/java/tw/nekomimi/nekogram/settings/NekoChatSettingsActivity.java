@@ -220,6 +220,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     }, new int[]{NaConfig.AUTO_PLAY_NEXT_ALWAYS, NaConfig.AUTO_PLAY_NEXT_BACK_TO_BACK, NaConfig.AUTO_PLAY_NEXT_NEVER}, null));
     private final AbstractConfigCell showSpoilersDirectlyRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.showSpoilersDirectly));
     private final AbstractConfigCell albumCaptionPerPhotoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAlbumCaptionPerPhoto(), getString(R.string.AlbumCaptionPerPhotoAbout)));
+    private final AbstractConfigCell playWhileRecordingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getPlayWhileRecording(), getString(R.string.PlayWhileRecordingAbout)));
     private final AbstractConfigCell dividerMedia = cellGroup.appendCell(new ConfigCellDivider());
 
     // Stickers

@@ -335,6 +335,10 @@ A button in the player bar cycles how round video messages play — play once, p
 
 With *Back-to-Back Only*, the next voice or round video message plays only if nothing else sits between it and the one that ended — a text, photo or your own reply stops playback. Service messages and dates don't count. N-Settings → Chat → Media → *Play Next Voice Message*: Always (default), Back-to-Back Only, or Never.
 
+### Keep playing while recording <!-- #watch-while-recording -->
+
+Voice messages, music and round video messages keep playing when you start recording a voice or video message, and a round video keeps its floating circle on screen. Use headphones, or the mic picks up the sound. N-Settings → Chat → Media → *Keep playing while recording*, off by default.
+
 ### Mute video messages <!-- #video-mute -->
 
 A mute button next to the playback-mode toggle silences round video messages.
