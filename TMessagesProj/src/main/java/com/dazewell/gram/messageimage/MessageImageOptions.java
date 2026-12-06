@@ -1,0 +1,103 @@
+package com.dazewell.gram.messageimage;
+
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MessageObject;
+import org.telegram.tgnet.TLRPC;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+
+import xyz.nextalone.nagram.NaConfig;
+
+/**
+ * What the picture leaves out and what it sits on. The content toggles start as the chat shows the messages and
+ * reset on every open; the background is a matter of taste and is remembered.
+ */
+final class MessageImageOptions {
+
+    static final int BACKGROUND_WALLPAPER = 0;
+    static final int BACKGROUND_ROUNDED = 1;
+    static final int BACKGROUND_TRANSPARENT = 2;
+
+    boolean names;
+    boolean reactions = true;
+    boolean reply = true;
+    int background = readBackground();
+
+    private static int readBackground() {
+        int value = NaConfig.INSTANCE.getMessageImageBackground().Int();
+        return value >= BACKGROUND_WALLPAPER && value <= BACKGROUND_TRANSPARENT ? value : BACKGROUND_WALLPAPER;
+    }
+
+    void cycleBackground() {
+        background = (background + 1) % 3;
+        NaConfig.INSTANCE.getMessageImageBackground().setConfigInt(background);
+    }
+
+    /** Rounded corners or no background at all: the PNG carries transparency, which a photo send would turn black. */
+    boolean hasAlpha() {
+        return background != BACKGROUND_WALLPAPER;
+    }
+
+    /**
+     * The message to bind: the original itself unless reactions or the reply have to go, then a copy without them.
+     * Never mutates the original, which the chat is still drawing.
+     */
+    static MessageObject bindable(MessageObject original, boolean dropReactions, boolean dropReply) {
+        TLRPC.Message owner = original.messageOwner;
+        dropReactions &= owner.reactions != null;
+        dropReply &= owner.reply_to != null || owner.replyMessage != null || owner.replyStory != null;
+        if (!dropReactions && !dropReply) {
+            return original;
+        }
+        TLRPC.Message copy = shallowCopy(owner);
+        if (copy == null) {
+            return original;
+        }
+        if (dropReactions) {
+            copy.reactions = null;
+        }
+        if (dropReply) {
+            copy.reply_to = null;
+            copy.replyMessage = null;
+            copy.replyStory = null;
+            copy.flags &= ~TLRPC.MESSAGE_FLAG_REPLY; // isReply() reads the flag, not just reply_to
+        }
+        // checkMediaExists false: the original already knows, and the check is disk work on the main thread.
+        MessageObject result = new MessageObject(original.currentAccount, copy, null, null, null, null, null, true, false, 0, false, false, original.isSaved, original.searchType);
+        result.copyStableParams(original); // spoilers as revealed in the chat; also puts replyStory back
+        if (dropReply) {
+            copy.replyStory = null;
+        } else {
+            result.replyMessageObject = original.replyMessageObject; // may have loaded after the message did
+        }
+        result.isMediaSpoilersRevealed = original.isMediaSpoilersRevealed;
+        result.mediaExists = original.mediaExists;
+        result.attachPathExists = original.attachPathExists;
+        return result;
+    }
+
+    /**
+     * Every instance field, whatever the TL layer class, so a field upstream adds later still reaches the picture.
+     * A hand-written list (MessageEntityView.copyMessage) is already missing fields the cell reads.
+     */
+    private static TLRPC.Message shallowCopy(TLRPC.Message message) {
+        try {
+            TLRPC.Message copy = message.getClass().getDeclaredConstructor().newInstance();
+            for (Class<?> c = message.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+                for (Field field : c.getDeclaredFields()) {
+                    int modifiers = field.getModifiers();
+                    if (Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers)) {
+                        continue;
+                    }
+                    field.setAccessible(true);
+                    field.set(copy, field.get(message));
+                }
+            }
+            return copy;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+}

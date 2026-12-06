@@ -6,7 +6,13 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -16,6 +22,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.UserObject;
@@ -38,16 +45,28 @@ import java.util.ArrayList;
 class MessageImageCard extends FrameLayout {
 
     private final ChatActivity chat;
-    private final ArrayList<MessageObject> messages; // oldest first
+    private final MessageImageOptions options;
+    private final ArrayList<MessageObject> messages; // oldest first, as bound
     private final RecyclerListView listView;
     private final int pad = dp(16);
     private int contentLeft;
+    private float cornerRadius;
+    private final Path corners = new Path();
+    private final RectF rect = new RectF();
+    private final Paint cornerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    MessageImageCard(Context context, ChatActivity chat, ArrayList<MessageObject> messages) {
+    MessageImageCard(Context context, ChatActivity chat, ArrayList<MessageObject> selected, MessageImageOptions options) {
         super(context);
         this.chat = chat;
-        this.messages = messages;
+        this.options = options;
+        messages = new ArrayList<>(selected.size());
+        for (MessageObject message : selected) {
+            messages.add(MessageImageOptions.bindable(message, !options.reactions, !options.reply));
+        }
         setWillNotDraw(false);
+        // Antialiased on the export's software canvas too, which clipPath is not.
+        cornerPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+        corners.setFillType(Path.FillType.INVERSE_WINDING);
 
         listView = new RecyclerListView(context, chat.themeDelegate);
         listView.setItemAnimator(null);
@@ -58,6 +77,65 @@ class MessageImageCard extends FrameLayout {
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, true));
         listView.setAdapter(new Adapter());
         addView(listView);
+    }
+
+    /** The chat would draw names on these bubbles (and side avatars): groups, Saved Messages and Replies. */
+    static boolean isChatLike(ChatActivity chat) {
+        TLRPC.User user = chat.getCurrentUser();
+        return chat.getCurrentChat() != null || UserObject.isUserSelf(user) || UserObject.isReplyUser(user);
+    }
+
+    /** The cell flags ChatActivity sets that decide the reply panel and names, so the card draws what the chat does. */
+    private static void applyChatFlags(ChatMessageCell cell, ChatActivity chat) {
+        TLRPC.Chat currentChat = chat.getCurrentChat();
+        TLRPC.User currentUser = chat.getCurrentUser();
+        cell.isMegagroup = currentChat != null && currentChat.megagroup;
+        cell.isBot = currentUser != null && currentUser.bot;
+        cell.isRepliesChat = UserObject.isReplyUser(currentUser);
+        cell.isBotForum = UserObject.isBotForum(currentUser);
+        cell.isSavedChat = chat.getChatMode() == ChatActivity.MODE_SAVED;
+        cell.isForum = ChatObject.isForum(currentChat);
+        cell.isMonoForum = ChatObject.isMonoForum(currentChat);
+        cell.isForumGeneral = cell.isForum && chat.isTopic && chat.getTopicId() == 1;
+        cell.isThreadChat = (chat.isThreadChat() || cell.isForum && chat.isTopic) && !cell.isMonoForum;
+    }
+
+    /** Whether the cell would draw a reply panel for m in this chat: the condition in ChatMessageCell.setMessageContent. */
+    static boolean hasReplyPanel(ChatActivity chat, MessageObject m) {
+        TLRPC.MessageReplyHeader reply = m.messageOwner.reply_to;
+        if (reply == null) {
+            return false;
+        }
+        if (m.isReplyToStory() || !TextUtils.isEmpty(reply.quote_text) || reply.reply_from != null) {
+            return true;
+        }
+        TLRPC.Chat currentChat = chat.getCurrentChat();
+        boolean forum = ChatObject.isForum(currentChat), monoForum = ChatObject.isMonoForum(currentChat);
+        boolean thread = (chat.isThreadChat() || forum && chat.isTopic) && !monoForum;
+        boolean general = forum && chat.isTopic && chat.getTopicId() == 1;
+        boolean saved = chat.getChatMode() == ChatActivity.MODE_SAVED;
+        return (!thread || monoForum || m.isQuickReply() || saved || m.getReplyTopMsgId(forum) != 0 || general) && m.hasValidReplyMessageObject();
+    }
+
+    /** Matches the preview's rounded corners; the preview shrinks the card, so its radius in card pixels grows. */
+    void setCornerRadius(float radius) {
+        if (cornerRadius != radius) {
+            cornerRadius = radius;
+            updateCorners();
+            invalidate();
+        }
+    }
+
+    private void updateCorners() {
+        corners.rewind();
+        rect.set(0, 0, getWidth(), getHeight());
+        corners.addRoundRect(rect, cornerRadius, cornerRadius, Path.Direction.CW);
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        updateCorners();
     }
 
     /** Whether lower continues upper's bubble run, the core of ChatActivity's pinnedBottom rule. */
@@ -103,14 +181,23 @@ class MessageImageCard extends FrameLayout {
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
+        if (options.background == MessageImageOptions.BACKGROUND_TRANSPARENT) {
+            return;
+        }
+        boolean rounded = options.background == MessageImageOptions.BACKGROUND_ROUNDED && cornerRadius > 0;
+        int restore = rounded ? canvas.saveLayer(0, 0, getWidth(), getHeight(), null) : -1;
         Drawable wallpaper = chat.themeDelegate.getWallpaperDrawable();
         if (wallpaper == null) {
             // still loading, or none: the plain chat background colour
             canvas.drawColor(Theme.getColor(Theme.key_chat_wallpaper, chat.themeDelegate));
-            return;
+        } else {
+            // The drawable is shared with the live chat; drawBackgroundDrawable puts its bounds and callback back.
+            StoryEntry.drawBackgroundDrawable(canvas, wallpaper, getWidth(), getHeight());
         }
-        // The drawable is shared with the live chat; drawBackgroundDrawable puts its bounds and callback back.
-        StoryEntry.drawBackgroundDrawable(canvas, wallpaper, getWidth(), getHeight());
+        if (rounded) {
+            canvas.drawPath(corners, cornerPaint); // inverse fill: erases everything outside the rounded rect
+            canvas.restoreToCount(restore);
+        }
     }
 
     /** The card at full size, exactly as previewed (a spoiler revealed in the chat stays revealed). Null when too tall. */
@@ -147,7 +234,22 @@ class MessageImageCard extends FrameLayout {
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            boolean chatLike = isChatLike(chat);
+            // Names on in a private chat, where the chat never draws them: name the other side's bubbles.
+            boolean forceNames = options.names && !chatLike;
             ChatMessageCell cell = new ChatMessageCell(parent.getContext(), chat.getCurrentAccount(), false, null, chat.themeDelegate) {
+                @Override
+                protected boolean isNeedAuthorName() {
+                    if (!options.names) {
+                        return false;
+                    }
+                    MessageObject message = getMessageObject();
+                    if (forceNames && message != null && !pinnedTop && !message.isOutOwner()) {
+                        return true;
+                    }
+                    return super.isNeedAuthorName();
+                }
+
                 @Override
                 protected boolean checkNeedDrawShareButton(MessageObject messageObject) {
                     return false; // the side share button is chat chrome, not part of the quote
@@ -167,12 +269,8 @@ class MessageImageCard extends FrameLayout {
                 }
             };
             cell.setDelegate(new ChatMessageCell.ChatMessageCellDelegate() {});
-            TLRPC.Chat currentChat = chat.getCurrentChat();
-            TLRPC.User currentUser = chat.getCurrentUser();
-            cell.isChat = currentChat != null || UserObject.isUserSelf(currentUser) || UserObject.isReplyUser(currentUser);
-            cell.isMegagroup = currentChat != null && currentChat.megagroup;
-            cell.isBot = currentUser != null && currentUser.bot;
-            cell.isRepliesChat = UserObject.isReplyUser(currentUser);
+            applyChatFlags(cell, chat);
+            cell.isChat = chatLike && options.names; // off drops the side avatar with the name: the cell draws both or neither
             return new RecyclerListView.Holder(cell);
         }
 

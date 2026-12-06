@@ -16,7 +16,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
-import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Shader;
 import android.net.Uri;
@@ -26,7 +25,6 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -38,6 +36,7 @@ import androidx.core.content.FileProvider;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
@@ -111,12 +110,16 @@ public class MessageImagePreview extends Dialog {
     }
 
     private final ChatActivity chat;
+    private final ArrayList<MessageObject> messages;
+    private final MessageImageOptions options = new MessageImageOptions();
     private final Runnable clearSelection;
     private final FrameLayout windowView;
     private final Column column;
     private final ScaledHost cardHost;
-    private final MessageImageCard card;
+    private MessageImageCard card;
     private final ActionBarPopupWindow.ActionBarPopupWindowLayout menu;
+    private final ActionBarMenuSubItem sendItem;
+    private ActionBarMenuSubItem backgroundItem;
     private final Paint blurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Matrix blurMatrix = new Matrix();
     private final Bitmap blurBitmap;
@@ -129,6 +132,7 @@ public class MessageImagePreview extends Dialog {
     private MessageImagePreview(ChatActivity chat, ArrayList<MessageObject> messages, Bitmap blurBitmap, Runnable clearSelection) {
         super(chat.getParentActivity(), R.style.TransparentDialog);
         this.chat = chat;
+        this.messages = messages;
         this.clearSelection = clearSelection;
         this.blurBitmap = blurBitmap;
         if (blurBitmap != null) {
@@ -159,15 +163,17 @@ public class MessageImagePreview extends Dialog {
         });
         windowView.setOnClickListener(v -> dismiss());
 
-        card = new MessageImageCard(getContext(), chat, messages);
+        options.names = MessageImageCard.isChatLike(chat);
+        card = new MessageImageCard(getContext(), chat, messages, options);
         cardHost = new ScaledHost(card);
 
         // The message long-press menu, as MessageSendPreview puts under its lifted bubble.
         menu = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), chat.themeDelegate);
         menu.setClickable(true); // a tap between rows must not fall through and close the preview
         addMenuItem(true, false, R.drawable.msg_copy, getString(R.string.ShareAsImageCopy), this::copy);
-        addMenuItem(false, false, R.drawable.msg_forward, getString(R.string.ShareAsImageSend), this::sendTo);
-        addMenuItem(false, true, R.drawable.msg_shareout, getString(R.string.ShareFile), this::share);
+        sendItem = addMenuItem(false, false, R.drawable.msg_forward, getString(R.string.ShareAsImageSend), this::sendTo);
+        addMenuItem(false, false, R.drawable.msg_shareout, getString(R.string.ShareFile), this::share);
+        addOptionRows();
 
         column = new Column();
         column.setOnClickListener(v -> dismiss());
@@ -188,10 +194,73 @@ public class MessageImagePreview extends Dialog {
         windowView.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
     }
 
-    private void addMenuItem(boolean first, boolean last, int icon, CharSequence text, Runnable action) {
+    private ActionBarMenuSubItem addMenuItem(boolean first, boolean last, int icon, CharSequence text, Runnable action) {
         ActionBarMenuSubItem item = ActionBarMenuItem.addItem(first, last, menu, icon, text, false, chat.themeDelegate);
         item.setMinimumWidth(dp(220));
         item.setOnClickListener(v -> action.run());
+        return item;
+    }
+
+    // ---- options ----
+
+    /** Below a gap: a check row for each part that is in the picture and can be left out, then the look. */
+    private void addOptionRows() {
+        ActionBarMenuItem.addColoredGap(menu, chat.themeDelegate);
+        TLRPC.Chat currentChat = chat.getCurrentChat();
+        boolean incoming = false, reactions = false, replies = false;
+        for (MessageObject m : messages) {
+            incoming |= !m.isOutOwner();
+            TLRPC.TL_messageReactions r = m.messageOwner.reactions;
+            reactions |= m.shouldDrawReactions() && r != null && r.results != null && !r.results.isEmpty();
+            replies |= MessageImageCard.hasReplyPanel(chat, m);
+        }
+        // Your own bubbles never carry a name, and a channel's posts don't either.
+        if (incoming && !ChatObject.isChannelAndNotMegaGroup(currentChat)) {
+            addCheckRow(R.drawable.msg_openprofile, getString(R.string.ShareAsImageSenderName), options.names, () -> options.names = !options.names);
+        }
+        if (reactions) {
+            addCheckRow(R.drawable.msg_reactions2, getString(R.string.Reactions), options.reactions, () -> options.reactions = !options.reactions);
+        }
+        if (replies) {
+            addCheckRow(R.drawable.menu_reply, getString(R.string.Reply), options.reply, () -> options.reply = !options.reply);
+        }
+        backgroundItem = addMenuItem(false, true, R.drawable.msg_background, getString(R.string.ShareAsImageBackground), () -> {
+            if (!busy) {
+                options.cycleBackground();
+                updateOptionRows();
+                rebuildCard();
+            }
+        });
+        updateOptionRows();
+    }
+
+    /** toggle flips the option and returns its new value; the check follows it. */
+    private void addCheckRow(int icon, CharSequence text, boolean checked, Utilities.Callback0Return<Boolean> toggle) {
+        ActionBarMenuSubItem item = new ActionBarMenuSubItem(getContext(), 2, false, false, chat.themeDelegate);
+        item.setTextAndIcon(text, icon);
+        item.setChecked(checked);
+        item.setMinimumWidth(dp(220));
+        menu.addView(item, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        item.setOnClickListener(v -> {
+            if (!busy) {
+                item.setChecked(toggle.run());
+                rebuildCard();
+            }
+        });
+    }
+
+    private void updateOptionRows() {
+        int background = options.background == MessageImageOptions.BACKGROUND_ROUNDED ? R.string.ShareAsImageBackgroundRounded
+            : options.background == MessageImageOptions.BACKGROUND_TRANSPARENT ? R.string.ShareAsImageBackgroundTransparent
+            : R.string.ShareAsImageBackgroundWallpaper;
+        backgroundItem.setSubtext(getString(background));
+        sendItem.setSubtext(options.hasAlpha() ? getString(R.string.ShareAsImageSendAsFile) : null);
+    }
+
+    /** A fresh card for the new options: cells bind their message once, so rebinding in place would leave stale layouts. */
+    private void rebuildCard() {
+        card = new MessageImageCard(getContext(), chat, messages, options);
+        cardHost.setCard(card);
     }
 
     /**
@@ -315,8 +384,8 @@ public class MessageImagePreview extends Dialog {
 
     /** Renders the card and writes it as a PNG off the main thread, then hands the file to onFile on the main thread. */
     private void export(String name, Utilities.Callback<File> onFile) {
-        if (busy || dismissing) {
-            return;
+        if (busy || dismissing || !card.isLaidOut()) {
+            return; // not laid out: an option was changed a frame ago
         }
         Bitmap bitmap;
         try {
@@ -326,7 +395,12 @@ public class MessageImagePreview extends Dialog {
             bitmap = null;
         }
         if (bitmap == null) {
-            fail(card.getHeight() > MAX_HEIGHT ? R.string.ShareAsImageTooLong : R.string.ShareAsImageFailed);
+            if (card.getHeight() > MAX_HEIGHT) {
+                // Names and replies make the card taller, so leave the sheet up to turn one off.
+                BulletinFactory.of(chat).createErrorBulletin(getString(R.string.ShareAsImageTooLong)).show();
+            } else {
+                fail(R.string.ShareAsImageFailed);
+            }
             return;
         }
         busy = true;
@@ -414,6 +488,7 @@ public class MessageImagePreview extends Dialog {
     private void sendTo() {
         export(exportName(), file -> {
             int width = card.getWidth(), height = card.getHeight();
+            boolean asFile = options.hasAlpha();
             // Written before the picker opens: pushing the picker pauses the chat, which dismisses this dialog.
             Bundle args = new Bundle();
             args.putBoolean("onlySelect", true);
@@ -423,7 +498,7 @@ public class MessageImagePreview extends Dialog {
             ChatActivity chat = this.chat;
             Runnable clearSelection = this.clearSelection;
             picker.setDelegate((fragment, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
-                send(AccountInstance.getInstance(fragment.getCurrentAccount()), file.getAbsolutePath(), width, height, dids, message, notify, scheduleDate, scheduleRepeatPeriod);
+                send(AccountInstance.getInstance(fragment.getCurrentAccount()), file.getAbsolutePath(), width, height, asFile, dids, message, notify, scheduleDate, scheduleRepeatPeriod);
                 if (topicsFragment != null) {
                     topicsFragment.removeSelfFromStack(); // otherwise finishFragment closes the topics list, not the picker
                 }
@@ -438,10 +513,10 @@ public class MessageImagePreview extends Dialog {
         });
     }
 
-    private static void send(AccountInstance account, String path, int width, int height, ArrayList<MessagesStorage.TopicKey> dids, CharSequence comment, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
+    private static void send(AccountInstance account, String path, int width, int height, boolean transparent, ArrayList<MessagesStorage.TopicKey> dids, CharSequence comment, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
         // A photo send is recompressed to getPhotoSize() on its long side; past about 1.5x that the text goes soft,
-        // so a tall card goes as a file and keeps every pixel.
-        boolean asFile = Math.max(width, height) > AndroidUtilities.getPhotoSize() * 3 / 2;
+        // so a tall card goes as a file and keeps every pixel. A photo is also a JPEG, which turns transparency black.
+        boolean asFile = transparent || Math.max(width, height) > AndroidUtilities.getPhotoSize() * 3 / 2;
         for (MessagesStorage.TopicKey key : dids) {
             MessageObject replyTo = null;
             // In a monoforum the picker's topicId is the chosen conversation's peer, not a topic (TopicsFragment).
@@ -498,22 +573,22 @@ public class MessageImagePreview extends Dialog {
     /**
      * Holds the card at its natural size and shrinks it to the available width when it is wider, reporting the
      * shrunk size so the scroll view scrolls the right distance. Swallows touches so the bubbles stay inert.
+     * It doesn't clip: the card draws its own corners, so the preview and the PNG are the same picture.
      */
     private static class ScaledHost extends FrameLayout {
-        private final View child;
+        private MessageImageCard child;
         private float scale = 1f;
 
-        ScaledHost(View child) {
+        ScaledHost(MessageImageCard child) {
             super(child.getContext());
             this.child = child;
             addView(child);
-            setClipToOutline(true);
-            setOutlineProvider(new ViewOutlineProvider() {
-                @Override
-                public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(20));
-                }
-            });
+        }
+
+        void setCard(MessageImageCard card) {
+            removeView(child);
+            child = card;
+            addView(card);
         }
 
         @Override
@@ -521,6 +596,7 @@ public class MessageImagePreview extends Dialog {
             child.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
             int available = MeasureSpec.getSize(widthMeasureSpec);
             scale = available > 0 && child.getMeasuredWidth() > available ? (float) available / child.getMeasuredWidth() : 1f;
+            child.setCornerRadius(dp(20) / scale); // 20dp on screen, whatever the shrink
             setMeasuredDimension((int) (child.getMeasuredWidth() * scale), (int) (child.getMeasuredHeight() * scale));
         }
 
@@ -531,7 +607,6 @@ public class MessageImagePreview extends Dialog {
             child.setPivotY(0);
             child.setScaleX(scale);
             child.setScaleY(scale);
-            invalidateOutline();
         }
 
         @Override

@@ -2064,6 +2064,18 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false // ReactionEditDate
         )
+    val messageImageBackground =
+        addConfig(
+            "MessageImageBackground",
+            ConfigItem.configTypeInt,
+            0 // 0: Wallpaper, 1: Rounded, 2: Transparent; MessageImageOptions
+        )
+    val messageImageTheme =
+        addConfig(
+            "MessageImageTheme",
+            ConfigItem.configTypeInt,
+            0 // 0: Current, 1: Alternate, 2: Default; MessageImageOptions
+        )
 
     val preferredTranslateTargetLangList = ArrayList<String>()
     fun updatePreferredTranslateTargetLangList() {
