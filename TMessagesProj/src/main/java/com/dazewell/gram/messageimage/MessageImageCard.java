@@ -101,7 +101,7 @@ class MessageImageCard extends FrameLayout {
         cell.isForum = ChatObject.isForum(currentChat);
         cell.isMonoForum = ChatObject.isMonoForum(currentChat);
         cell.isForumGeneral = cell.isForum && chat.isTopic && chat.getTopicId() == 1;
-        cell.isThreadChat = (chat.isThreadChat() || cell.isForum && chat.isTopic) && !cell.isMonoForum;
+        cell.isThreadChat = (chat.getThreadId() != 0 || cell.isForum && chat.isTopic) && !cell.isMonoForum;
     }
 
     /** Whether the cell would draw a reply panel for m in this chat: the condition in ChatMessageCell.setMessageContent. */
@@ -115,7 +115,7 @@ class MessageImageCard extends FrameLayout {
         }
         TLRPC.Chat currentChat = chat.getCurrentChat();
         boolean forum = ChatObject.isForum(currentChat), monoForum = ChatObject.isMonoForum(currentChat);
-        boolean thread = (chat.isThreadChat() || forum && chat.isTopic) && !monoForum;
+        boolean thread = (chat.getThreadId() != 0 || forum && chat.isTopic) && !monoForum;
         boolean general = forum && chat.isTopic && chat.getTopicId() == 1;
         boolean saved = chat.getChatMode() == ChatActivity.MODE_SAVED;
         return (!thread || monoForum || m.isQuickReply() || saved || m.getReplyTopMsgId(forum) != 0 || general) && m.hasValidReplyMessageObject();
