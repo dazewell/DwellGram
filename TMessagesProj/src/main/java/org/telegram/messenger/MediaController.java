@@ -4770,7 +4770,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
     public void requestRecordAudioFocus(boolean request) {
         if (request) {
-            if (!hasRecordAudioFocus && SharedConfig.pauseMusicOnRecord) {
+            // NagramX (#watch-while-recording): this transient focus grab is what pauses our own player when voice or round recording starts
+            if (!hasRecordAudioFocus && SharedConfig.pauseMusicOnRecord && !com.dazewell.gram.player.PlayWhileRecording.isOn()) {
                 int result = NotificationsController.audioManager.requestAudioFocus(audioRecordFocusChangedListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
                 if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
                     hasRecordAudioFocus = true;

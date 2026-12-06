@@ -1200,7 +1200,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         if (!initCamera()) {
             return;
         }
-        if (MediaController.getInstance().getPlayingMessageObject() != null) {
+        if (MediaController.getInstance().getPlayingMessageObject() != null && !com.dazewell.gram.player.PlayWhileRecording.isOn()) { // NagramX (#watch-while-recording): keep the playing message alive
             if (MediaController.getInstance().getPlayingMessageObject().isVideo() || MediaController.getInstance().getPlayingMessageObject().isRoundVideo()) {
                 MediaController.getInstance().cleanupPlayer(true, true);
             } else if (SharedConfig.pauseMusicOnRecord) {
@@ -1336,7 +1336,9 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             animatorSet.cancel();
         }
         PipRoundVideoView pipRoundVideoView = PipRoundVideoView.getInstance();
-        if (pipRoundVideoView != null) {
+        // NagramX (#watch-while-recording): leave the PiP up to watch while recording. A close always re-shows,
+        // so flipping the setting with the camera open can't strand it hidden.
+        if (pipRoundVideoView != null && (!open || !com.dazewell.gram.player.PlayWhileRecording.isOn())) {
             pipRoundVideoView.showTemporary(!open);
         }
         if (open && !opened) {

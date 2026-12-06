@@ -1064,4 +1064,6 @@
     <string name="ShareAsImageTooLong">Too long for one image. Select fewer messages.</string>
     <string name="ShareAsImageArticle">Articles can\'t be shared as an image</string>
     <string name="ShareAsImageFailed">Couldn\'t make the image</string>
+    <string name="PlayWhileRecording">Keep playing while recording</string>
+    <string name="PlayWhileRecordingAbout">Voice messages, music and video messages keep playing when you record a voice or video message, and you can start them mid-recording. Use headphones, or the mic picks up the sound.</string>
 </resources>

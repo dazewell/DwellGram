@@ -2028,6 +2028,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val playWhileRecording =
+        addConfig(
+            "PlayWhileRecording",
+            ConfigItem.configTypeBool,
+            false
+        )
     val videoMessageFlashBrightness =
         addConfig(
             "VideoMessageFlashBrightness",

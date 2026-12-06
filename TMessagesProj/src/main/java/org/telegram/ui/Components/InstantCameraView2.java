@@ -415,7 +415,8 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             visibilityAnimator.cancel();
         }
         PipRoundVideoView pipRoundVideoView = PipRoundVideoView.getInstance();
-        if (pipRoundVideoView != null) pipRoundVideoView.showTemporary(!open);
+        // NagramX (#watch-while-recording): leave the PiP up to watch while recording; a close always re-shows it
+        if (pipRoundVideoView != null && (!open || !com.dazewell.gram.player.PlayWhileRecording.isOn())) pipRoundVideoView.showTemporary(!open);
         if (open && !opened) {
             cameraContainer.setTranslationX(0f);
             animationTranslationY = fromPaused ? 0f : getMeasuredHeight() * 0.5f;
