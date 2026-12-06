@@ -70,7 +70,6 @@ class MessageImageCard extends FrameLayout {
         setWillNotDraw(false);
         // Antialiased on the export's software canvas too, which clipPath is not.
         cornerPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
-        corners.setFillType(Path.FillType.INVERSE_WINDING);
 
         listView = new RecyclerListView(context, resources);
         listView.setItemAnimator(null);
@@ -134,6 +133,7 @@ class MessageImageCard extends FrameLayout {
         corners.rewind();
         rect.set(0, 0, getWidth(), getHeight());
         corners.addRoundRect(rect, cornerRadius, cornerRadius, Path.Direction.CW);
+        corners.setFillType(Path.FillType.INVERSE_WINDING); // after rewind(), which resets it to WINDING
     }
 
     @Override
