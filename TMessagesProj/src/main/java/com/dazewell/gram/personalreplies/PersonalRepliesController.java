@@ -128,6 +128,9 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         if (message == null || message.messageOwner == null || message.getId() <= 0 || message.scheduled) {
             return 0;
         }
+        if (com.dazewell.gram.messageimage.MessageImagePreview.isPictureCopy(message)) {
+            return 0; // a Share as image picture shows no reply count; the copy shares the chat message's id
+        }
         long dialogId = message.getDialogId();
         if (!isEligibleDialog(account, dialogId)) {
             return 0;
