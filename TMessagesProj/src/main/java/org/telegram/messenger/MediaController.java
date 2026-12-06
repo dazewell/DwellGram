@@ -2013,6 +2013,11 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             long did = (Long) args[0];
             if (playingMessageObject != null && playingMessageObject.getDialogId() == did) {
                 cleanupPlayer(false, true);
+                // NagramX (#pip-orphan-fix): a notify=false cleanup skips the PiP close, which left a dead circle on screen
+                if (pipRoundVideoView != null) {
+                    pipRoundVideoView.close(true);
+                    pipRoundVideoView = null;
+                }
             }
         } else if (id == NotificationCenter.musicDidLoad) {
             long did = (Long) args[0];
