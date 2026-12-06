@@ -45,7 +45,30 @@ final class MessageImageTheme implements Theme.ResourcesProvider {
         Theme.ThemeInfo theme = alternateTheme(dark);
         String[] wallpaperLink = new String[1];
         SparseIntArray colors = themeColors(theme, wallpaperLink);
-        return new MessageImageTheme(chat, dark, colors, themeWallpaper(theme, colors, wallpaperLink[0]));
+        // TEMP probe, removed in its own commit: which theme and wallpaper inputs Alternate saw on the device.
+        android.util.Log.i("NAX_SMOKE_message-image", "NAX_SMOKE_message-image BEGIN build=" + org.telegram.messenger.BuildVars.BUILD_VERSION_STRING + " app=" + ApplicationLoader.applicationContext.getPackageName());
+        Theme.ThemeInfo active = Theme.getActiveTheme();
+        SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
+        Theme.ThemeAccent accent = theme.getAccent(false);
+        android.util.Log.i("NAX_SMOKE_message-image", "NAX_SMOKE_message-image THEME chatDark=" + !dark + " active=" + (active == null ? null : active.getKey()) + "/" + (active != null && active.isDark())
+            + " day=" + (Theme.getCurrentTheme() == null ? null : Theme.getCurrentTheme().getKey()) + " night=" + (Theme.getCurrentNightTheme() == null ? null : Theme.getCurrentNightTheme().getKey())
+            + " lastDay=" + prefs.getString("lastDayTheme", null) + " lastDark=" + prefs.getString("lastDarkTheme", null)
+            + " picked=" + theme.getKey() + " accentId=" + theme.currentAccentId + " accents=" + (theme.themeAccents == null ? -1 : theme.themeAccents.size())
+            + " accent=" + (accent != null) + " link=" + (wallpaperLink[0] != null) + " offset=" + colors.get(Theme.key_wallpaperFileOffset, -1) + " bg=" + Integer.toHexString(colors.get(Theme.key_chat_wallpaper)));
+        android.util.Log.i("NAX_SMOKE_message-image", "NAX_SMOKE_message-image OVERRIDE accentOwp=" + describe(accent != null ? accent.overrideWallpaper : null) + " themeOwp=" + describe(theme.overrideWallpaper)
+            + " accentFile=" + (accent != null && accent.getPathToWallpaper() != null && accent.getPathToWallpaper().exists()));
+        Drawable wallpaper = themeWallpaper(theme, colors, wallpaperLink[0]);
+        android.util.Log.i("NAX_SMOKE_message-image", "NAX_SMOKE_message-image END wallpaper=" + (wallpaper == null ? null : wallpaper.getClass().getSimpleName()));
+        return new MessageImageTheme(chat, dark, colors, wallpaper);
+    }
+
+    private static String describe(Theme.OverrideWallpaperInfo info) { // TEMP probe
+        if (info == null) {
+            return "null";
+        }
+        File file = info.fileName == null ? null : new File(ApplicationLoader.getFilesDirFixed(), info.fileName);
+        return "{default=" + info.isDefault() + " color=" + info.isColor() + " c=" + Integer.toHexString(info.color) + " g1=" + (info.gradientColor1 != 0) + " g2=" + (info.gradientColor2 != 0)
+            + " slug=" + (info.slug == null ? null : info.slug.length()) + " file=" + (file != null && file.exists()) + "}";
     }
 
     /**
