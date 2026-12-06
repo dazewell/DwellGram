@@ -299,7 +299,7 @@ Telegram's forward API cannot forward a message that hasn't been sent yet. The s
 
 ### Share as image <!-- #message-image -->
 
-Select messages, then ⋯ → *Share as image* to lift them over the blurred chat as a picture of the real bubbles on the chat's wallpaper. Below it, *Copy image* puts the picture on the clipboard, *Send to…* sends it to any chats, and *Share* opens the system share sheet. It's hidden wherever forwarding is blocked, and has no setting.
+Select messages, then ⋯ → *Share as image* to lift them over the blurred chat as a picture of real bubbles, minus edited marks and reply counts. Toggle the sender name, reactions and reply; pick a wallpaper, rounded or transparent background, and the chat's theme, your other light/dark theme or Telegram's default. Then copy, send or share it. For the message menu, turn it on under N-Settings → Chat → Message Menu.
 
 ### Pin or number several messages at once <!-- #bulk-actions -->
 
