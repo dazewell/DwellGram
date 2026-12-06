@@ -76,6 +76,19 @@ public class MessageImagePreview extends Dialog {
     // A taller card is refused rather than shrunk until it's unreadable; ~20 MB of ARGB at a 1080px-wide card.
     private static final int MAX_HEIGHT = 5000;
 
+    /**
+     * Entry point from the message long-press menu, which calls it with the menu and its dim still up. The sheet's
+     * blur is a screenshot of every window, so it waits for both to go (the dim fades over 320 ms, then frees its
+     * bitmap) rather than freezing them into the background.
+     */
+    public static void showAfterMenu(ChatActivity chat, ArrayList<MessageObject> messages) {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (chat.getParentActivity() != null && !chat.isRemovingFromStack() && chat.getFragmentView() != null) {
+                show(chat, messages, null);
+            }
+        }, 350);
+    }
+
     /** Entry point from the selection menu. Clears the selection only once something was copied, shared or sent. */
     public static void show(ChatActivity chat, ArrayList<MessageObject> selected, Runnable clearSelection) {
         if (chat.getParentActivity() == null || selected.isEmpty()) {

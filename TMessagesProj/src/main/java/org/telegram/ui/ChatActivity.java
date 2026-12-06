@@ -49774,6 +49774,16 @@ public class ChatActivity extends BaseFragment implements
                 naxStashMessages(messages);
                 break;
             }
+            case nkbtn_message_image: { // NagramX: #message-image
+                ArrayList<MessageObject> messages = new ArrayList<>();
+                if (selectedObjectGroup != null) {
+                    messages.addAll(selectedObjectGroup.messages);
+                } else if (selectedObject != null) {
+                    messages.add(selectedObject);
+                }
+                com.dazewell.gram.messageimage.MessageImagePreview.showAfterMenu(this, messages);
+                break;
+            }
             case nkbtn_forward_nocaption:
             case nkbtn_forward_noquote: {
                 noForwardQuote = true;
@@ -52827,6 +52837,11 @@ public class ChatActivity extends BaseFragment implements
                         items.add(getString(R.string.Stash));
                         options.add(nkbtn_stash);
                         icons.add(R.drawable.msg_archive);
+                    }
+                    if (canForward && currentEncryptedChat == null && NaConfig.INSTANCE.getShowShareAsImage().Bool()) { // NagramX: #message-image, the selection bar's rule
+                        items.add(getString(R.string.ShareAsImage));
+                        options.add(nkbtn_message_image);
+                        icons.add(R.drawable.msg_gallery);
                     }
                     if (NekoConfig.showDeleteDownloadedFile.Bool() && getMessageHelper().messageObjectIsFile(type, selectedObject)) {
                         items.add(LocaleController.getString(R.string.DeleteDownloadedFile));

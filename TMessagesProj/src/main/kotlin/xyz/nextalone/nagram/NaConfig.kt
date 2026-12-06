@@ -2076,6 +2076,12 @@ object NaConfig {
             ConfigItem.configTypeInt,
             0 // 0: Current, 1: Alternate, 2: Default; MessageImageOptions
         )
+    val showShareAsImage =
+        addConfig(
+            "ShareAsImage",
+            ConfigItem.configTypeBool,
+            false // the message long-press menu item; the selection bar always offers it
+        )
 
     val preferredTranslateTargetLangList = ArrayList<String>()
     fun updatePreferredTranslateTargetLangList() {
