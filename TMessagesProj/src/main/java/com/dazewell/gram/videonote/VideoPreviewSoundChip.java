@@ -56,7 +56,6 @@ public final class VideoPreviewSoundChip {
 
     // The Liquid Glass background, made the same way as the host's other chips.
     public void setGlassBackground(BlurredBackgroundDrawable background) {
-        background.setRadius(RecordControlsColumn.chipRadius(dp(44)));
         background.setPadding(dp(3));
         glassBackground = background;
     }
