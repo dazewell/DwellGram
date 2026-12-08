@@ -820,7 +820,8 @@ public class TranscribeButton {
                             messageObject.messageOwner.voiceTranscriptionFinal = true;
 
                             MessagesStorage.getInstance(account).updateMessageVoiceTranscription(dialogId, messageId, text, messageObject.messageOwner);
-                            AndroidUtilities.runOnUIThread(() -> finishTranscription(messageObject, id, text), Math.max(0, minDuration - duration));
+                            // NagramX: re-checked when it runs, since a switch to on-device may have voided it meanwhile
+                            AndroidUtilities.runOnUIThread(() -> { if (isActiveRequest(messageObject, id)) finishTranscription(messageObject, id, text); }, Math.max(0, minDuration - duration));
                         } else {
                             transcribeActiveRequestId.remove(reqInfoHash(messageObject));
                             AndroidUtilities.runOnUIThread(() -> {
@@ -1006,7 +1007,8 @@ public class TranscribeButton {
                 messageObject.messageOwner.voiceTranscriptionFinal = true;
 
                 MessagesStorage.getInstance(account).updateMessageVoiceTranscription(dialogId, messageId, text, messageObject.messageOwner);
-                AndroidUtilities.runOnUIThread(() -> finishTranscription(messageObject, id, text), Math.max(0, minDuration - duration));
+                // NagramX: re-checked when it runs, since a switch to on-device may have voided it meanwhile
+                AndroidUtilities.runOnUIThread(() -> { if (isActiveRequest(messageObject, id)) finishTranscription(messageObject, id, text); }, Math.max(0, minDuration - duration));
             } else {
                 transcribeActiveRequestId.remove(reqInfoHash(messageObject));
                 AndroidUtilities.runOnUIThread(() -> {
