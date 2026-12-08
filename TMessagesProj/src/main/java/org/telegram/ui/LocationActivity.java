@@ -2570,6 +2570,9 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 if (location == null) {
                     return;
                 }
+                if (NekoConfig.fixDriftingForGoogleMaps()) { // NagramX: these updates no longer pass NekoLocationSource; correct before positionMarker caches them (transform is idempotent, so setMapLocation's own pass is a no-op)
+                    tw.nekomimi.nekogram.location.NekoLocation.transform(location);
+                }
                 positionMarker(location);
                 getLocationController().setMapLocation(location, isFirstLocation);
                 isFirstLocation = false;

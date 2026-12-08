@@ -112,6 +112,7 @@ public class ApplicationLoader extends Application {
     public static ILocationServiceProvider getLocationServiceProvider() {
         if (locationServiceProvider == null) {
             locationServiceProvider = new GoogleLocationProvider();
+            locationServiceProvider.init(applicationContext); // NagramX: upstream inits it too; without this the location screen's updates NPE on a null client
         }
         return locationServiceProvider;
     }

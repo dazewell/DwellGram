@@ -16388,7 +16388,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 narrowRightMargin = dp(50);
             }
             if (suggestButtonVisible) {
-                layoutParams.rightMargin += dp(48);
+                narrowRightMargin += dp(48); // NagramX: upstream added to layoutParams.rightMargin, which the fork's cascade overwrites with narrowRightMargin below
             }
         } else {
             if (scheduledButton != null && scheduledButton.getTag() != null) {
