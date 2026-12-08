@@ -47,7 +47,6 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellHeader;
 import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.WithKey;
-import tw.nekomimi.nekogram.helpers.MainTabsHelper;
 import tw.nekomimi.nekogram.settings.BaseNekoXSettingsActivity;
 import xyz.nextalone.nagram.NaConfig;
 import com.dazewell.gram.helpers.InterfaceStyleController;
@@ -405,8 +404,8 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
             }
         } else if (key.equals(NaConfig.INSTANCE.getMainTabsHideTitles().getKey()) || key.equals(NaConfig.INSTANCE.getMainTabsHideContacts().getKey())
                 || key.equals(NaConfig.INSTANCE.getMainTabsShowNews().getKey())) {
-            // The rebuild below skips this page, so the preview is rebound here, after the News snapshot the rebuilt bar will read
-            MainTabsHelper.refreshNewsTab(currentAccount);
+            // The rebuild below skips this page, so the preview is rebound here. The News snapshot is the bar's own:
+            // only its rebuild refreshes it, so positions never move under a bar that has not rebuilt yet.
             updateRows();
             if (parentLayout != null) {
                 parentLayout.rebuildFragments(0);

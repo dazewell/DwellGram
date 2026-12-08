@@ -70,29 +70,37 @@ public final class MainTabsHelper {
     }
 
     public static float getMd3NavigationWidth() {
+        return getMd3NavigationWidth(getFragmentsCount());
+    }
+
+    // The count is a parameter so the settings preview can size the bar its settings describe, not the live one.
+    public static float getMd3NavigationWidth(int count) {
         // A narrow screen can hold less than the cap; the padding is derived from this width, so it must be the
         // width the panel really gets.
         final float screen = org.telegram.messenger.AndroidUtilities.displaySize.x / org.telegram.messenger.AndroidUtilities.density - 2 * MD3_NAVIGATION_SIDE_GAP;
         if (isRoundedNavigation()) {
             // Rounded highlights fill their tabs, which abut, so the panel is the Liquid Glass tabs plus one inset each side.
-            return Math.min(Math.min(MD3_NAVIGATION_MAX_WIDTH, screen), TAB_WIDTH * getFragmentsCount() + 2 * MD3_NAVIGATION_SCRIM_INSET);
+            return Math.min(Math.min(MD3_NAVIGATION_MAX_WIDTH, screen), TAB_WIDTH * count + 2 * MD3_NAVIGATION_SCRIM_INSET);
         }
         final float tab = 2 * md3NavigationEdgeGap() + getMd3NavigationIndicatorWidth();
-        return Math.min(Math.min(MD3_NAVIGATION_MAX_WIDTH, screen), tab * getFragmentsCount());
+        return Math.min(Math.min(MD3_NAVIGATION_MAX_WIDTH, screen), tab * count);
     }
 
     /** Side padding inside the panel: the edge indicators {@link #md3NavigationEdgeGap()} from its side, or one inset for rounded tabs. */
     public static float getMd3NavigationContentPadding() {
+        return getMd3NavigationContentPadding(getFragmentsCount());
+    }
+
+    public static float getMd3NavigationContentPadding(int count) {
         if (isRoundedNavigation()) {
             return MD3_NAVIGATION_SCRIM_INSET;
         }
-        final int count = getFragmentsCount();
         if (count < 2) {
             return 0;
         }
         final float gap = md3NavigationEdgeGap();
         final int indicator = getMd3NavigationIndicatorWidth();
-        final float tab = (getMd3NavigationWidth() - 2 * gap - indicator) / (count - 1);
+        final float tab = (getMd3NavigationWidth(count) - 2 * gap - indicator) / (count - 1);
         return Math.max(0, gap + indicator / 2f - tab / 2f);
     }
 
@@ -164,9 +172,13 @@ public final class MainTabsHelper {
     }
 
     public static int getTabsViewWidth() {
+        return getTabsViewWidth(getFragmentsCount());
+    }
+
+    public static int getTabsViewWidth(int count) {
         if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
             return -1;
         }
-        return TAB_WIDTH * getFragmentsCount() + (getMainTabsMargin() + TAB_PADDING) * 2;
+        return TAB_WIDTH * count + (getMainTabsMargin() + TAB_PADDING) * 2;
     }
 }
