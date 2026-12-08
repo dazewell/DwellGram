@@ -441,6 +441,8 @@ The Whisper (Workers AI) provider settings have options to skip silent audio and
 
 A fast, free voice-to-text option that runs Whisper on Groq. Audio uploads have a 25 MB ceiling on the free tier.
 
+### On-device transcription provider <!-- #on-device-transcription -->
+
 ### Retry or switch a transcription provider <!-- #transcribe-retry -->
 
 If multiple providers are configured, the Retry option on a transcription becomes "Retry with…". You can also long-press the transcription button on a voice or round video message to stop a running attempt and open the provider list.

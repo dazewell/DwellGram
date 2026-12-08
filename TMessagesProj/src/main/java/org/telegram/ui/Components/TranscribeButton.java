@@ -949,6 +949,24 @@ public class TranscribeButton {
         long dialogId = DialogObject.getPeerDialogId(peer);
         int messageId = messageObject.messageOwner.id;
 
+        // NagramX: a running on-device pass would otherwise finish over this retry's result
+        stopLocal(messageObject);
+        final int resolved = provider != null ? provider : TranscribeHelper.getEffectiveProvider(account);
+        if (resolved == TranscribeHelper.TRANSCRIBE_ON_DEVICE && useLocal(messageObject)) {
+            // NagramX: before the path check, since the local path downloads the file itself
+            transcribeActiveRequestId.remove(reqInfoHash(messageObject));
+            final org.telegram.ui.Dictation.DictationAsr.Route route = org.telegram.ui.Dictation.DictationAsr.route(
+                org.telegram.ui.Dictation.DictationLanguages.collectForFile(messageObject.getDialogId()));
+            if (route == null || org.telegram.ui.Dictation.DictationAsr.needsManualDownload(route.model)) {
+                localNeedsModel(messageObject, route != null ? route.first() : null);
+            } else {
+                transcribeLocally(messageObject, null);
+                NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, messageObject);
+                NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateTranscriptionLock);
+            }
+            return;
+        }
+
         var path = MessageHelper.getPathToMessage(messageObject);
         if (path == null) {
             NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, messageObject);
@@ -1139,8 +1157,8 @@ public class TranscribeButton {
     public static boolean useLocal(MessageObject messageObject) {
         if (messageObject == null || !messageObject.isVoice() && !messageObject.isRoundVideo()) return false;
         // a secret chat's messages aren't on the server: on the device whatever the setting says, or not at all
-        final boolean local = isSecret(messageObject)
-            || org.telegram.ui.Dictation.DictationAsr.isLocalTranscription(messageObject.currentAccount);
+        // NagramX: our provider setting decides, so a chosen cloud provider isn't preempted by the device
+        final boolean local = com.dazewell.gram.transcribe.OnDeviceTranscribe.wantsLocal(messageObject.currentAccount, isSecret(messageObject));
         return local && org.telegram.ui.Dictation.DictationAsr.isLocalTranscriptionAvailable(messageObject.currentAccount)
             && org.telegram.ui.Dictation.DictationAsr.fitsLocalTranscription(messageObject.getDuration());
     }
@@ -1202,6 +1220,7 @@ public class TranscribeButton {
         if (transcribeOperationsByDialogPosition != null && transcribeOperationsByDialogPosition.remove(key) != null) {
             cloudAbandoned.add(key); // its reply, if it's still on its way (else this stays until the next request)
         }
+        transcribeActiveRequestId.remove(key); // NagramX: so a late reply from one of our providers is dropped too
         if (transcribeOperationsById != null && owner.voiceTranscriptionId != 0) {
             transcribeOperationsById.remove(owner.voiceTranscriptionId);
         }

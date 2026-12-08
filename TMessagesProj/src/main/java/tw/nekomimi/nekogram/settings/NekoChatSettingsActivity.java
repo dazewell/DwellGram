@@ -239,6 +239,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             getString(R.string.TranscribeProviderGemini),
             getString(R.string.TranscribeProviderOpenAI),
             getString(R.string.TranscribeProviderGroq),
+            getString(R.string.TranscribeProviderOnDevice),
     }, null));
     private final AbstractConfigCell transcribeProviderCfCredentialsRow = cellGroup.appendCell(new ConfigCellCustom("CloudflareCredentials", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell transcribeProviderCfLanguageRow = cellGroup.appendCell(new ConfigCellSelectBox("TranscribeProviderCfLanguage", NaConfig.INSTANCE.getTranscribeProviderCfLanguage(), buildCfLanguageLabels(), null));

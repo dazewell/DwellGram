@@ -53248,7 +53248,7 @@ public class ChatActivity extends BaseFragment implements
                             options.add(nkbtn_translateVoice);
                             icons.add(LlmConfig.isLLMTranslatorAvailable() ? R.drawable.magic_stick_solar : R.drawable.msg_translate);
                             if (TranscribeHelper.useTranscribeAI(selectedObject.currentAccount)) {
-                                items.add(TranscribeHelper.getConfiguredProviders().size() >= 2 ? getString(R.string.RetryWith) : getString(R.string.Retry));
+                                items.add(TranscribeHelper.getConfiguredProviders(selectedObject.currentAccount).size() >= 2 ? getString(R.string.RetryWith) : getString(R.string.Retry));
                                 options.add(nkbtn_transcriptionRetry);
                                 icons.add(R.drawable.msg_retry);
                             }
@@ -54020,9 +54020,9 @@ public class ChatActivity extends BaseFragment implements
         if (messageObject == null) {
             return;
         }
-        java.util.List<Integer> providers = TranscribeHelper.getConfiguredProviders();
+        java.util.List<Integer> providers = TranscribeHelper.getConfiguredProviders(messageObject.currentAccount);
         if (providers.size() >= 2) {
-            int currentProvider = TranscribeHelper.getEffectiveProvider();
+            int currentProvider = TranscribeHelper.getEffectiveProvider(messageObject.currentAccount);
             CharSequence[] names = new CharSequence[providers.size()];
             for (int i = 0; i < providers.size(); i++) {
                 String name = TranscribeHelper.getProviderName(providers.get(i));
