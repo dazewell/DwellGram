@@ -12396,7 +12396,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                     final int[] a = new int[2], b = new int[2];
                     ChatActivityEnterView.this.getLocationInWindow(a);
                     sizeNotifierLayout.getLocationInWindow(b);
-                    final float x = a[0] - b[0], y = a[1] - b[1];
+                    // NagramX (#dictation-padding-fix): the fork composer's top hugs the record bar, so a field resting
+                    // on it read as touching; lift it clear. Both frames share this bottom.
+                    final float x = a[0] - b[0], y = a[1] - b[1] - (composerToolbarEnabled ? dp(com.dazewell.gram.composer.ComposerGeometry.VOICE_FIELD_LIFT) : 0);
                     if (paused) {
                         // user 11-14: paused, the field takes the composer's full width (as the preview row below: the
                         // bin's left edge … the send button's right edge); the mic rises above it, beside Enhance
