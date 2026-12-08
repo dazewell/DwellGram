@@ -1157,3 +1157,15 @@ Sends run the convertor the same way, from a plain thread
 was fast on the same phone.
 
 *(Established 2026-10-25, `#round-video-black-corners`.)*
+
+## "A blank, frozen Google map is a rendering or lifecycle bug"
+
+Not on 13.4.4. Stock Telegram's attach map has the same views, the same 1080×2804 `TextureView`, the same
+offscreen layer and the same buffers as ours, and our map's GL thread keeps rendering. Google simply refuses the
+key: `E Google Android Maps SDK: Authorization failure … API Key: AIzaSyDE_x6… Android Application
+(E0:BA:51:…:AA:A2;org.telegram.messenger.beta)`. That key is inherited from NagramX (`nu.gpu.nagram`). The key now
+comes from `MAPS_API_KEY` (`TMessagesProj/build.gradle:161`, `AndroidManifest.xml:1040`). ColorOS drops a
+process's lines over its 300-line quota (`LOG_FLOWCTRL … DROPPED`) and the default log buffer is 256 KB, so the error
+only shows with `adb logcat -G 16M` and a fresh process.
+
+*(Established 2026-12-08, `#maps-fix`, device logs on 13.4.4, PR 707.)*

@@ -261,6 +261,8 @@ jobs:
           # app whose updater reads Unavailable. See docs/self-update.md.
           UPDATE_CHANNEL_ID: ${{ vars.UPDATE_CHANNEL_ID }}
           UPDATE_CHANNEL_USERNAME: ${{ vars.UPDATE_CHANNEL_USERNAME }}
+          # Our own Google Maps key (#maps-fix); unset keeps the inherited key, whose maps stay blank.
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
           ./gradlew TMessagesProj:assembleStaging -PAPP_PACKAGE=${{ matrix.package }}

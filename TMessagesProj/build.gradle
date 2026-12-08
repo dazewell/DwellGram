@@ -153,6 +153,14 @@ android {
             appHash = properties.getProperty('TELEGRAM_APP_HASH') ?: System.getenv('TELEGRAM_APP_HASH') ?: appHash
         }
 
+        // NagramX: Google rejects the inherited Maps key for our packages ("Authorization failure" for
+        // org.telegram.messenger.beta), so every Google map stays blank. Give our own key as MAPS_API_KEY in
+        // LOCAL_PROPERTIES, allowed for both packages with our signing SHA-1. Without one the inherited key is kept:
+        // an empty key would make the map throw instead of staying blank. (#maps-fix)
+        manifestPlaceholders += [
+                mapsApiKey: properties?.getProperty('MAPS_API_KEY') ?: System.getenv('MAPS_API_KEY') ?: 'AIzaSyDE_x6GRKJCSfCY33soBYUQ2piYsgjVpVE'
+        ]
+
         buildConfigField 'String', 'BUILD_VERSION_STRING', '"' + verName + '"'
         buildConfigField 'String', 'OFFICIAL_VERSION', '"' + officialVer + '"'
         buildConfigField 'int', 'OFFICIAL_VERSION_CODE', officialCode + ''
