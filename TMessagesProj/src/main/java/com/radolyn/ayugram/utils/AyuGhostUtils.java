@@ -178,7 +178,7 @@ public class AyuGhostUtils {
                 // NagramX: the pin short-circuits the permit check, so drop any armed one-shot permit here.
                 if (ghostOffPending) AyuState.setAllowReadPacket(false, -1);
                 FileLog.d("GhostMode: Blocking read status request and sending fake response.");
-                sendFakeReadResponse(onCompleteOrig);
+                sendFakeReadResponse(object, onCompleteOrig);
                 return InterceptResult.Blocked(onCompleteOrig);
             }
         }
@@ -272,14 +272,19 @@ public class AyuGhostUtils {
             return getDialogId(obj.channel);
         } else if (object instanceof TLRPC.TL_messages_getMessagesViews obj) {
             return getDialogId(obj.peer);
+        } else if (object instanceof TLRPC.TL_messages_reportReadMetrics obj) {
+            return getDialogId(obj.peer);
         }
         return null;
     }
 
-    private static void sendFakeReadResponse(RequestDelegate onCompleteOrig) {
-        var fakeRes = new TLRPC.TL_messages_affectedMessages();
-        fakeRes.pts = -1;
-        fakeRes.pts_count = 0;
+    private static void sendFakeReadResponse(TLObject object, RequestDelegate onCompleteOrig) {
+        var affected = new TLRPC.TL_messages_affectedMessages();
+        affected.pts = -1;
+        affected.pts_count = 0;
+        // NagramX: the feed keeps unsent reports in a saved outbox and retries anything not accepted,
+        // so a dropped batch would go out once Ghost Mode is off. Answering true makes it discard them.
+        final TLObject fakeRes = object instanceof TLRPC.TL_messages_reportFeedEvents ? new TLRPC.TL_boolTrue() : affected;
         Utilities.stageQueue.postRunnable(() -> {
             try {
                 if (onCompleteOrig != null) {
@@ -309,7 +314,12 @@ public class AyuGhostUtils {
                 object instanceof TLRPC.TL_messages_readMessageContents ||
                 object instanceof TLRPC.TL_channels_readMessageContents ||
                 object instanceof TLRPC.TL_channels_readHistory ||
-                object instanceof TLRPC.TL_messages_getMessagesViews obj && obj.increment;
+                object instanceof TLRPC.TL_messages_getMessagesViews obj && obj.increment ||
+                // NagramX: how long you read each post (sent from chats as well as News), the News feed's
+                // per-post events, and its read position.
+                object instanceof TLRPC.TL_messages_reportReadMetrics ||
+                object instanceof TLRPC.TL_messages_reportFeedEvents ||
+                object instanceof org.telegram.tgnet.tl.TL_feed.TL_feed_readFeed;
     }
 
     private static boolean isReadStoriesRequest(TLObject object) {

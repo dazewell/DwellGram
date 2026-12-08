@@ -3436,3 +3436,18 @@ secret chats stay on the device whatever the provider, retries included (`startA
 opens the text bubble (`TranscribeButton.java:1339`, `:1353`).
 
 *(Established 2026-12-08, `#on-device-transcription`.)*
+
+## Upstream's feed and read-metrics requests run past Ghost Mode
+
+Ghost Mode blocks read receipts by TL class in `AyuGhostUtils.isReadMessageRequest` (`AyuGhostUtils.java:310`), so a
+request class upstream adds later is sent even with Ghost on. The 13.4.4 sync added three: `reportReadMetrics`, time
+spent reading each post (`FeedReports.java:166`), sent from ordinary chats as well as News
+(`ChatActivityMessageMetricsView.java:82`); `reportFeedEvents`, News's per-post events (`FeedReports.java:365`); and
+`feed.readFeed`, News's read position (`NewsActivity.java:1107`). All three are now in the list (`AyuGhostUtils.java:322`).
+After a sync, grep new TL methods for `read`, `view` and `report` against that list.
+
+A blocked request needs a fake answer its caller treats as done. `reportFeedEvents` lives in a saved outbox
+(`FeedReports.java:354`) that only drops a batch on `true` (`FeedTelemetry.java:642`, `:749`); anything else retries,
+so a silently dropped batch would go out once Ghost is off. It is answered `boolTrue` (`AyuGhostUtils.java:287`).
+
+*(Established 2026-12-08, `#ghost-feed-fix`.)*
