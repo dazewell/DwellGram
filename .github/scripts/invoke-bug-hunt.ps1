@@ -12,15 +12,24 @@
 # the CLI's own login (claude auth login), not an API key: --bare would skip
 # CLAUDE.md too but accepts only ANTHROPIC_API_KEY.
 #
+# When that session cannot run for an account reason (no CLI, signed out, bad
+# token, subscription access disabled, billing or quota; see $FallbackOn),
+# -Engine auto requests the Codex review through request-codex-review.ps1
+# instead, which is the next review step anyway. Its findings arrive as review
+# threads through Auto-fix, so this does not wait for them. A fallback writes
+# no result.json: it spends Codex's per-PR budget, not this branch's.
+#
 # Prints one JSON object. status is one of:
 #   reviewed        findings (possibly empty), coverage and usage are set
 #   no-code         the diff touches no code; nothing was run
 #   packet          -PacketOnly: the packet was written, nothing was run
 #   budget-spent    this branch already had $Budget runs; nothing was run
 #   already-reviewed  this head was already reviewed; nothing was run
+#   codex-requested claude could not run (fallbackReason, fallbackDetail) or
+#                   -Engine codex; codex holds request-codex-review.ps1's answer
 # Refusals and failures throw instead.
 
-[CmdletBinding()]
+[CmdletBinding(SupportsShouldProcess)]
 param(
     # Pull request to review. Its head must be what is checked out here,
     # because the session reads the files on disk.
@@ -52,7 +61,13 @@ param(
     [switch]$PacketOnly,
     # Past the per-branch budget or onto a reviewed head only when dazewell
     # asked for another run by name.
-    [switch]$Force
+    [switch]$Force,
+    # auto runs claude and falls back to Codex on an account failure; claude
+    # throws instead; codex goes straight to Codex.
+    [ValidateSet('auto', 'claude', 'codex')]
+    [string]$Engine = 'auto',
+    # Checks the failure classifier on canned messages.
+    [switch]$SelfTest
 )
 
 Set-StrictMode -Version Latest
@@ -62,6 +77,16 @@ $Utf8 = [System.Text.UTF8Encoding]::new($false)
 
 $Budget = 2
 $LargeFileLines = 3000
+
+# claude failures that mean "this account cannot run a review", matched
+# (case-insensitive, first hit wins) against the session's result and stderr.
+# These fall back to Codex; any other failure still throws. A new message is
+# one alternative added to a line, and -SelfTest is where to pin it.
+$FallbackOn = [ordered]@{
+    'subscription-disabled' = 'disabled Claude subscription access|subscription access .*disabled'
+    'not-signed-in'         = 'not (signed|logged) in|run /login|claude auth login|Invalid (API key|bearer token|OAuth token|token)|OAuth token (has )?(expired|been revoked)|authentication_error|API Error: 401'
+    'billing-or-quota'      = 'credit balance|billing|payment required|API Error: 402|quota|usage limit|rate_limit_error|API Error: 429|out of (credits|extra usage)'
+}
 
 # Model aliases, not versions: the CLI resolves opus and sonnet to the newest
 # of each, so a new model release needs no edit here.
@@ -107,7 +132,59 @@ function Out-Result {
     $Result | ConvertTo-Json -Depth 8
 }
 
-$Root = (Invoke-Native git @('rev-parse', '--show-toplevel')) -replace '/', '\'
+function Get-FallbackReason {
+    param([string]$Message)
+    foreach ($Name in $FallbackOn.Keys) {
+        if ($Message -match $FallbackOn[$Name]) { return $Name }
+    }
+    $null
+}
+
+function Invoke-CodexFallback {
+    # Untyped so that a direct -Engine codex reports null, not an empty string.
+    param($Reason = $null, $Detail = $null)
+    if (-not $PullRequest) { throw "$Detail Codex reviews a pull request, so the fallback needs -PullRequest." }
+    $Common = @{ engine = 'codex'; status = 'codex-requested'; head = $Head; pullRequest = $PullRequest
+        fallbackReason = $Reason; fallbackDetail = $Detail }
+    if (-not $Cmdlet.ShouldProcess("$Repository#$PullRequest", 'request a Codex review')) {
+        return Out-Result ($Common + @{ whatIf = $true })
+    }
+    $Codex = try {
+        & (Join-Path $PSScriptRoot 'request-codex-review.ps1') -PullRequest $PullRequest -Repository $Repository |
+            Out-String | ConvertFrom-Json
+    } catch {
+        throw (("$Detail".Trim() + " The Codex fallback failed too: $($_.Exception.Message)").Trim())
+    }
+    Out-Result ($Common + @{ codex = $Codex
+        next = 'Findings arrive as review threads through Auto-fix; check with request-codex-review.ps1 -Status before the handback.' })
+}
+
+$Cmdlet = $PSCmdlet
+
+if ($SelfTest) {
+    $Cases = [ordered]@{
+        # Verbatim from the run that failed on DwellBoard PR 88.
+        'Your organization has disabled Claude subscription access for Claude Code · Use an Anthropic API key instead, or ask your admin to enable access.' = 'subscription-disabled'
+        'Invalid API key · Please run /login' = 'not-signed-in'
+        'OAuth token has expired. Please obtain a new token or refresh your existing token.' = 'not-signed-in'
+        'API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}' = 'not-signed-in'
+        'Credit balance is too low' = 'billing-or-quota'
+        'Claude AI usage limit reached|1764900000' = 'billing-or-quota'
+        'API Error: 429 {"type":"error","error":{"type":"rate_limit_error","message":"Number of requests has exceeded your rate limit"}}' = 'billing-or-quota'
+        'API Error: 500 {"type":"error","error":{"type":"api_error","message":"Internal server error"}}' = ''
+        'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}' = ''
+        'Error: Reached max turns (30)' = ''
+    }
+    $Failures = foreach ($Text in $Cases.Keys) {
+        $Got = [string](Get-FallbackReason $Text)
+        if ($Got -ne $Cases[$Text]) { "classify '$Text': got '$Got', want '$($Cases[$Text])'" }
+    }
+    if ($Failures) { throw "Self-test failed:`n$($Failures -join "`n")" }
+    Out-Result @{ status = 'self-test'; passed = $Cases.Count }
+    return
+}
+
+$Root =(Invoke-Native git @('rev-parse', '--show-toplevel')) -replace '/', '\'
 $HeadRef = $Head
 $Head = Invoke-Native git @('rev-parse', "$HeadRef^{commit}")
 if (-not $PacketOnly -and $Head -ne (Invoke-Native git @('rev-parse', 'HEAD'))) {
@@ -160,7 +237,8 @@ if (-not $PacketOnly -and -not $Force) {
         return
     }
 }
-New-Item -ItemType Directory -Force $RunDir | Out-Null
+# -WhatIf is for the Codex request only; the run folder is always written.
+New-Item -ItemType Directory -Force $RunDir -WhatIf:$false | Out-Null
 
 # File table: who owns each file and whether it may be read whole.
 $Rows = foreach ($Line in $Numstat) {
@@ -240,11 +318,21 @@ if ($PacketOnly) {
         level = $Level; score = $Score; reasons = @($Reasons); model = $Model; effort = $Effort }
     return
 }
+if ($Engine -eq 'codex') {
+    Invoke-CodexFallback
+    return
+}
 if ($PacketKB -gt $MaxPacketKB) {
     throw "Packet is $PacketKB KB, over $MaxPacketKB KB. Split the review with -Path, or raise -MaxPacketKB if dazewell agreed to the cost."
 }
 if (-not (Test-Path $Skill)) { throw "Skill not found at $Skill." }
 
+# Why claude could not review, as reason and detail; set, it goes to Codex.
+$Fallback = $null
+$ErrFile = Join-Path $RunDir 'stderr.txt'
+if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
+    $Fallback = 'no-cli', 'The claude CLI is not installed.'
+} else {
 # A token saved by set-bug-hunt-token.ps1 (DPAPI) overrides the shared CLI
 # login for this script's claude calls only; removed again in the finally.
 $TokenFile = Join-Path $HOME '.claude\bug-hunt-token.txt'
@@ -252,12 +340,13 @@ if (Test-Path $TokenFile) {
     $env:CLAUDE_CODE_OAUTH_TOKEN = [System.Net.NetworkCredential]::new('',
         ((Get-Content $TokenFile -Raw).Trim() | ConvertTo-SecureString)).Password
 }
+$CliStarted = Get-Date
 try {
 # auth status exits non-zero when signed out, so read its JSON, not its code.
 $Auth = try { & claude auth status 2>$null | Out-String | ConvertFrom-Json } catch { $null }
 if (-not $Auth -or -not $Auth.loggedIn) {
-    throw 'The claude CLI is not signed in (or the saved bug-hunt token is invalid). Run Set-BugHuntToken (.github/scripts/set-bug-hunt-token.ps1), then retry.'
-}
+    $Fallback = 'not-signed-in', 'The claude CLI is not signed in (or the saved bug-hunt token is invalid); Set-BugHuntToken (.github/scripts/set-bug-hunt-token.ps1) fixes that.'
+} else {
 
 $Schema = @'
 {"type":"object","additionalProperties":false,"required":["findings","coverage"],
@@ -277,7 +366,9 @@ $Schema = @'
 $Started = Get-Date
 Push-Location $RunDir
 try {
-    $Raw = $Packet | & claude -p `
+    # stderr goes to a file so an account failure said only there is still
+    # classified; the child scope keeps -WhatIf from skipping that redirect.
+    $Raw = & { $WhatIfPreference = $false; $Packet | & claude -p `
         --model $Model --effort $Effort `
         --system-prompt-file $Skill `
         --tools 'Read,Grep,Glob' --allowedTools 'Read,Grep,Glob' `
@@ -285,19 +376,53 @@ try {
         --strict-mcp-config --setting-sources '' `
         --no-session-persistence `
         --json-schema $Schema `
-        --output-format json
+        --output-format json 2> $ErrFile }
     $ExitCode = $LASTEXITCODE
 } finally {
     Pop-Location
 }
-} finally {
-    Remove-Item Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue
 }
-$Raw = $Raw | Out-String
-[System.IO.File]::WriteAllText((Join-Path $RunDir 'raw.json'), $Raw, $Utf8)
-$Run = $Raw | ConvertFrom-Json
-if ($ExitCode -ne 0 -or $Run.is_error) {
-    throw "Review session failed: $($Run.result). Raw output in $RunDir\raw.json."
+} finally {
+    Remove-Item Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue -WhatIf:$false
+    # A claude call that exits fast, auth status included, can leave the git
+    # it spawned suspended for good, holding this script's inherited output
+    # open so the caller never sees it end. Stop only those: git started since
+    # the first claude call, every thread suspended, with the CLI's own flags,
+    # once its parent is gone. A helper the CLI leaves can spawn one about 2 s
+    # after claude returns, so keep sweeping a while; seconds are nothing next
+    # to a real review.
+    $Settle = (Get-Date).AddSeconds(5)
+    $Until = (Get-Date).AddSeconds(15)
+    do {
+        $Stuck = @(Get-CimInstance Win32_Process -Filter "Name='git.exe'" | Where-Object {
+            $_.CreationDate -ge $CliStarted -and $_.CommandLine -match 'protocol\.ext\.allow=never' -and
+            -not ((Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue).Threads | Where-Object { $_.WaitReason -ne 'Suspended' })
+        })
+        $Orphans = @($Stuck | Where-Object { -not (Get-Process -Id $_.ParentProcessId -ErrorAction SilentlyContinue) })
+        $Orphans | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -WhatIf:$false -ErrorAction SilentlyContinue }
+        $Waiting = $Stuck.Count -gt $Orphans.Count -or (Get-Date) -lt $Settle
+        if ($Waiting) { Start-Sleep -Milliseconds 500 }
+    } while ($Waiting -and (Get-Date) -lt $Until)
+}
+}
+if (-not $Fallback) {
+    $Raw = $Raw | Out-String
+    [System.IO.File]::WriteAllText((Join-Path $RunDir 'raw.json'), $Raw, $Utf8)
+    # An account failure can come back as plain text rather than JSON.
+    $Run = try { $Raw | ConvertFrom-Json } catch { $null }
+    $IsError = $null -eq $Run -or ($Run.PSObject.Properties['is_error'] -and $Run.is_error)
+    if ($ExitCode -ne 0 -or $IsError) {
+        $Said = if ($Run -and $Run.PSObject.Properties['result']) { $Run.result } else { $Raw }
+        $Message = ("$Said " + (Get-Content $ErrFile -Raw -ErrorAction SilentlyContinue)).Trim()
+        $Reason = Get-FallbackReason $Message
+        if (-not $Reason) { throw "Review session failed: $Message Raw output in $RunDir\raw.json." }
+        $Fallback = $Reason, $Message
+    }
+}
+if ($Fallback) {
+    if ($Engine -eq 'claude') { throw "$($Fallback[1]) (-Engine claude: no Codex fallback.)" }
+    Invoke-CodexFallback $Fallback[0] $Fallback[1]
+    return
 }
 
 $Review = if ($Run.PSObject.Properties['structured_output'] -and $Run.structured_output) {
@@ -308,6 +433,7 @@ $Review = if ($Run.PSObject.Properties['structured_output'] -and $Run.structured
 
 $Result = @{
     status   = 'reviewed'
+    engine   = 'claude'
     head     = $Head
     level    = $Level
     score    = $Score

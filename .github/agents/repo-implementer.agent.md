@@ -335,8 +335,8 @@ checked out:
 
 Run it in the background; it prints one JSON object when done. It answers
 `no-code` on a doc- or process-only diff, refuses a packet over 160 KB (split
-with `-Path`), and needs the `claude` CLI signed in — if it is not, that is
-dazewell's one-time `claude auth login`, so ask. It picks model and effort from
+with `-Path`). If `claude` cannot run it requests Codex instead
+(`codex-requested`); never ask dazewell to sign in. It picks model and effort from
 the risk of the changed lines, not their count; override with `-Level` only
 when dazewell asks.
 
@@ -356,8 +356,8 @@ opens no GitHub threads, so each finding's disposition (fixed in `<sha>`, or
 declined and why) goes in the handback's Review line.
 
 **Then request Codex's review**, once the bug hunt has answered (`no-code`
-included) and its fixes are pushed — or straight away if the hunt cannot run:
-CLI signed out, usage exhausted, the session failed.
+included) and its fixes are pushed. A hunt that fell back already requested
+it; one that failed for another reason means request it straight away.
 
 ```powershell
 .\.github\scripts\request-codex-review.ps1 -PullRequest <n> [-Instructions '<focus>']
