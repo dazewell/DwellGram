@@ -443,6 +443,8 @@ A fast, free voice-to-text option that runs Whisper on Groq. Audio uploads have 
 
 ### On-device transcription provider <!-- #on-device-transcription -->
 
+Transcribe voice and round video messages offline with Telegram's speech models, free and private. Pick On-device under Voice-to-Text Conversion › Provider, or from Retry with…. Without Premium, Auto uses it when no cloud key is set, and a cloud provider you pick always wins over it. Secret chats always transcribe on the device.
+
 ### Retry or switch a transcription provider <!-- #transcribe-retry -->
 
 If multiple providers are configured, the Retry option on a transcription becomes "Retry with…". You can also long-press the transcription button on a voice or round video message to stop a running attempt and open the provider list.
