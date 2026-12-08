@@ -57,6 +57,12 @@ public final class RecordControlsColumn {
     public static final int PAUSE = 0;
     public static final int ONCE = 1;
     private final BlurredBackgroundDrawable[] chipGlass = new BlurredBackgroundDrawable[2];
+    // The chips' glyphs come from three icon sets and drew 12 (pause), 14 (compact toggle), 21 ("(1)"'s ring) and
+    // 24 dp (flip) across, which read as four sizes. These bring pause, the flip and the toggle to the ring's optical
+    // size, set by eye: solid bars weigh more than a thin ring and the toggle's corner brackets less, so not equal dp.
+    public static final float PAUSE_GLYPH_SCALE = 15f / 12f; // ControlsView's 12dp pause bars, once morphed from the lock
+    // the drawable's own box, padding included: the flip's ink fills it (stock or Solar), the toggle's is 14 of its 24
+    public static final float FLIP_GLYPH_DP = 21, TOGGLE_GLYPH_DP = 30;
 
     private final View column;
     private final Host host;
@@ -220,6 +226,16 @@ public final class RecordControlsColumn {
         if (glass != null) {
             glass.setBounds((int) shape.left, (int) shape.top, (int) shape.right, (int) shape.bottom);
             glass.draw(canvas);
+        }
+    }
+
+    // From a chip ImageView's onDraw, between a save before it and a restore after super's: its drawable comes out
+    // boxDp wide whatever its intrinsic size. The glass behind is drawn before onDraw, so only the glyph scales.
+    public static void sizeGlyph(Canvas canvas, android.widget.ImageView view, float boxDp) {
+        final android.graphics.drawable.Drawable glyph = view.getDrawable();
+        if (glyph != null && glyph.getIntrinsicWidth() > 0) {
+            final float k = AndroidUtilities.dp(boxDp) / (float) glyph.getIntrinsicWidth();
+            canvas.scale(k, k, view.getWidth() / 2f, view.getHeight() / 2f);
         }
     }
 

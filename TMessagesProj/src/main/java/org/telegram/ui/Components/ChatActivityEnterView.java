@@ -2229,6 +2229,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             final float keyholeT = Utilities.clamp(morph / 0.4f, 1f, 0f);
             final float splitT = CubicBezierInterpolator.EASE_OUT.getInterpolation(Utilities.clamp((morph - 0.3f) / 0.7f, 1f, 0f));
             final float shackleAlpha = 1f - Utilities.clamp((morph - 0.15f) / 0.7f, 1f, 0f);
+            final float pauseGrow = lerp(1f, com.dazewell.gram.videonote.RecordControlsColumn.PAUSE_GLYPH_SCALE, morph); // NagramX: the 12dp bars read small beside the column's other glyphs; the lock keeps its size
+            canvas.scale(pauseGrow, pauseGrow, locCx, locCy);
             if (morph < 1f && shackleAlpha > 0f) {
                 AndroidUtilities.rectTmp.set(0, 0, dpf2(8), dpf2(8));
                 canvas.save();

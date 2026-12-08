@@ -2,6 +2,7 @@ package com.dazewell.gram.ui;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
@@ -68,6 +69,14 @@ public class InstantZoomControlView extends FrameLayout {
                     return false; // scaled away with the column, but a scale-0 view still takes a touch on its bounds
                 }
                 return super.onTouchEvent(event);
+            }
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                canvas.save();
+                RecordControlsColumn.sizeGlyph(canvas, this, RecordControlsColumn.FLIP_GLYPH_DP);
+                super.onDraw(canvas);
+                canvas.restore();
             }
         };
         flip.setScaleType(ImageView.ScaleType.CENTER);

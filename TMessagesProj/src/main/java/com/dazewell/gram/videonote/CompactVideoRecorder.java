@@ -5,6 +5,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -137,6 +138,14 @@ public final class CompactVideoRecorder {
                     return false; // scaled away with the column, but a scale-0 view still takes a touch on its bounds
                 }
                 return super.onTouchEvent(event);
+            }
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                canvas.save();
+                RecordControlsColumn.sizeGlyph(canvas, this, RecordControlsColumn.TOGGLE_GLYPH_DP);
+                super.onDraw(canvas);
+                canvas.restore();
             }
         };
         toggle.setScaleType(ImageView.ScaleType.CENTER);
