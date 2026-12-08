@@ -2166,7 +2166,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             rectF.set(cx - dpf2(22), lockY + pauseDy, cx + dpf2(22), lockY + pauseDy + lockSize);
 
             if (useGlassDesign) { // [DICTATION] floating-pill style that reads over light bubbles too
-                drawFloatPill(canvas, rectF, com.dazewell.gram.videonote.RecordControlsColumn.chipRadius(rectF.width()), 0, 0, 0, 1f); // NagramX: the record column's one shape, so pause matches the round video buttons above it (13.4.4 drew dpf2(18))
+                recordColumn.drawChip(canvas, rectF, com.dazewell.gram.videonote.RecordControlsColumn.PAUSE); // NagramX: the record column's one look, so pause matches the round video buttons above it (13.4.4 drew drawFloatPill)
             } else if (lockBackgroundDrawable != null){
                 lockBackgroundDrawable.setBounds(
                         (int) (rectF.left - dpf2(3)), (int) (rectF.top - dpf2(3)),
@@ -2329,7 +2329,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 canvas.scale(s2, s2, rectF.centerX(), rectF.centerY());
 
                 if (useGlassDesign) { // [DICTATION]
-                    drawFloatPill(canvas, rectF, com.dazewell.gram.videonote.RecordControlsColumn.chipRadius(rectF.width()), 0, 0, 0, 1f, floatGlass(1)); // NagramX: the record column's one shape, as pause
+                    recordColumn.drawChip(canvas, rectF, com.dazewell.gram.videonote.RecordControlsColumn.ONCE); // NagramX: the record column's one look, as pause
                 } else if (periodBackgroundDrawable != null) {
                     periodBackgroundDrawable.setBounds(
                         (int) (rectF.left - dpf2(3)), (int) (rectF.top - dpf2(3)),
@@ -2729,7 +2729,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             periodBackgroundDrawable = factory.create(this, colorProvider);
             periodBackgroundDrawable.setRadius(dp(22));
             periodBackgroundDrawable.setPadding(dp(3));
-            soundChip.setGlassBackground(factory.create(this, colorProvider)); // NagramX (#video-hold-send)
+            soundChip.setGlassBackground(com.dazewell.gram.videonote.RecordControlsColumn.chipGlass(factory, this, colorProvider)); // NagramX (#video-hold-send)
+            recordColumn.setGlass(factory, colorProvider); // NagramX: pause and "(1)" wear the recorder buttons' glass
 
             tabsBackgroundDrawable = factory.create(this, colorProvider);
             tabsBackgroundDrawable.setRadius(dp(18));
@@ -2900,6 +2901,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 vidDrawable.setColorFilter(new PorterDuffColorFilter(lockIconColor, PorterDuff.Mode.SRC_IN));
             }
             soundChip.updateColors(getThemedColor(useGlassDesign ? Theme.key_glass_defaultIcon : Theme.key_chat_messagePanelVoiceLock)); // NagramX (#video-hold-send)
+            recordColumn.updateColors(); // NagramX: pause and "(1)" glass
         }
 
         private int lastTooltipArrowColor, lastLockIconColor;

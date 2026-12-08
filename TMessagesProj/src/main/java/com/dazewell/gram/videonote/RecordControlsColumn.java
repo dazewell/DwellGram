@@ -1,5 +1,7 @@
 package com.dazewell.gram.videonote;
 
+import android.graphics.Canvas;
+import android.graphics.RectF;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,6 +15,9 @@ import org.telegram.ui.Components.ChatActivityEnterView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.InstantCameraView;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 
 /**
  * The composer's record controls column on the right: pause, the view-once "(1)" above it where the chat offers
@@ -46,6 +51,12 @@ public final class RecordControlsColumn {
     // a member scaled below this is not there for a touch; the flip's press scale is 0.9
     private static final float SHOWN = 0.01f;
     private static final float EPSILON = 0.01f;
+    // a chip's size, ControlsView's locked pause included
+    private static final int CHIP_DP = 44;
+    // ControlsView's chips this draws for it
+    public static final int PAUSE = 0;
+    public static final int ONCE = 1;
+    private final BlurredBackgroundDrawable[] chipGlass = new BlurredBackgroundDrawable[2];
 
     private final View column;
     private final Host host;
@@ -173,6 +184,43 @@ public final class RecordControlsColumn {
      */
     public static float chipRadius(float width) {
         return width / 2f;
+    }
+
+    /**
+     * The glass every chip in the column wears. ChatActivity hands the recorder the same factory and colours as
+     * ControlsView (the recording button colours), so the recorder's buttons and ControlsView's own come out alike.
+     * 13.4.4 drew pause and "(1)" with a tinted, rimmed pill of its own instead, which is why they stood out.
+     */
+    public static BlurredBackgroundDrawable chipGlass(BlurredBackgroundDrawableViewFactory factory, View owner, BlurredBackgroundColorProvider colors) {
+        final BlurredBackgroundDrawable glass = factory.create(owner, colors);
+        glass.setRadius(chipRadius(AndroidUtilities.dp(CHIP_DP)));
+        return glass;
+    }
+
+    // ControlsView's glass, once, when the chat gets its glass design
+    public void setGlass(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundColorProvider colors) {
+        for (int chip = 0; chip < chipGlass.length; chip++) {
+            if (chipGlass[chip] == null) {
+                chipGlass[chip] = chipGlass(factory, column, colors);
+            }
+        }
+    }
+
+    public void updateColors() {
+        for (BlurredBackgroundDrawable glass : chipGlass) {
+            if (glass != null) {
+                glass.updateColors();
+            }
+        }
+    }
+
+    // ControlsView's PAUSE (the lock it grows from too) or ONCE chip, behind shape
+    public void drawChip(Canvas canvas, RectF shape, int chip) {
+        final BlurredBackgroundDrawable glass = chipGlass[chip];
+        if (glass != null) {
+            glass.setBounds((int) shape.left, (int) shape.top, (int) shape.right, (int) shape.bottom);
+            glass.draw(canvas);
+        }
     }
 
     public static boolean shown(View member) {
