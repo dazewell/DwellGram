@@ -3426,13 +3426,13 @@ stopped loading. The version passed now folds the layer in, `buildVersion() * 10
 
 ## Upstream's on-device transcription runs ahead of our providers
 
-`TranscribeButton.transcribePressed` asks `useLocal()` (`TranscribeButton.java:773`) before it ever reaches our
-`TranscribeHelper.useTranscribeAI()` branch (`:789`), and upstream's own rule makes local the answer for every
+`TranscribeButton.transcribePressed` asks `useLocal()` (`TranscribeButton.java:774`) before it ever reaches our
+`TranscribeHelper.useTranscribeAI()` branch (`:790`), and upstream's own rule makes local the answer for every
 non-Premium account (`DictationAsr.isLocalTranscription`, `DictationAsr.java:407`). After the 13.4.4 sync that silently
 replaced Groq, Gemini and the rest with the on-device model. The decision now goes through
-`OnDeviceTranscribe.wantsLocal` (`TranscribeButton.java:1161`), so our provider setting decides. `useLocal()` also gates
+`OnDeviceTranscribe.wantsLocal` (`TranscribeButton.java:1169`), so our provider setting decides. `useLocal()` also gates
 the button itself: a secret chat shows no transcribe button unless it goes local (`ChatMessageCell.java:11450`), so
-secret chats stay on the device whatever the provider. The local path never reads our captions-only flag and always
-opens the text bubble (`TranscribeButton.java:1329`, `:1343`).
+secret chats stay on the device whatever the provider, retries included (`startAiTranscription`). The local path never reads our captions-only flag and always
+opens the text bubble (`TranscribeButton.java:1337`, `:1351`).
 
 *(Established 2026-12-08, `#on-device-transcription`.)*
