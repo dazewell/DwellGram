@@ -689,6 +689,7 @@ public class TranscribeButton {
             return;
         }
         int account = messageObject.currentAccount;
+        stopLocal(messageObject); // an on-device pass too, else it keeps running if the picker is dismissed
         transcribeActiveRequestId.remove(reqInfoHash(messageObject));
         transcribeOperationsByDialogPosition.remove((Integer) reqInfoHash(messageObject));
         transcribeOperationsById.remove(messageObject.messageOwner.voiceTranscriptionId);
