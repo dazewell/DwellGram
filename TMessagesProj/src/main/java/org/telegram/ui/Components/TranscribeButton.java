@@ -952,7 +952,8 @@ public class TranscribeButton {
         // NagramX: a running on-device pass would otherwise finish over this retry's result
         stopLocal(messageObject);
         final int resolved = provider != null ? provider : TranscribeHelper.getEffectiveProvider(account);
-        if (resolved == TranscribeHelper.TRANSCRIBE_ON_DEVICE && useLocal(messageObject)) {
+        // NagramX: a secret chat's audio never goes to a cloud provider, retry or not
+        if ((resolved == TranscribeHelper.TRANSCRIBE_ON_DEVICE || isSecret(messageObject)) && useLocal(messageObject)) {
             // NagramX: before the path check, since the local path downloads the file itself
             transcribeActiveRequestId.remove(reqInfoHash(messageObject));
             final org.telegram.ui.Dictation.DictationAsr.Route route = org.telegram.ui.Dictation.DictationAsr.route(
@@ -964,6 +965,9 @@ public class TranscribeButton {
                 NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, messageObject);
                 NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateTranscriptionLock);
             }
+            return;
+        } else if (isSecret(messageObject)) {
+            localFailed(messageObject);
             return;
         }
 
@@ -1025,7 +1029,10 @@ public class TranscribeButton {
         }
         // NagramX: picking a provider here pins it as the new default, same as choosing it in settings,
         // so the next plain retry (and the "current" marker in the picker) follows the last one you used.
-        NaConfig.INSTANCE.getTranscribeProvider().setConfigInt(provider);
+        // Not from a secret chat, which runs on the device whatever was picked.
+        if (!isSecret(messageObject)) {
+            NaConfig.INSTANCE.getTranscribeProvider().setConfigInt(provider);
+        }
         closeVoiceTranscriptionIfOpen(messageObject);
         startAiTranscription(messageObject, provider);
     }
