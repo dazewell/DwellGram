@@ -287,6 +287,8 @@
     <string name="TranscribeProviderGroqModelFast">Faster (whisper-large-v3-turbo)</string>
     <string name="TranscribeProviderGroqLanguage">Language</string>
     <string name="GroqApiKeyNotSet">Add a Groq API key in Voice to Text settings to transcribe.</string>
+    <string name="TranscribeProviderOnDevice">On-device</string>
+    <string name="TranscribeOnDeviceUnavailable">On-device transcription can\'t take this message. Telegram may not have sent the speech models yet, or the message is too long. Try another provider.</string>
     <string name="GroqAudioTooLarge">Audio is too large for Groq (25 MB max). Try a shorter message or another provider.</string>
     <string name="GroqApiKeyDialog">Free, fast Whisper transcription with strong Russian support. Groq says it won\'t use your audio to train models and keeps requests only briefly for abuse monitoring.\n**How to obtain?**\n</string>
     <string name="GeminiNotSupport">Gemini is not supported on this device.</string>

@@ -94,6 +94,10 @@ public class VideoCaptionsHelper {
         if (hasFinalText(messageObject)) {
             return true;
         }
+        // The on-device path always opens the text bubble, so it can't make captions only.
+        if (org.telegram.ui.Components.TranscribeButton.useLocal(messageObject)) {
+            return false;
+        }
         return UserConfig.getInstance(account).isPremium() || TranscribeHelper.useTranscribeAI(account);
     }
 

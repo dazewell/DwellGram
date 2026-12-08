@@ -63,6 +63,8 @@ public class TranscribeHelper {
     public static final int TRANSCRIBE_GEMINI = 3;
     public static final int TRANSCRIBE_OPENAI = 4;
     public static final int TRANSCRIBE_GROQ = 5;
+    // Upstream's on-device model; routed in TranscribeButton, never through sendTimedRequest.
+    public static final int TRANSCRIBE_ON_DEVICE = 6;
     // These ints are stored as-is and map 1:1 to the provider select box order in
     // NekoChatSettingsActivity (index 1 is the Premium placeholder). Only append new providers.
     private static final String GROQ_TRANSCRIBE_ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions";
@@ -101,7 +103,7 @@ public class TranscribeHelper {
 
     public static boolean useTranscribeAI(int account) {
         int provider = NaConfig.INSTANCE.getTranscribeProvider().Int();
-        return provider == TRANSCRIBE_WORKERSAI || provider == TRANSCRIBE_GEMINI || provider == TRANSCRIBE_OPENAI || provider == TRANSCRIBE_GROQ ||
+        return provider == TRANSCRIBE_WORKERSAI || provider == TRANSCRIBE_GEMINI || provider == TRANSCRIBE_OPENAI || provider == TRANSCRIBE_GROQ || provider == TRANSCRIBE_ON_DEVICE ||
                 (!UserConfig.getInstance(account).isPremium() && provider == TRANSCRIBE_AUTO);
     }
 
@@ -520,6 +522,11 @@ public class TranscribeHelper {
             case TRANSCRIBE_GROQ:
                 requestGroq(path, video, callback);
                 break;
+            case TRANSCRIBE_ON_DEVICE:
+                // Only reached when the device can't take it (no models yet, not allowed, too long).
+                // An explicit on-device choice must never fall back to a cloud provider.
+                callback.accept(null, new Exception(getString(R.string.TranscribeOnDeviceUnavailable)));
+                break;
             default:
                 requestWorkersAi(path, video, callback);
         }
@@ -547,12 +554,15 @@ public class TranscribeHelper {
         }
     }
 
-    public static List<Integer> getConfiguredProviders() {
+    public static List<Integer> getConfiguredProviders(int account) {
         List<Integer> providers = new ArrayList<>();
         for (int provider : new int[]{TRANSCRIBE_WORKERSAI, TRANSCRIBE_GEMINI, TRANSCRIBE_OPENAI, TRANSCRIBE_GROQ}) {
             if (isProviderConfigured(provider)) {
                 providers.add(provider);
             }
+        }
+        if (com.dazewell.gram.transcribe.OnDeviceTranscribe.isAvailable(account)) {
+            providers.add(TRANSCRIBE_ON_DEVICE);
         }
         return providers;
     }
@@ -567,6 +577,8 @@ public class TranscribeHelper {
                 return getString(R.string.TranscribeProviderOpenAI);
             case TRANSCRIBE_GROQ:
                 return getString(R.string.TranscribeProviderGroq);
+            case TRANSCRIBE_ON_DEVICE:
+                return getString(R.string.TranscribeProviderOnDevice);
             default:
                 return "";
         }
@@ -574,10 +586,14 @@ public class TranscribeHelper {
 
     // The concrete provider a default retry would hit right now, mirroring the Auto fallback in
     // sendRequest so the "Retry with" picker can flag which entry is the current one.
-    public static int getEffectiveProvider() {
+    public static int getEffectiveProvider(int account) {
         int provider = NaConfig.INSTANCE.getTranscribeProvider().Int();
         if (provider != TRANSCRIBE_AUTO) {
             return provider;
+        }
+        if (!UserConfig.getInstance(account).isPremium() && !com.dazewell.gram.transcribe.OnDeviceTranscribe.autoUsesCloud()
+                && com.dazewell.gram.transcribe.OnDeviceTranscribe.isAvailable(account)) {
+            return TRANSCRIBE_ON_DEVICE;
         }
         if (!TextUtils.isEmpty(NaConfig.INSTANCE.getTranscribeProviderGeminiApiKey().String()) ||
                 !TextUtils.isEmpty(NaConfig.INSTANCE.getLlmProviderGeminiKey().String())) {

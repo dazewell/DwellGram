@@ -689,6 +689,7 @@ public class TranscribeButton {
             return;
         }
         int account = messageObject.currentAccount;
+        stopLocal(messageObject); // an on-device pass too, else it keeps running if the picker is dismissed
         transcribeActiveRequestId.remove(reqInfoHash(messageObject));
         transcribeOperationsByDialogPosition.remove((Integer) reqInfoHash(messageObject));
         transcribeOperationsById.remove(messageObject.messageOwner.voiceTranscriptionId);
@@ -819,7 +820,8 @@ public class TranscribeButton {
                             messageObject.messageOwner.voiceTranscriptionFinal = true;
 
                             MessagesStorage.getInstance(account).updateMessageVoiceTranscription(dialogId, messageId, text, messageObject.messageOwner);
-                            AndroidUtilities.runOnUIThread(() -> finishTranscription(messageObject, id, text), Math.max(0, minDuration - duration));
+                            // NagramX: re-checked when it runs, since a switch to on-device may have voided it meanwhile
+                            AndroidUtilities.runOnUIThread(() -> { if (isActiveRequest(messageObject, id)) finishTranscription(messageObject, id, text); }, Math.max(0, minDuration - duration));
                         } else {
                             transcribeActiveRequestId.remove(reqInfoHash(messageObject));
                             AndroidUtilities.runOnUIThread(() -> {
@@ -949,6 +951,28 @@ public class TranscribeButton {
         long dialogId = DialogObject.getPeerDialogId(peer);
         int messageId = messageObject.messageOwner.id;
 
+        // NagramX: a running on-device pass would otherwise finish over this retry's result
+        stopLocal(messageObject);
+        final int resolved = provider != null ? provider : TranscribeHelper.getEffectiveProvider(account);
+        // NagramX: a secret chat's audio never goes to a cloud provider, retry or not
+        if ((resolved == TranscribeHelper.TRANSCRIBE_ON_DEVICE || isSecret(messageObject)) && useLocal(messageObject)) {
+            // NagramX: before the path check, since the local path downloads the file itself
+            transcribeActiveRequestId.remove(reqInfoHash(messageObject));
+            final org.telegram.ui.Dictation.DictationAsr.Route route = org.telegram.ui.Dictation.DictationAsr.route(
+                org.telegram.ui.Dictation.DictationLanguages.collectForFile(messageObject.getDialogId()));
+            if (route == null || org.telegram.ui.Dictation.DictationAsr.needsManualDownload(route.model)) {
+                localNeedsModel(messageObject, route != null ? route.first() : null);
+            } else {
+                transcribeLocally(messageObject, null);
+                NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, messageObject);
+                NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateTranscriptionLock);
+            }
+            return;
+        } else if (isSecret(messageObject)) {
+            localFailed(messageObject);
+            return;
+        }
+
         var path = MessageHelper.getPathToMessage(messageObject);
         if (path == null) {
             NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, messageObject);
@@ -983,7 +1007,8 @@ public class TranscribeButton {
                 messageObject.messageOwner.voiceTranscriptionFinal = true;
 
                 MessagesStorage.getInstance(account).updateMessageVoiceTranscription(dialogId, messageId, text, messageObject.messageOwner);
-                AndroidUtilities.runOnUIThread(() -> finishTranscription(messageObject, id, text), Math.max(0, minDuration - duration));
+                // NagramX: re-checked when it runs, since a switch to on-device may have voided it meanwhile
+                AndroidUtilities.runOnUIThread(() -> { if (isActiveRequest(messageObject, id)) finishTranscription(messageObject, id, text); }, Math.max(0, minDuration - duration));
             } else {
                 transcribeActiveRequestId.remove(reqInfoHash(messageObject));
                 AndroidUtilities.runOnUIThread(() -> {
@@ -1007,7 +1032,10 @@ public class TranscribeButton {
         }
         // NagramX: picking a provider here pins it as the new default, same as choosing it in settings,
         // so the next plain retry (and the "current" marker in the picker) follows the last one you used.
-        NaConfig.INSTANCE.getTranscribeProvider().setConfigInt(provider);
+        // Not from a secret chat, which runs on the device whatever was picked.
+        if (!isSecret(messageObject)) {
+            NaConfig.INSTANCE.getTranscribeProvider().setConfigInt(provider);
+        }
         closeVoiceTranscriptionIfOpen(messageObject);
         startAiTranscription(messageObject, provider);
     }
@@ -1139,8 +1167,8 @@ public class TranscribeButton {
     public static boolean useLocal(MessageObject messageObject) {
         if (messageObject == null || !messageObject.isVoice() && !messageObject.isRoundVideo()) return false;
         // a secret chat's messages aren't on the server: on the device whatever the setting says, or not at all
-        final boolean local = isSecret(messageObject)
-            || org.telegram.ui.Dictation.DictationAsr.isLocalTranscription(messageObject.currentAccount);
+        // NagramX: our provider setting decides, so a chosen cloud provider isn't preempted by the device
+        final boolean local = com.dazewell.gram.transcribe.OnDeviceTranscribe.wantsLocal(messageObject.currentAccount, isSecret(messageObject));
         return local && org.telegram.ui.Dictation.DictationAsr.isLocalTranscriptionAvailable(messageObject.currentAccount)
             && org.telegram.ui.Dictation.DictationAsr.fitsLocalTranscription(messageObject.getDuration());
     }
@@ -1202,6 +1230,7 @@ public class TranscribeButton {
         if (transcribeOperationsByDialogPosition != null && transcribeOperationsByDialogPosition.remove(key) != null) {
             cloudAbandoned.add(key); // its reply, if it's still on its way (else this stays until the next request)
         }
+        transcribeActiveRequestId.remove(key); // NagramX: so a late reply from one of our providers is dropped too
         if (transcribeOperationsById != null && owner.voiceTranscriptionId != 0) {
             transcribeOperationsById.remove(owner.voiceTranscriptionId);
         }
