@@ -22418,7 +22418,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     canvas.restore();
                     Paint dimPaint = getThemedPaint(Theme.key_paint_chatTimeBackground);
                     int oldAlpha2 = dimPaint.getAlpha();
-                    dimPaint.setAlpha((int) (oldAlpha2 * controlsAlpha * .4f));
+                    // NagramX: a light time pill (Extera/Gboard Light) only lightens the dark spoiler at .4, leaving its dark text unreadable; nearly opaque restores the pill
+                    dimPaint.setAlpha((int) Math.min(255, oldAlpha2 * controlsAlpha * (ColorUtils.calculateLuminance(dimPaint.getColor()) > .5 ? 1.4f : .4f)));
                     canvas.drawRoundRect(rect, r, r, dimPaint);
                     dimPaint.setAlpha(oldAlpha2);
                 } else {
