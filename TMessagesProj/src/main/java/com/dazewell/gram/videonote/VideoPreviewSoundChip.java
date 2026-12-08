@@ -56,7 +56,6 @@ public final class VideoPreviewSoundChip {
 
     // The Liquid Glass background, made the same way as the host's other chips.
     public void setGlassBackground(BlurredBackgroundDrawable background) {
-        background.setRadius(dp(22));
         background.setPadding(dp(3));
         glassBackground = background;
     }
@@ -89,7 +88,7 @@ public final class VideoPreviewSoundChip {
         background.setBounds((int) (rect.left - dpf2(3)), (int) (rect.top - dpf2(3)), (int) (rect.right + dpf2(3)), (int) (rect.bottom + dpf2(3)));
         background.draw(canvas);
         if (glassBackground == null) {
-            canvas.drawRoundRect(rect, dpf2(22), dpf2(22), fill);
+            canvas.drawRoundRect(rect, RecordControlsColumn.chipRadius(rect.width()), RecordControlsColumn.chipRadius(rect.width()), fill);
         }
         final Drawable icon = h == null || h.isPreviewMuted() ? mutedIcon : unmutedIcon;
         final int cx = (int) rect.centerX(), cy = (int) rect.centerY();

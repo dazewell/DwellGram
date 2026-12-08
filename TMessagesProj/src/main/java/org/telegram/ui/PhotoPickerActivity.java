@@ -120,6 +120,7 @@ import tw.nekomimi.nekogram.translate.Translator;
 import tw.nekomimi.nekogram.translate.TranslatorKt;
 import tw.nekomimi.nekogram.utils.AlertUtil;
 import xyz.nextalone.nagram.NaConfig;
+import java.util.List;
 
 public class PhotoPickerActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 
@@ -844,9 +845,9 @@ public class PhotoPickerActivity extends BaseFragment implements NotificationCen
                 }
                 return;
             }
-            ArrayList<Object> arrayList;
+            List<Object> arrayList;
             if (selectedAlbum != null) {
-                arrayList = (ArrayList) selectedAlbum.photos;
+                arrayList = selectedAlbum.photosForViewer();
             } else {
                 arrayList = (ArrayList) searchResult;
             }

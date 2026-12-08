@@ -94,11 +94,11 @@ final class MessageImageTheme implements Theme.ResourcesProvider {
         // The accent's copy first: the theme-level one is synced only when the accent is applied
         // (ThemeInfo.setCurrentAccentId), so on a theme that is not showing it can be a stale accent's wallpaper.
         Theme.OverrideWallpaperInfo override = accent != null ? accent.overrideWallpaper : theme.overrideWallpaper;
-        File file = null;
+        String patternSlug = null; // upstream 13.4.4 loads the pattern by slug (WallpaperMaskStore), not from an accent file
         boolean motion = false;
         TLRPC.Document document = null;
         if (accent != null) {
-            file = accent.getPathToWallpaper();
+            patternSlug = accent.patternSlug;
             motion = accent.patternMotion;
             if (accent.info != null && accent.info.settings.size() > 0) {
                 TLRPC.ThemeSettings settings = accent.info.settings.get(0);
@@ -109,7 +109,7 @@ final class MessageImageTheme implements Theme.ResourcesProvider {
         }
         int intensity = override != null ? (int) (override.intensity * 100) : (int) (accent != null ? accent.patternIntensity * 100 : theme.patternIntensity);
         boolean defaultTheme = theme.firstAccentIsDefault && theme.currentAccentId == Theme.DEFALT_THEME_ACCENT_ID;
-        Theme.BackgroundDrawableSettings settings = Theme.createBackgroundDrawable(theme, override, colors, file, wallpaperLink, -1, intensity, 0, defaultTheme, false, false, motion, document, true);
+        Theme.BackgroundDrawableSettings settings = Theme.createBackgroundDrawable(theme, override, colors, patternSlug, wallpaperLink, -1, intensity, 0, defaultTheme, false, false, motion, document, true);
         return settings.themedWallpaper != null ? settings.themedWallpaper : settings.wallpaper;
     }
 

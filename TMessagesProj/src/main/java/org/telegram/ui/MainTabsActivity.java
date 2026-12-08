@@ -277,6 +277,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 viewPager != null ? viewPager.getPositionVisibility(0) : 1);
     }
 
+    /** The fade over the content behind the tabs; a menu's item lifted out of the content passes under it too. */
+    private static class FadeView extends View implements ItemOptions.ScrimOverlay {
+        FadeView(Context context) {
+            super(context);
+        }
+    }
+
     private boolean tabletLayout;
     public void updateLayout() {
 //        if (tabletLayout == AndroidUtilities.isTablet()) return;
@@ -493,7 +500,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         BlurredBackgroundDrawableViewFactory iBlur3FactoryFade = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
         iBlur3FactoryFade.setSourceRootView(viewPositionWatcher, contentView);
 
-        fadeView = new View(context);
+        fadeView = new FadeView(context);
         BlurredBackgroundWithFadeDrawable fadeDrawable = new BlurredBackgroundWithFadeDrawable(iBlur3FactoryFade.create(fadeView, null));
         fadeDrawable.setFadeHeight(dp(60), true);
         fadeView.setBackground(fadeDrawable);
@@ -963,6 +970,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         return null;
     }
 
+    /** [NEWS-PREVIEW] A tab (News) hides the tab bar while its preview stands over the blurred screen. */
+    public void setTabsVisibleByTab(boolean visible) {
+        animatorTabsVisible.setValue(visible, true);
+    }
+
     public DialogsActivity getDialogsActivity() {
         return dialogsActivity;
     }
@@ -1048,6 +1060,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         default void onParentScrollToTop() {
+
+        }
+
+        default void onParentTabAppear() {
 
         }
 

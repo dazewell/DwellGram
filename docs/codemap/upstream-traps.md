@@ -3408,3 +3408,18 @@ it (`MediaController.java:2017-2020`). Keep that close out of `cleanupPlayer`: `
 PiP across a `notify=false` cleanup.
 
 *(Established 2026-12-06, `#pip-orphan-fix`, code-read and architect review, PR 705.)*
+
+Upstream 13.4.4 removed `PipRoundVideoView` for `RoundVideoPip`; the `removeAllMessagesFromDialog` close now calls
+`closeRoundPip()` (`MediaController.java:1962`), still outside `cleanupPlayer`. *(2026-12-08, PR 707.)*
+
+## A layer bump without a versionCode bump never reaches the server
+
+tgnet sends `initConnection` wrapped in `invokeWithLayer` only while a datacenter's stored `lastInitVersion` differs
+from the version Java passes to `native_init` (`Request.cpp:80`, `ConnectionsManager.cpp:2696`). Upstream bumps
+`versionCode` every release; this fork keeps `verCode` fixed (`TMessagesProj/build.gradle:41`) so a newer build installs
+over or under an older one. After a sync that raised `TLRPC.LAYER`, the server kept answering at the old layer: every
+`updates.getDifference` failed to parse (`can't parse magic f49ca0`), so the header stuck on "Updating" and patterns
+stopped loading. The version passed now folds the layer in, `buildVersion() * 1000 + LAYER`
+(`ConnectionsManager.java:296`), so any layer change, upgrade or rollback, re-declares it.
+
+*(Established 2026-12-08, `#infra`, device logs on 13.4.4, PR 707.)*

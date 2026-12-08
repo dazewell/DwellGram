@@ -189,9 +189,7 @@ public class InstantZoomControlView extends FrameLayout {
             return;
         }
         glass = true;
-        final BlurredBackgroundDrawable flipGlass = factory.create(flip, colorProvider);
-        flipGlass.setRadius(AndroidUtilities.dp(FLIP_DP / 2f));
-        flip.setBackground(flipGlass);
+        flip.setBackground(com.dazewell.gram.videonote.RecordControlsColumn.chipGlass(factory, flip, colorProvider));
         final BlurredBackgroundDrawable rowGlass = factory.create(zoom, colorProvider);
         rowGlass.setRadius(AndroidUtilities.dp(20));
         zoom.setRowBackground(rowGlass);

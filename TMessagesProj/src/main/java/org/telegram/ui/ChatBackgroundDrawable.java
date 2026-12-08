@@ -29,7 +29,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.EmojiThemes;
 import org.telegram.ui.Components.BackgroundGradientDrawable;
-import org.telegram.ui.Components.MotionBackgroundDrawable;
+import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 
 import java.util.ArrayList;
 import java.util.Objects;
@@ -100,7 +100,7 @@ public class ChatBackgroundDrawable extends Drawable {
             dimAmount = wallpaper.settings.intensity / 100f;
            // imageReceiver.setColorFilter(new PorterDuffColorFilter(ColorUtils.setAlphaComponent(Color.BLACK, (int) (dimAmount * 255)), PorterDuff.Mode.DARKEN));
         }
-        if ((isPattern || wallPaper.document == null) && wallPaper.settings != null && wallPaper.settings.second_background_color != 0 && wallPaper.settings.third_background_color != 0) {
+        if ((isPattern || wallPaper.document == null) && wallPaper.settings != null && wallPaper.settings.background_color != 0) {
             motionBackgroundDrawable = new MotionBackgroundDrawable();
             motionBackgroundDrawable.setColors(
                     wallPaper.settings.background_color,
@@ -108,18 +108,21 @@ public class ChatBackgroundDrawable extends Drawable {
                     wallPaper.settings.third_background_color,
                     wallPaper.settings.fourth_background_color
             );
-            EmojiThemes.loadWallpaperImage(UserConfig.selectedAccount, wallPaper.id, wallPaper, result -> {
-                motionBackgroundDrawable.setPatternBitmap(wallPaper.settings.intensity, result.bitmap);
-                if (parent != null) {
-                    parent.invalidate();
-                }
-                // NagramX: setPatternBitmap posts no invalidation of its own and parent.invalidate() only
-                // redraws this wallpaper view. Cells drawing the same MotionBackgroundDrawable instance
-                // (chat list rows, the message-enter transition container) don't observe it directly, so
-                // post invalidateMotionBackground to have them repaint once the pattern has decoded — see
-                // ChatActivity#didReceivedNotification2.
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.invalidateMotionBackground);
-            });
+            if (wallPaper.document != null) {
+                EmojiThemes.loadWallpaperImage(UserConfig.selectedAccount, wallPaper.id, wallPaper, result -> {
+                    motionBackgroundDrawable.setPatternBitmap(wallPaper.settings.intensity, result.bitmap);
+                    motionBackgroundDrawable.setPatternColorFilter(motionBackgroundDrawable.getPatternColor());
+                    if (parent != null) {
+                        parent.invalidate();
+                    }
+                    // NagramX: setPatternBitmap posts no invalidation of its own and parent.invalidate() only
+                    // redraws this wallpaper view. Cells drawing the same MotionBackgroundDrawable instance
+                    // (chat list rows, the message-enter transition container) don't observe it directly, so
+                    // post invalidateMotionBackground to have them repaint once the pattern has decoded — see
+                    // ChatActivity#didReceivedNotification2.
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.invalidateMotionBackground);
+                });
+            }
         } else {
             String imageFilter;
             int w = Math.min(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y);

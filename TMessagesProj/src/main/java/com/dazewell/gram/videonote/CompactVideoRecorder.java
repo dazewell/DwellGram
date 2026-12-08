@@ -221,9 +221,8 @@ public final class CompactVideoRecorder {
             return;
         }
         glass = true;
-        final org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable drawable = factory.create(toggle, colorProvider);
+        final org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable drawable = RecordControlsColumn.chipGlass(factory, toggle, colorProvider);
         drawable.setPadding(dp(INSET_DP));
-        drawable.setRadius(dp(FLIP_DP / 2f));
         toggle.setBackground(drawable);
     }
 

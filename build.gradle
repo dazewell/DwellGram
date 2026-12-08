@@ -24,8 +24,8 @@ subprojects {
                     sourceCompatibility = JavaVersion.VERSION_21
                     targetCompatibility = JavaVersion.VERSION_21
 
-                    // NagramX: the media submodule declares no desugaring dependency
-                    coreLibraryDesugaringEnabled = !project.projectDir.absolutePath.replace('\\', '/').contains('/TMessagesProj_Modules/media/')
+                    // NagramX: the media submodule and upstream's webrtc module declare no desugaring dependency
+                    coreLibraryDesugaringEnabled = !project.projectDir.absolutePath.replace('\\', '/').contains('/TMessagesProj_Modules/')
                 }
 
                 // NagramX: with android.builtInKotlin off, only projects that apply a Kotlin plugin have this extension

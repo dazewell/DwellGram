@@ -23,7 +23,7 @@ import xyz.nextalone.nagram.NaConfig;
  * Off unless the user turns it on, and refused in two places that do not depend on each other:
  *
  * <ul>
- * <li>The OS. {@code WidgetEngineService}, the isolated process every widget script runs in, ships disabled in the
+ * <li>The OS. {@code WidgetEngineService} and its zygote-forked {@code Forked} variant, the isolated processes every widget script runs in, ship disabled in the
  * manifest. Android will not bind or start a disabled component, so with the switch off no widget code can run
  * even if a Java path forgets to check.
  * <li>Upstream's own kill switch. {@code WidgetSandboxSession.disabledByConfig()} reads true while this is off, so
@@ -58,10 +58,13 @@ public final class WebMessagesGate {
         if (context == null) return;
         try {
             PackageManager pm = context.getPackageManager();
-            ComponentName engine = new ComponentName(context, org.telegram.utils.twidget.WidgetEngineService.class);
             int wanted = enabled() ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-            if (pm.getComponentEnabledSetting(engine) != wanted) {
-                pm.setComponentEnabledSetting(engine, wanted, PackageManager.DONT_KILL_APP);
+            // Both engine services: upstream 13.4.4 added a variant forked from the app zygote, and either can run a script.
+            for (Class<?> service : new Class<?>[]{org.telegram.utils.twidget.WidgetEngineService.class, org.telegram.utils.twidget.WidgetEngineService.Forked.class}) {
+                ComponentName engine = new ComponentName(context, service);
+                if (pm.getComponentEnabledSetting(engine) != wanted) {
+                    pm.setComponentEnabledSetting(engine, wanted, PackageManager.DONT_KILL_APP);
+                }
             }
         } catch (Throwable e) {
             FileLog.e(e);

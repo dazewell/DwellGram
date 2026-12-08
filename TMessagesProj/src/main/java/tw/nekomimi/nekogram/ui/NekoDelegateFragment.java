@@ -221,7 +221,7 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
         // NagramX: upstream dropped the source's drawable position callbacks; the glass engine now reports the positions of the
         // drawables registered through the factory (setGlassEngine) and calls back after every draw that changed anything.
         glassEngine.setGlassInvalidationListener(updater::onGlassInvalidated);
-        glassEngine.setPositionsMerger(new GlassPositionsMerger(Float.POSITIVE_INFINITY, dp(48)));
+        glassEngine.setPositionsMerger(new GlassPositionsMerger(GlassPositionsMerger.Distance.INFINITE, GlassPositionsMerger.Distance.dp(48)));
         glassEngine.addNoiseSuppressor(noiseSuppressor);
         glassEngine.addScrolledView(listView);
         updater.requestUpdate();

@@ -16,7 +16,8 @@ plugins {
 }
 
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    // NagramX: upstream's webrtc module declares its own repositories; ignore them rather than fail on them.
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
     repositories {
         google()
         mavenCentral()
@@ -25,6 +26,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "NagramX"
 include ':TMessagesProj'
+// Since 13.4.4 upstream keeps the org.webrtc Java sources in their own module.
+include ':TMessagesProj_Modules:webrtc'
 
 // NagramX: the media submodule hard-codes the :TMessagesProj_Modules:media3: project path, so the
 // prefix must stay nested. Gradle 9 rejects the implicit parent projects that creates unless their directory exists.

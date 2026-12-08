@@ -246,7 +246,7 @@ public final class GramWalletWidget {
             // NagramX: no transfer from a widget's window once web messages are off.
             if (org.telegram.utils.twidget.WidgetSandboxSession.disabledByConfig()) { window.finish(Delegate::failed); return; }
             if (state[0] == 2) {
-                WalletActivity.openOnramp(account, transaction.total - wallet.getBalance(), error -> {});
+                WalletActivity.openWalletQRAlert(context, account, resourcesProvider);
                 return;
             }
             if (state[0] != 1) return;
