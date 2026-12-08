@@ -14182,7 +14182,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     channelPrefs.edit().putBoolean("channel_intro", true).apply();
                 }
             });
-            if (hideBottomNavigationBar || MainTabsHelper.isContactsTabHidden()) {
+            if (hideBottomNavigationBar || !MainTabsHelper.isContactsTabShown()) { // NagramX: also when News holds Contacts' slot
                 io.add(R.drawable.msg_contacts, getString(R.string.Contacts), () -> {
                     Bundle args = new Bundle();
                     args.putBoolean("needPhonebook", true);

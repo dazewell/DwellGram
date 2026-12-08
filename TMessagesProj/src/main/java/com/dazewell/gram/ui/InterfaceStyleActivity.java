@@ -143,6 +143,7 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell mainTabsPreviewRow = bind(new ConfigCellCustom(null, ConfigCellCustom.CUSTOM_ITEM_InterfaceStyleNavPreview, false));
     private final AbstractConfigCell hideTitlesRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getMainTabsHideTitles()));
     private final AbstractConfigCell hideContactsRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getMainTabsHideContacts()));
+    private final AbstractConfigCell showNewsRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getMainTabsShowNews(), getString(R.string.MainTabsShowNewsAbout)));
     private final AbstractConfigCell hideBottomNavigationBarRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideBottomNavigationBar()));
     private final AbstractConfigCell dividerMainTabs = bind(new ConfigCellDivider());
 
@@ -273,7 +274,7 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
         if (getRowMapReverse().containsValue(key)) {
             return true;
         }
-        for (AbstractConfigCell row : Arrays.asList(hideTitlesRow, hideContactsRow)) {
+        for (AbstractConfigCell row : Arrays.asList(hideTitlesRow, hideContactsRow, showNewsRow)) {
             if (row instanceof WithKey withKey && key.equals(withKey.getKey())) {
                 return true;
             }
@@ -354,6 +355,7 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
             rows.add(mainTabsPreviewRow);
             rows.add(hideTitlesRow);
             rows.add(hideContactsRow);
+            rows.add(showNewsRow);
             if (md3) {
                 rows.add(roundedNavigationRow);
             }
@@ -400,11 +402,26 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
             if (parentLayout != null) {
                 parentLayout.rebuildFragments(0);
             }
-        } else if (key.equals(NaConfig.INSTANCE.getMainTabsHideTitles().getKey()) || key.equals(NaConfig.INSTANCE.getMainTabsHideContacts().getKey())) {
-            // The rebuild below skips this page, so the preview is rebound here
-            updateRows();
+        } else if (key.equals(NaConfig.INSTANCE.getMainTabsHideTitles().getKey()) || key.equals(NaConfig.INSTANCE.getMainTabsHideContacts().getKey())
+                || key.equals(NaConfig.INSTANCE.getMainTabsShowNews().getKey())) {
+            // The rebuild below skips this page, so the preview is refreshed here, in place: no row depends on these keys,
+            // and a rebind detaches the cell, which would skip the preview's animation. The News snapshot is the bar's
+            // own: only its rebuild refreshes it, so positions never move under a bar that has not rebuilt yet.
+            if (listView != null) {
+                for (int i = 0; i < listView.getChildCount(); i++) {
+                    if (listView.getChildAt(i) instanceof MainTabsPreviewCell) {
+                        ((MainTabsPreviewCell) listView.getChildAt(i)).update();
+                    }
+                }
+            }
             if (parentLayout != null) {
                 parentLayout.rebuildFragments(0);
+            }
+            // On tablets this page sits in the layers layout, whose rebuild skips the main layout's last fragment; that
+            // misses the tab bar only while it is that fragment, so a chat open over it is left alone
+            if (AndroidUtilities.isTablet() && LaunchActivity.instance != null && LaunchActivity.instance.getActionBarLayout() != null
+                    && LaunchActivity.instance.getActionBarLayout().getLastFragment() instanceof org.telegram.ui.MainTabsActivity) {
+                LaunchActivity.instance.getActionBarLayout().rebuildFragments(INavigationLayout.REBUILD_FLAG_REBUILD_LAST);
             }
         } else if (key.equals(NaConfig.INSTANCE.getTabStyleStroke().getKey()) || key.equals(NekoConfig.tabsTitleType.getKey())) {
             // The rebuild of the other fragments skips this page, so the preview is refreshed here. Not updateRows():

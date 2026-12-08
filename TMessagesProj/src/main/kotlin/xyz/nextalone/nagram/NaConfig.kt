@@ -1974,6 +1974,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val mainTabsShowNews =
+        addConfig(
+            "MainTabsShowNews",
+            ConfigItem.configTypeBool,
+            false
+        )
     val showNotificationPreviewWhenLocked =
         addConfig(
             "ShowNotificationPreviewWhenLocked",

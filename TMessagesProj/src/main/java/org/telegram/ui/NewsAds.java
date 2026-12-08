@@ -176,6 +176,7 @@ public class NewsAds {
 
     public static int getDesign() {
         // The feed's ads wear Post only; Card and Banner stay in the code, out of the menu.
+        if (true) return DESIGN_OFF; // NagramX: no sponsored posts in News; every ad request, placement and row checks this
         return DESIGN_POST;
     }
 

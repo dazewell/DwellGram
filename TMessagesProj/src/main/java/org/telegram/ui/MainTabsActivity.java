@@ -115,17 +115,20 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private static final int POSITION_PROFILE = 3;
 
     private static final int INDEX_CHATS = 0;
-    private static final int INDEX_CONTACTS = 1;
-    private static final int INDEX_SETTINGS = 2;
-    private static final int INDEX_CALLS = 3;
-    private static final int INDEX_PROFILE = 4;
+    private static final int INDEX_NEWS = 1; // NagramX: tabs are added in index order, and News sits right of Chats
+    private static final int INDEX_CONTACTS = 2;
+    private static final int INDEX_SETTINGS = 3;
+    private static final int INDEX_CALLS = 4;
+    private static final int INDEX_PROFILE = 5;
 
     private int indexToPosition(int index) {
         // return index > 2 ? index - 1 : index;
         if (index == INDEX_CHATS) {
             return MainTabsHelper.getChatsPosition();
         } else if (index == INDEX_CONTACTS) {
-            return MainTabsHelper.isContactsTabHidden() ? -1 : MainTabsHelper.getContactsPosition();
+            return MainTabsHelper.isContactsTabShown() ? MainTabsHelper.getContactsPosition() : -1;
+        } else if (index == INDEX_NEWS) {
+            return MainTabsHelper.isNewsTabShown() ? MainTabsHelper.getContactsPosition() : -1; // NagramX: News takes Contacts' slot
         } else if (index == INDEX_PROFILE) {
             return MainTabsHelper.getProfilePosition();
         } else {
@@ -147,9 +150,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
     private boolean lastHideContacts = NaConfig.INSTANCE.getMainTabsHideContacts().Bool();
+    private boolean lastNewsTab;
 
     public MainTabsActivity() {
         super();
+        // NagramX: News is read once per tab bar (constructor, or a rebuild in clearViews); positions must not move under built pages.
+        MainTabsHelper.refreshNewsTab(currentAccount);
+        lastNewsTab = MainTabsHelper.isNewsTabShown();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             iBlur3SourceTabGlass = createTabSource(false);
             iBlur3SourceTabFrosted = createTabSource(true);
@@ -376,7 +383,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         roundedBottomNavigation = com.dazewell.gram.helpers.InterfaceStyleController.roundedBottomNavigation();
         final boolean compact = MainTabsHelper.isMainTabsHideTitleStyle();
         final int mainTabsMargin = MainTabsHelper.getMainTabsMargin();
-        final boolean hideContacts = MainTabsHelper.isContactsTabHidden();
         final int tabsViewWidth = MainTabsHelper.getTabsViewWidth();
 
         tabsView = new MainTabsLayout(context, resourceProvider);
@@ -396,8 +402,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.setFillWidth(md3BottomNavigation);
         tabsView.setRoundedNavigation(roundedBottomNavigation);
 
-        tabs = new GlassTabView[5];
+        tabs = new GlassTabView[INDEX_PROFILE + 1];
         tabs[INDEX_CHATS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
+        tabs[INDEX_NEWS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.NEWS, R.string.NewsTitle);
         tabs[INDEX_CONTACTS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts);
         tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
         tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
@@ -412,6 +419,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         tabsView.addTabToIgnoreClick(tabs[INDEX_CHATS]);
+        tabsView.addTabToIgnoreClick(tabs[INDEX_NEWS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_CONTACTS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_SETTINGS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_PROFILE]);
@@ -445,8 +453,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabsView.addView(tabs[index]);
             tabsView.setViewVisible(view, true, false);
         }
-        checkUi_callTabVisible(getUserConfig().showCallsTab, false);
-        tabsView.setViewVisible(tabs[INDEX_CONTACTS], !hideContacts, false);
+        checkUi_callTabVisible(getUserConfig().showCallsTab && !MainTabsHelper.isNewsTabShown(), false); // NagramX: no Calls tab beside News, as upstream
+        tabsView.setViewVisible(tabs[INDEX_CONTACTS], MainTabsHelper.isContactsTabShown(), false);
+        tabsView.setViewVisible(tabs[INDEX_NEWS], MainTabsHelper.isNewsTabShown(), false);
 
         selectTab(viewPager.getCurrentPosition(), false);
 
@@ -937,14 +946,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     protected BaseFragment createBaseFragmentAt(int position) {
-        if (!MainTabsHelper.isContactsTabHidden() && position == MainTabsHelper.getContactsPosition()) {
+        if (MainTabsHelper.isNewsTabShown() && position == MainTabsHelper.getContactsPosition()) {
+            return new NewsActivity(); // NagramX: News in Contacts' slot
+        } else if (MainTabsHelper.isContactsTabShown() && position == MainTabsHelper.getContactsPosition()) {
             Bundle args = new Bundle();
             args.putBoolean("needPhonebook", true);
             args.putBoolean("needFinishFragment", false);
             args.putBoolean("hasMainTabs", true);
             return new ContactsActivity(args);
         } else if (position == MainTabsHelper.getCallsOrSettingsPosition()) {
-            if (getUserConfig().showCallsTab) {
+            if (getUserConfig().showCallsTab && !MainTabsHelper.isNewsTabShown()) { // NagramX: no Calls tab beside News
                 Bundle args = new Bundle();
                 args.putBoolean("needFinishFragment", false);
                 args.putBoolean("hasMainTabs", true);
@@ -984,7 +995,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void clearViews() {
         final boolean hideContacts = MainTabsHelper.isContactsTabHidden();
-        if (hideContacts != lastHideContacts) {
+        MainTabsHelper.refreshNewsTab(currentAccount); // NagramX: a rebuild is when News may come or go
+        final boolean newsTab = MainTabsHelper.isNewsTabShown();
+        if (hideContacts != lastHideContacts || newsTab != lastNewsTab) {
             if (viewPager != null) {
                 // Ensure ViewPagerFixed is not left with an out-of-range position on rebuild.
                 viewPager.setPosition(getStartPosition());
@@ -997,6 +1010,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
             dropCallsFragmentAfterPageScroll = false;
             lastHideContacts = hideContacts;
+            lastNewsTab = newsTab;
         }
 
         super.clearViews();
@@ -1195,7 +1209,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             // rebuilt rather than just invalidated.
             checkPrivacyProfileBadge();
         } else if (id == NotificationCenter.callTabsVisibleToggled) {
-            final boolean callTabsVisible = getUserConfig().showCallsTab;
+            final boolean callTabsVisible = getUserConfig().showCallsTab && !MainTabsHelper.isNewsTabShown(); // NagramX: no Calls tab beside News
             checkUi_callTabVisible(callTabsVisible, true);
             if (viewPager != null && viewPager.getCurrentPosition() == MainTabsHelper.getCallsOrSettingsPosition()) {
                 viewPager.scrollToPosition(MainTabsHelper.getChatsPosition());
