@@ -394,9 +394,12 @@ try {
     $Settle = (Get-Date).AddSeconds(5)
     $Until = (Get-Date).AddSeconds(15)
     do {
+        # A git that exits after the snapshot has no process to read; under
+        # strict mode .Threads on that null would throw out of this finally.
         $Stuck = @(Get-CimInstance Win32_Process -Filter "Name='git.exe'" | Where-Object {
-            $_.CreationDate -ge $CliStarted -and $_.CommandLine -match 'protocol\.ext\.allow=never' -and
-            -not ((Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue).Threads | Where-Object { $_.WaitReason -ne 'Suspended' })
+            $Proc = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
+            $Proc -and $_.CreationDate -ge $CliStarted -and $_.CommandLine -match 'protocol\.ext\.allow=never' -and
+            -not ($Proc.Threads | Where-Object { $_.WaitReason -ne 'Suspended' })
         })
         $Orphans = @($Stuck | Where-Object { -not (Get-Process -Id $_.ParentProcessId -ErrorAction SilentlyContinue) })
         $Orphans | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -WhatIf:$false -ErrorAction SilentlyContinue }
