@@ -383,7 +383,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         roundedBottomNavigation = com.dazewell.gram.helpers.InterfaceStyleController.roundedBottomNavigation();
         final boolean compact = MainTabsHelper.isMainTabsHideTitleStyle();
         final int mainTabsMargin = MainTabsHelper.getMainTabsMargin();
-        final boolean hideContacts = MainTabsHelper.isContactsTabHidden();
         final int tabsViewWidth = MainTabsHelper.getTabsViewWidth();
 
         tabsView = new MainTabsLayout(context, resourceProvider);
