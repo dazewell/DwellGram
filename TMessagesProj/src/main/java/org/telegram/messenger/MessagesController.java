@@ -22395,9 +22395,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
     /** The news_feed app config: the News main tab offered to this user (else Contacts, and the optional Calls tab, as before it). */
     public boolean newsFeedAllowed() {
-        // NagramX: News takes a main tab, and the fork's customizable tab bar (MainTabsHelper) has no slot for it yet;
-        // until it does News stays off everywhere, so the Calls tab, menus and channel entry points agree.
-        if (true) return false;
+        // NagramX: News is opt-in (Interface Style > Show News Tab). Off, it stays off everywhere, so the Calls tab,
+        // menus and channel entry points agree with a bar that has no News tab.
+        if (!NaConfig.INSTANCE.getMainTabsShowNews().Bool()) return false;
         final String v = config.newsFeed.get();
         if (v == null) return false;
         switch (v) {

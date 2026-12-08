@@ -548,6 +548,8 @@
     <string name="MainTabsSettingsHeader">Main Tabs</string>
     <string name="MainTabsHideTitles">Hide Titles</string>
     <string name="MainTabsHideContacts">Hide Contacts Tab</string>
+    <string name="MainTabsShowNews">Show News Tab</string>
+    <string name="MainTabsShowNewsAbout">In place of Contacts, on accounts Telegram offers News to.</string>
     <string name="PasscodeShowMessagePreviewWhenLocked">Show Message Previews</string>
     <string name="PasscodeShowMessagePreviewWhenLockedAbout">Shows notification content even when passcode lock is active.</string>
     <string name="PrivacyProfiles">Privacy Profiles</string>

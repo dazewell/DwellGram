@@ -41,6 +41,7 @@ public class MainTabsPreviewCell extends FrameLayout {
     private final BlurredBackgroundDrawableViewFactory backgroundFactory = new BlurredBackgroundDrawableViewFactory(backgroundSource);
     private final MainTabsLayout tabsView;
     private final GlassTabView[] tabs;
+    private final GlassTabView newsTab;
     private final GlassTabView contactsTab;
     private final GlassTabView settingsTab;
     private final GlassTabView callsTab;
@@ -53,11 +54,12 @@ public class MainTabsPreviewCell extends FrameLayout {
         tabsView = new MainTabsLayout(context, resourcesProvider);
         tabsView.setClipChildren(false);
         GlassTabView chatsTab = GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
+        newsTab = GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.NEWS, R.string.NewsTitle);
         contactsTab = GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts);
         settingsTab = GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
         callsTab = GlassTabView.createMainTab(context, resourcesProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
         GlassTabView profileTab = GlassTabView.createAvatar(context, resourcesProvider, currentAccount, R.string.MainTabsProfile);
-        tabs = new GlassTabView[]{chatsTab, contactsTab, settingsTab, callsTab, profileTab};
+        tabs = new GlassTabView[]{chatsTab, newsTab, contactsTab, settingsTab, callsTab, profileTab};
         for (GlassTabView tab : tabs) {
             tabsView.addView(tab);
             tabsView.setViewVisible(tab, true, false);
@@ -98,10 +100,12 @@ public class MainTabsPreviewCell extends FrameLayout {
             tab.setNavigationIndicator(indicator);
             tab.updateColorsLottie();
         }
-        final boolean callsVisible = UserConfig.getInstance(currentAccount).showCallsTab;
+        // The bar's own News snapshot, so the preview shows the tabs the bar has
+        final boolean callsVisible = UserConfig.getInstance(currentAccount).showCallsTab && !MainTabsHelper.isNewsTabShown();
         tabsView.setViewVisible(settingsTab, !callsVisible, false);
         tabsView.setViewVisible(callsTab, callsVisible, false);
-        tabsView.setViewVisible(contactsTab, !MainTabsHelper.isContactsTabHidden(), false);
+        tabsView.setViewVisible(contactsTab, MainTabsHelper.isContactsTabShown(), false);
+        tabsView.setViewVisible(newsTab, MainTabsHelper.isNewsTabShown(), false);
 
         final int sideMargin = md3 ? MainTabsHelper.MD3_NAVIGATION_SIDE_GAP - margin : 0;
         tabsView.setLayoutParams(LayoutHelper.createFrame(tabsViewWidth < 0 ? LayoutHelper.MATCH_PARENT : tabsViewWidth,

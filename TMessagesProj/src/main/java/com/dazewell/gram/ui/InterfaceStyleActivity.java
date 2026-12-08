@@ -47,6 +47,7 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellHeader;
 import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.WithKey;
+import tw.nekomimi.nekogram.helpers.MainTabsHelper;
 import tw.nekomimi.nekogram.settings.BaseNekoXSettingsActivity;
 import xyz.nextalone.nagram.NaConfig;
 import com.dazewell.gram.helpers.InterfaceStyleController;
@@ -143,6 +144,7 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell mainTabsPreviewRow = bind(new ConfigCellCustom(null, ConfigCellCustom.CUSTOM_ITEM_InterfaceStyleNavPreview, false));
     private final AbstractConfigCell hideTitlesRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getMainTabsHideTitles()));
     private final AbstractConfigCell hideContactsRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getMainTabsHideContacts()));
+    private final AbstractConfigCell showNewsRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getMainTabsShowNews(), getString(R.string.MainTabsShowNewsAbout)));
     private final AbstractConfigCell hideBottomNavigationBarRow = bind(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideBottomNavigationBar()));
     private final AbstractConfigCell dividerMainTabs = bind(new ConfigCellDivider());
 
@@ -273,7 +275,7 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
         if (getRowMapReverse().containsValue(key)) {
             return true;
         }
-        for (AbstractConfigCell row : Arrays.asList(hideTitlesRow, hideContactsRow)) {
+        for (AbstractConfigCell row : Arrays.asList(hideTitlesRow, hideContactsRow, showNewsRow)) {
             if (row instanceof WithKey withKey && key.equals(withKey.getKey())) {
                 return true;
             }
@@ -354,6 +356,7 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
             rows.add(mainTabsPreviewRow);
             rows.add(hideTitlesRow);
             rows.add(hideContactsRow);
+            rows.add(showNewsRow);
             if (md3) {
                 rows.add(roundedNavigationRow);
             }
@@ -400,8 +403,10 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
             if (parentLayout != null) {
                 parentLayout.rebuildFragments(0);
             }
-        } else if (key.equals(NaConfig.INSTANCE.getMainTabsHideTitles().getKey()) || key.equals(NaConfig.INSTANCE.getMainTabsHideContacts().getKey())) {
-            // The rebuild below skips this page, so the preview is rebound here
+        } else if (key.equals(NaConfig.INSTANCE.getMainTabsHideTitles().getKey()) || key.equals(NaConfig.INSTANCE.getMainTabsHideContacts().getKey())
+                || key.equals(NaConfig.INSTANCE.getMainTabsShowNews().getKey())) {
+            // The rebuild below skips this page, so the preview is rebound here, after the News snapshot the rebuilt bar will read
+            MainTabsHelper.refreshNewsTab(currentAccount);
             updateRows();
             if (parentLayout != null) {
                 parentLayout.rebuildFragments(0);

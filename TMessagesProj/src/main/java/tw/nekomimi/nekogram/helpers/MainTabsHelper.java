@@ -122,6 +122,27 @@ public final class MainTabsHelper {
         return NaConfig.INSTANCE.getMainTabsHideContacts().Bool();
     }
 
+    // News takes Contacts' slot when Show News Tab is on and the server offers it to the account. Read once per tab
+    // bar, so a Premium or app-config change mid-session cannot move positions under pages already built.
+    private static boolean newsTabShown;
+
+    public static void refreshNewsTab(int account) {
+        newsTabShown = org.telegram.messenger.MessagesController.getInstance(account).newsFeedAllowed();
+    }
+
+    public static boolean isNewsTabShown() {
+        return newsTabShown;
+    }
+
+    public static boolean isContactsTabShown() {
+        return !isContactsTabHidden() && !newsTabShown;
+    }
+
+    // Slot 1 holds Contacts or News; only Hide Contacts without News leaves it out.
+    private static boolean isSecondSlotHidden() {
+        return isContactsTabHidden() && !newsTabShown;
+    }
+
     public static int getChatsPosition() {
         return 0;
     }
@@ -131,15 +152,15 @@ public final class MainTabsHelper {
     }
 
     public static int getCallsOrSettingsPosition() {
-        return isContactsTabHidden() ? 1 : 2;
+        return isSecondSlotHidden() ? 1 : 2;
     }
 
     public static int getProfilePosition() {
-        return isContactsTabHidden() ? 2 : 3;
+        return isSecondSlotHidden() ? 2 : 3;
     }
 
     public static int getFragmentsCount() {
-        return isContactsTabHidden() ? 3 : MainTabsActivity.TABS_COUNT;
+        return isSecondSlotHidden() ? 3 : MainTabsActivity.TABS_COUNT;
     }
 
     public static int getTabsViewWidth() {
