@@ -1884,3 +1884,17 @@ The editor opts into the toolbar's above-sub-panel window type
 handles cannot cover formatting items when the overflow menu crosses the selection.
 
 *(Extended 2026-11-23, `#text-memo-signature-editor`.)*
+
+## Live transcription field while recording a voice note
+
+The white "Listening…" field, its gear and its "Detecting…" language pill shown
+over a voice-note recording are `VoiceFieldOverlay`, not the type-to-dictate
+`DictationController` / `DictationOverlay`. `VoiceLiveController` creates it
+(`org/telegram/ui/VoiceLive/VoiceLiveController.java:514`) and it takes its frame
+from the enter view's host callback `getFieldFrame`
+(`org/telegram/ui/Components/ChatActivityEnterView.java:12394`), drawn at
+`org/telegram/ui/VoiceLive/VoiceFieldOverlay.java:851`. The frame's bottom is the
+enter view's top, lifted by `ComposerGeometry.VOICE_FIELD_LIFT` under the fork
+composer; that one number moves the field, its pills and the paused frame.
+
+*(Established 2026-12-08, `#dictation-padding-fix`.)*

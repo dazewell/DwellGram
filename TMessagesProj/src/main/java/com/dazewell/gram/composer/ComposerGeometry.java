@@ -25,6 +25,8 @@ public final class ComposerGeometry {
     public static final int ROW_GAP_DEFAULT = 2;
     /** The text's inset from the enter view's edge with two rows. */
     public static final int TEXT_INSET = 16;
+    /** How much higher the live-transcription field floats above the record bar than the stock frame puts it. */
+    public static final int VOICE_FIELD_LIFT = 8;
 
     private ComposerGeometry() {
     }
