@@ -1885,7 +1885,7 @@ handles cannot cover formatting items when the overflow menu crosses the selecti
 
 *(Extended 2026-11-23, `#text-memo-signature-editor`.)*
 
-### Live transcription field while recording a voice note
+## Live transcription field while recording a voice note
 
 The white "Listening…" field, its gear and its "Detecting…" language pill shown
 over a voice-note recording are `VoiceFieldOverlay`, not the type-to-dictate
