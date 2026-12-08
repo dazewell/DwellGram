@@ -1944,8 +1944,8 @@ public class SharedConfig {
         return getDevicePerformanceClass() <= PERFORMANCE_CLASS_AVERAGE;
     }
 
-    // NagramX: the v1 round camera's debug toggles, removed upstream in 13.4.4. With no local choice it stays on
-    // Camera1, which is what the androidDisableRoundCamera2 server flag (default true, also removed) selected.
+    // NagramX: the v1 round camera's debug toggles, removed upstream in 13.4.4. With no local choice it follows the
+    // last androidDisableRoundCamera2 the server sent (also removed upstream), and Camera1 if it never sent one.
     public static void toggleRoundCamera() {
         bigCameraForRound = !bigCameraForRound;
         ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
@@ -1955,7 +1955,7 @@ public class SharedConfig {
     }
 
     public static boolean isUsingCamera2(int currentAccount) {
-        return useCamera2Force != null && useCamera2Force;
+        return useCamera2Force == null ? com.dazewell.gram.videonote.RoundVideoEncoding.serverPrefersCamera2(currentAccount) : useCamera2Force;
     }
 
     public static void toggleUseCamera2(int currentAccount) {

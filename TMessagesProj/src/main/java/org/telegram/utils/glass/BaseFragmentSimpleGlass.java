@@ -42,8 +42,8 @@ import me.vkryl.core.BitwiseUtils;
 public class BaseFragmentSimpleGlass {
     // NagramX (#interface-style): the account this screen's glass belongs to, for checkBlurEnabled's
     // per-account light/dark overrides - threaded here once rather than through every simpleActionBar()/
-    // frostedSheet() caller, since both of this class's instantiation sites (BaseFragment, BottomSheet)
-    // already have it in scope.
+    // frostedSheet() caller, since its main instantiation sites (BaseFragment, BottomSheet) already have it
+    // in scope; upstream's account-less constructor below defaults to the selected account.
     private final int currentAccount;
 
     private final GlassEngine glassEngine;
