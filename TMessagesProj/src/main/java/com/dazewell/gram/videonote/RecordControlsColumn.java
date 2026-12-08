@@ -166,6 +166,15 @@ public final class RecordControlsColumn {
         return true;
     }
 
+    /**
+     * The corner radius every chip in the column draws with, for a chip width wide: a circle. Pause and "(1)" in
+     * ControlsView, the flip, the compact toggle and the preview's sound chip all take it from here, so a merge that
+     * restyles one of them can't split the column's shape again (13.4.4 turned pause and "(1)" into squircles).
+     */
+    public static float chipRadius(float width) {
+        return width / 2f;
+    }
+
     public static boolean shown(View member) {
         return member.getScaleX() >= SHOWN;
     }

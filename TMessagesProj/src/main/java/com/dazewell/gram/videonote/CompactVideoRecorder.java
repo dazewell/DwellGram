@@ -223,7 +223,7 @@ public final class CompactVideoRecorder {
         glass = true;
         final org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable drawable = factory.create(toggle, colorProvider);
         drawable.setPadding(dp(INSET_DP));
-        drawable.setRadius(dp(FLIP_DP / 2f));
+        drawable.setRadius(RecordControlsColumn.chipRadius(dp(FLIP_DP)));
         toggle.setBackground(drawable);
     }
 
