@@ -103,7 +103,8 @@ public class AppGlobalConfig {
      * network starts ({@link #mtprotoEngineAtStart}), so a change takes effect after a restart. While the key is absent:
      * on in the beta builds (public and private), off in the others.
      */
-    public final ConfigBoolean androidMtprotoEngine = ConfigBoolean.builder().name("android_mtproto_engine").defaultValue(BuildConfig.DEBUG_VERSION || BuildConfig.DEBUG_PRIVATE_VERSION).ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
+    // NagramX: this fork generates no BuildConfig.DEBUG_VERSION; BuildVars holds it (debug build type only), so release builds default off.
+    public final ConfigBoolean androidMtprotoEngine = ConfigBoolean.builder().name("android_mtproto_engine").defaultValue(BuildVars.DEBUG_VERSION || BuildConfig.DEBUG_PRIVATE_VERSION).ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
 
     public final ConfigInt stargiftsCollectionsLimit = ConfigInt.builder().name("stargifts_collections_limit").defaultValue(100).range(1, Integer.MAX_VALUE).build(registry);
     public final ConfigInt stargiftsCollectionGiftsLimit = ConfigInt.builder().name("stargifts_collection_gifts_limit").defaultValue(100).range(1, Integer.MAX_VALUE).build(registry);

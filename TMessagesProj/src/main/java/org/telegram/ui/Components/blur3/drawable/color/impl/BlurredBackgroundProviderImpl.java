@@ -440,6 +440,11 @@ public class BlurredBackgroundProviderImpl {
     // back/menu/done pills (and lookalikes: tab bars, filter chips, map pills) on a simple-ActionBar screen,
     // same reasoning as attachMenuSearch above. frostedSourceAvailable is BaseFragmentSimpleGlass's structural
     // hasFrostedGlassSource(), not its live getFrostedGlassSource() - every caller captures this once.
+    // NagramX: upstream's signature, for callers that don't pass the account or a frosted source: MD3 then draws opaque.
+    public static BlurredBackgroundProvider simpleActionBar(Theme.ResourcesProvider resourcesProvider) {
+        return simpleActionBar(org.telegram.messenger.UserConfig.selectedAccount, resourcesProvider, false);
+    }
+
     public static BlurredBackgroundProvider simpleActionBar(int currentAccount, Theme.ResourcesProvider resourcesProvider, boolean frostedSourceAvailable) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {

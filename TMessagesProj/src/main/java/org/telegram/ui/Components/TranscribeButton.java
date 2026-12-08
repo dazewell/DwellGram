@@ -48,6 +48,7 @@ import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.LaunchActivity;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;

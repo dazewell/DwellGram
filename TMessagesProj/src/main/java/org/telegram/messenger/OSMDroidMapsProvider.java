@@ -522,7 +522,7 @@ public class OSMDroidMapsProvider implements IMapsProvider {
         }
 
         @Override
-        public void setRotation(int rotation) {
+        public void setRotation(float rotation) { // NagramX: upstream widened IMarker.setRotation to float for the compass cone
             this.marker.setRotation(rotation);
         }
 

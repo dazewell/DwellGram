@@ -7274,7 +7274,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         MediaDataController.getInstance(currentAccount).pushDraftVoiceMessage(dialog_id, parentFragment != null && parentFragment.isTopic ? parentFragment.getTopicId() : 0, null);
         MediaController.getInstance().stopRecording(0, false, 0, false, 0);
         cancelVoiceTranscription();
-        if (processSendingText(text, notify, scheduleDate, scheduleRepeatPeriod, payStars)) {
+        if (processSendingText(text, notify, scheduleDate, scheduleRepeatPeriod, payStars, new SendMessageInternalParams())) { // NagramX: the fork's send takes its internal params
             if (delegate != null) {
                 delegate.onMessageSend(text, notify, scheduleDate, scheduleRepeatPeriod, payStars);
             }

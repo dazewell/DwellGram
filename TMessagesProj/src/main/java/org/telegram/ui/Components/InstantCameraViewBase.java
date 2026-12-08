@@ -10,8 +10,10 @@ import android.widget.FrameLayout;
 
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.MediaController;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.utils.settings.SharedSettings;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 
@@ -70,7 +72,12 @@ public abstract class InstantCameraViewBase extends FrameLayout {
     ) {
         return isCamera2Enabled(UserConfig.selectedAccount)
                 ? new InstantCameraView2(context, delegate, resourcesProvider, isNewDesign)
-                : new InstantCameraView(context, delegate, resourcesProvider, isNewDesign);
+                : new InstantCameraView(context, InstantCameraView.Delegate.of(delegate), resourcesProvider, isNewDesign);
+    }
+
+    /** NagramX: whether a new recording must wait (the kept v1 recorder still finishing one); Camera2 never blocks. */
+    public boolean isBusyForNewRecording() {
+        return false;
     }
 
     /** Receives visibility changes of the camera view. */

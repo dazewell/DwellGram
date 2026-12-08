@@ -450,7 +450,7 @@ public class ChatActivity extends BaseFragment implements
         ChatAttachAlertDocumentLayout.DocumentSelectActivityDelegate,
         ChatActivityInterface,
         FloatingDebugProvider,
-        InstantCameraViewBase.Delegate,
+        InstantCameraView.Delegate, // NagramX: the kept v1 recorder's delegate, a superset of InstantCameraViewBase.Delegate
         FactorAnimator.Target
 {
 

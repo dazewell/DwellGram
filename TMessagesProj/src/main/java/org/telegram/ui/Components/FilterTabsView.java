@@ -1554,6 +1554,11 @@ public class FilterTabsView extends FrameLayout {
         tabs.add(tab);
     }
 
+    // NagramX: upstream's signature (no folder emoticon), for upstream callers such as NewsActivity
+    public void addTab(int id, int stableId, CharSequence text, boolean noanimate, boolean isDefault, boolean isLocked) {
+        addTab(id, stableId, text, null, noanimate, isDefault, isLocked);
+    }
+
     public void addTab(int id, int stableId, CharSequence text, String emoticon, boolean noanimate, boolean isDefault, boolean isLocked) {
         int position = tabs.size();
         if (position == 0 && selectedTabId == -1) {

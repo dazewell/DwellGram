@@ -69,6 +69,11 @@ public class BaseFragmentSimpleGlass {
     private final @NonNull GlassSource glassSourceForFadeDrawable;
 
 
+    // NagramX: upstream's signature, for callers that don't know the account; the glass gates then read the selected one.
+    public BaseFragmentSimpleGlass(GlassEngine engine, GlassEngine.ThemedColorDelegate themedColor) {
+        this(org.telegram.messenger.UserConfig.selectedAccount, engine, themedColor);
+    }
+
     public BaseFragmentSimpleGlass(int currentAccount, GlassEngine engine, GlassEngine.ThemedColorDelegate themedColor) {
         this.currentAccount = currentAccount;
         glassEngine = engine;
