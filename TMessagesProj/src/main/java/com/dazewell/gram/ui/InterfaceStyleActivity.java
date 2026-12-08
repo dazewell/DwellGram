@@ -411,6 +411,10 @@ public class InterfaceStyleActivity extends BaseNekoXSettingsActivity {
             if (parentLayout != null) {
                 parentLayout.rebuildFragments(0);
             }
+            // On tablets this page sits in the layers layout, whose rebuild skips the main layout's only fragment: the tab bar
+            if (AndroidUtilities.isTablet() && LaunchActivity.instance != null && LaunchActivity.instance.getActionBarLayout() != null) {
+                LaunchActivity.instance.getActionBarLayout().rebuildFragments(org.telegram.ui.ActionBar.INavigationLayout.REBUILD_FLAG_REBUILD_LAST);
+            }
         } else if (key.equals(NaConfig.INSTANCE.getTabStyleStroke().getKey()) || key.equals(NekoConfig.tabsTitleType.getKey())) {
             // The rebuild of the other fragments skips this page, so the preview is refreshed here. Not updateRows():
             // rebinding the select row under its still-closing popup flashes the menu at the top of the screen
