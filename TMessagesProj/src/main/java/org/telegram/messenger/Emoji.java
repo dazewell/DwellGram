@@ -165,8 +165,13 @@ public class Emoji {
                 } else {
                     try {
                         bitmap = EmojiPack.getInstance().getEmoji(page, page2);
-                    } catch (Exception e) {
+                    } catch (Exception | LinkageError e) { // NagramX: an unreadable emoji.pack fails EmojiPack's static init with an Error, which killed globalQueue and the app (#634)
                         FileLog.e(e);
+                        // NagramX: draw that emoji with the system font so the app keeps running and the emoji still shows
+                        if (e instanceof LinkageError) {
+                            bitmap = Bitmap.createBitmap(66, 66, Bitmap.Config.ARGB_8888);
+                            EmojiHelper.drawEmojiFont(new Canvas(bitmap), 0, 0, EmojiHelper.getSystemEmojiTypeface(), fixEmoji(EmojiData.data[page][page2]), 66);
+                        }
                     }
                 }
                 if (bitmap != null) {
