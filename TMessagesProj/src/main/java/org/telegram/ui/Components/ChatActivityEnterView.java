@@ -18316,8 +18316,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             iosIconLayerPaint.setColorFilter(new PorterDuffColorFilter(ColorUtils.blendARGB(0xFFFFFFFF, getThemedColor(Theme.key_chat_messagePanelSend) | 0xFF000000, ICON_TINT_K), PorterDuff.Mode.SRC_IN));
             iosHintLayerPaint.setAlpha(Math.round(255 * ICON_HINT_A));
             iosIconVibrantOn = true;
-            setIosIconLayer(emojiButton, true, iosIconLayerPaint);
-            setIosIconLayer(attachButton, true, iosIconLayerPaint);
+            // NagramX: the composer toolbar tints every button in its row the same glass_defaultIcon; layering only
+            // emoji (the format pencil) and attach drew those two at 70 % with a blue cast beside opaque neighbours
+            setIosIconLayer(emojiButton, !composerToolbarEnabled, iosIconLayerPaint);
+            setIosIconLayer(attachButton, !composerToolbarEnabled, iosIconLayerPaint);
             setIosIconLayer(messageEditText, messageEditText != null && messageEditText.length() == 0, iosHintLayerPaint);
         } else if (iosIconVibrantOn) {
             iosIconVibrantOn = false;
