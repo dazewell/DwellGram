@@ -1335,11 +1335,11 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             animatorSet.removeAllListeners();
             animatorSet.cancel();
         }
-        PipRoundVideoView pipRoundVideoView = PipRoundVideoView.getInstance();
         // NagramX (#watch-while-recording): leave the PiP up to watch while recording. A close always re-shows,
-        // so flipping the setting with the camera open can't strand it hidden.
-        if (pipRoundVideoView != null && (!open || !com.dazewell.gram.player.PlayWhileRecording.isOn())) {
-            pipRoundVideoView.showTemporary(!open);
+        // so flipping the setting with the camera open can't strand it hidden. Since 13.4.4 the round PiP is
+        // MediaController's RoundVideoPip, hidden through setRoundPipHidden as InstantCameraView2 does.
+        if (!open || !com.dazewell.gram.player.PlayWhileRecording.isOn()) {
+            MediaController.getInstance().setRoundPipHidden(open);
         }
         if (open && !opened) {
             cameraContainer.setTranslationX(compactRecorder.offsetX()); // NagramX (#compact-video-recording): 0 unless docked
