@@ -2166,7 +2166,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             rectF.set(cx - dpf2(22), lockY + pauseDy, cx + dpf2(22), lockY + pauseDy + lockSize);
 
             if (useGlassDesign) { // [DICTATION] floating-pill style that reads over light bubbles too
-                drawFloatPill(canvas, rectF, dpf2(18), 0, 0, 0, 1f);
+                drawFloatPill(canvas, rectF, com.dazewell.gram.videonote.RecordControlsColumn.chipRadius(rectF.width()), 0, 0, 0, 1f); // NagramX: the record column's one shape, so pause matches the round video buttons above it (13.4.4 drew dpf2(18))
             } else if (lockBackgroundDrawable != null){
                 lockBackgroundDrawable.setBounds(
                         (int) (rectF.left - dpf2(3)), (int) (rectF.top - dpf2(3)),
@@ -2329,7 +2329,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 canvas.scale(s2, s2, rectF.centerX(), rectF.centerY());
 
                 if (useGlassDesign) { // [DICTATION]
-                    drawFloatPill(canvas, rectF, dpf2(18), 0, 0, 0, 1f, floatGlass(1));
+                    drawFloatPill(canvas, rectF, com.dazewell.gram.videonote.RecordControlsColumn.chipRadius(rectF.width()), 0, 0, 0, 1f, floatGlass(1)); // NagramX: the record column's one shape, as pause
                 } else if (periodBackgroundDrawable != null) {
                     periodBackgroundDrawable.setBounds(
                         (int) (rectF.left - dpf2(3)), (int) (rectF.top - dpf2(3)),
