@@ -146,13 +146,12 @@ public class BlurredBackgroundProviderImpl {
                 }
                 final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
-                final Integer tonal = com.dazewell.gram.helpers.InterfaceStyleController.tonalChatListTopPanelColor(r, isDark);
-                final int colorTarget = tonal != null ? tonal : Theme.getColor(Theme.key_glass_targetMainTopPanel, r);
+                final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTopPanel, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })
-            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.flatChatListTopPanel() ? 0 : (isDark ? 0x06FFFFFF : 0x11000000))
-            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.flatChatListTopPanel() ? 0 : (isDark ? 0x11FFFFFF : 0x20000000))
-            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.flatChatListTopPanel() ? 0 : (isDark ? 0x04FFFFFF : 0x20000000))
+            .setStrokeColorTop((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x06FFFFFF : 0x11000000))
+            .setStrokeColorBottom((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x11FFFFFF : 0x20000000))
+            .setShadowColor((r, isDark) -> com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? 0 : (isDark ? 0x04FFFFFF : 0x20000000))
             .setShadowLayer(dpf2(2.667f), 0, dpf2(0.85f))
             .setStrokeWidth(dpf2(0.4f), dpf2(0.4f))
             .build();
