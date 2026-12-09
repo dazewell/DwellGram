@@ -206,8 +206,9 @@ push, without waiting for CI or review; re-apply it after a later fix.
 
 The bug hunt runs once round 2 has cleared and `ci.yml` is green on the head:
 `invoke-bug-hunt.ps1 -PullRequest <n>`. **Two per branch**, the second only
-after fixing an Important-or-above finding; `no-code` on doc-only PRs. Codex
-(`request-codex-review.ps1`) follows once it answers or cannot run; two per PR,
+after fixing an Important+ finding; `no-code` on doc-only PRs. Codex
+(`request-codex-review.ps1`) follows it, or replaces it if Claude can't
+run; two per PR,
 findings via Auto-fix. The scripts enforce budgets.
 
 Close every review point: fix or reply why not,

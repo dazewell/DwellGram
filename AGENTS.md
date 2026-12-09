@@ -107,7 +107,7 @@ skipped gate passed.
   and `.githooks/pre-push` blocks pushing one.
 - PRs target `dev` and are **not drafts**. The outside reviews are the bug hunt
   (`.github/scripts/invoke-bug-hunt.ps1`, a cold failure-scenario read) and
-  then Codex (`request-codex-review.ps1`), also run if the hunt cannot. Budget
+  then Codex (`request-codex-review.ps1`), which the hunt requests if it can't. Budget
   and timing are in `repo-branch-flow`. PR bodies are created and edited only through
   `.github/scripts/set-pr-body.ps1`, which reads them back.
 - **Close every review point before handoff**: fix it, or reply explaining why

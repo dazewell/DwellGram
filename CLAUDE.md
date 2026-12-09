@@ -23,8 +23,8 @@ Invoke the skill for the job rather than working from memory.
 ## The bug hunt
 
 Never invoke `repo-bug-hunt` with the Skill tool. It is only for the clean
-headless session `.\.github\scripts\invoke-bug-hunt.ps1` starts, which needs the
-`claude` CLI signed in on the machine (`claude auth login`). When and how often
+headless session `.\.github\scripts\invoke-bug-hunt.ps1` starts; without a
+working `claude` CLI it requests Codex instead. When and how often
 is in `repo-branch-flow`.
 
 ## Auto-fix on every PR
