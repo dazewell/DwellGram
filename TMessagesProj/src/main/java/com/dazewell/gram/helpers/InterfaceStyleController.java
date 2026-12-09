@@ -59,7 +59,12 @@ public class InterfaceStyleController {
         if (strokeStyle) {
             return FILTER_TAB_SELECTOR_ALPHA_STROKE;
         }
-        return isMaterialDesign3() ? FILTER_TAB_SELECTOR_ALPHA_MD3 : FILTER_TAB_SELECTOR_ALPHA_LEGACY;
+        if (isMaterialDesign3()) {
+            return FILTER_TAB_SELECTOR_ALPHA_MD3;
+        }
+        // Extera/Gboard put the glass strip on a tonal panel, where the legacy alpha reads as grey.
+        final Theme.ThemeInfo theme = Theme.getActiveTheme();
+        return theme != null && theme.isExteraFamily() ? FILTER_TAB_SELECTOR_ALPHA_MD3 : FILTER_TAB_SELECTOR_ALPHA_LEGACY;
     }
 
     private static final float PANEL_DIVIDER_ON_SURFACE_BLEND = 0.12f;
