@@ -63,8 +63,31 @@ public class InterfaceStyleController {
             return FILTER_TAB_SELECTOR_ALPHA_MD3;
         }
         // Extera/Gboard put the glass strip on a tonal panel, where the legacy alpha reads as grey.
+        return exteraFamily() ? FILTER_TAB_SELECTOR_ALPHA_MD3 : FILTER_TAB_SELECTOR_ALPHA_LEGACY;
+    }
+
+    private static final float TONAL_TOP_PANEL_LIGHT = 0.05f;
+    private static final float TONAL_TOP_PANEL_DARK = 0.07f;
+
+    private static boolean exteraFamily() {
         final Theme.ThemeInfo theme = Theme.getActiveTheme();
-        return theme != null && theme.isExteraFamily() ? FILTER_TAB_SELECTOR_ALPHA_MD3 : FILTER_TAB_SELECTOR_ALPHA_LEGACY;
+        return theme != null && theme.isExteraFamily();
+    }
+
+    // Glass chat-list top panels (folder strip, scrolled search field) drawn flat, without the floating edge and shadow.
+    // Extera/Gboard pages are flat surfaces, so a floating white panel stands out of them.
+    public static boolean flatChatListTopPanel() {
+        return isMaterialDesign3() || exteraFamily();
+    }
+
+    // The fill the resting search field above already uses, so the strip reads as the same surface. Null keeps glass.
+    public static Integer tonalChatListTopPanelColor(Theme.ResourcesProvider resourcesProvider, boolean isDark) {
+        if (isMaterialDesign3() || !exteraFamily()) {
+            return null;
+        }
+        final int page = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), 255);
+        final int ink = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 255);
+        return ColorUtils.blendARGB(page, ink, isDark ? TONAL_TOP_PANEL_DARK : TONAL_TOP_PANEL_LIGHT);
     }
 
     private static final float PANEL_DIVIDER_ON_SURFACE_BLEND = 0.12f;
