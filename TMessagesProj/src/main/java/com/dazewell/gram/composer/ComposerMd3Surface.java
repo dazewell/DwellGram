@@ -387,12 +387,19 @@ public final class ComposerMd3Surface {
      */
     @Nullable
     private Integer gboardTone(boolean field) {
+        return gboardTone(resourcesProvider, field);
+    }
+
+    /** The same tones for the Glass composer's input island (see ComposerGlassProvider.ROLE_INPUT_ISLAND). */
+    @Nullable
+    public static Integer gboardTone(Theme.ResourcesProvider resourcesProvider, boolean field) {
         final Theme.ThemeInfo theme = Theme.getActiveTheme();
         if (theme == null || theme.assetName == null || !theme.assetName.startsWith("monet_gboard_")) return null;
         // Constant token names, so a draw under a Gboard theme builds no strings here.
         final boolean dark = theme.assetName.contains("dark");
         final int gboardSurface = tw.nekomimi.nekogram.helpers.MonetHelper.getColor(dark ? "monetGboardSurfaceDark" : "monetGboardSurfaceLight");
-        if (surfaceColor() != ColorUtils.setAlphaComponent(gboardSurface, 255)) return null;
+        final int surface = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, resourcesProvider), 255);
+        if (surface != ColorUtils.setAlphaComponent(gboardSurface, 255)) return null;
         final int key = tw.nekomimi.nekogram.helpers.MonetHelper.getColor(dark ? "monetGboardKeyDark" : "monetGboardKeyLight");
         // The strip sits halfway from the surface to the field: lighter and calmer than the surface, still short of the field.
         return field ? key : ColorUtils.blendARGB(ColorUtils.setAlphaComponent(gboardSurface, 255), ColorUtils.setAlphaComponent(key, 255), STRIP_TOWARD_FIELD);

@@ -5471,7 +5471,7 @@ public class ChatActivity extends BaseFragment implements
         // NagramX: keep Composer input surfaces on their own provider so the Apply Composer gate
         // cannot flatten satellite, action, channel, or camera button surfaces using the shared provider.
         BlurredBackgroundDrawable composerInputDrawable =
-            glassBackgroundDrawableFactory.create(chatInputViewsContainer, composerGlassColorProvider);
+            glassBackgroundDrawableFactory.create(chatInputViewsContainer, com.dazewell.gram.composer.ComposerGlassProvider.inputIsland(currentAccount, themeDelegate)); // NagramX: own provider so a Gboard theme can key-colour the island alone
         chatInputViewsContainer.setInputIslandBubbleDrawable(composerInputDrawable);
         BlurredBackgroundDrawable underKeyboardBackgroundDrawable =
             glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, composerGlassColorProvider);

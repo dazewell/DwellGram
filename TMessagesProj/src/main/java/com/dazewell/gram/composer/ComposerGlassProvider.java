@@ -29,6 +29,9 @@ public class ComposerGlassProvider extends BlurredBackgroundColorProviderThemed 
     // they drop the stroke and frost like the MD3 header (opaque without blur or a frosted source), but
     // keep their shadow (see getShadowColor()) and key off their own panel colour.
     public static final int ROLE_SUGGESTIONS = 3;
+    // NagramX (#gboard-composer-shades): ROLE_COMPOSER for the input island alone. Under a Gboard theme it takes the
+    // letter-key colour like the MD3 field, while the close satellite and under-keyboard panel keep the keyboard surface.
+    public static final int ROLE_INPUT_ISLAND = 4;
 
     private final int currentAccount;
     private final Theme.ResourcesProvider resourcesProvider;
@@ -92,6 +95,10 @@ public class ComposerGlassProvider extends BlurredBackgroundColorProviderThemed 
             }
             return ColorUtils.setAlphaComponent(Theme.getColor(backgroundColorId, resourcesProvider), 255);
         }
+        if (role == ROLE_INPUT_ISLAND) {
+            final Integer key = ComposerMd3Surface.gboardTone(resourcesProvider, true);
+            if (key != null) return ColorUtils.setAlphaComponent(key, 255);
+        }
         if (gateOnBlurEnabled && !BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, resourcesProvider)) {
             return ColorUtils.setAlphaComponent(Theme.getColor(backgroundColorId, resourcesProvider), 255);
         }
@@ -106,7 +113,7 @@ public class ComposerGlassProvider extends BlurredBackgroundColorProviderThemed 
     }
 
     private boolean isFlatMd3() {
-        return (role == ROLE_COMPOSER || role == ROLE_SUGGESTIONS || role == ROLE_BUTTON) && InterfaceStyleController.isMaterialDesign3();
+        return (role == ROLE_COMPOSER || role == ROLE_INPUT_ISLAND || role == ROLE_SUGGESTIONS || role == ROLE_BUTTON) && InterfaceStyleController.isMaterialDesign3();
     }
 
     // NagramX: light-theme shadow alpha bumped from the base class's 0x20000000 for the stronger 3D
@@ -183,6 +190,13 @@ public class ComposerGlassProvider extends BlurredBackgroundColorProviderThemed 
     @Override
     public float getShadowDy() {
         return role == ROLE_SUGGESTIONS ? dpf2(1 / 3f) : dpf2(2 / 3f);
+    }
+
+    // NagramX: the chat's input island, with upstream's input-field outline key that ChatActivity also sets on its composer provider.
+    public static ComposerGlassProvider inputIsland(int currentAccount, Theme.ResourcesProvider resourcesProvider) {
+        final ComposerGlassProvider provider = new ComposerGlassProvider(currentAccount, resourcesProvider, true, ROLE_INPUT_ISLAND);
+        provider.setCompactOutlineKey(Theme.key_chat_compact_inputGlassOutline);
+        return provider;
     }
 
     // NagramX: the Recent actions bottom bar. Under MD3 it flattens like the chat's channel buttons;

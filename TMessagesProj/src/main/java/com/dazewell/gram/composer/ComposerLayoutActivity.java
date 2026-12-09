@@ -1487,7 +1487,7 @@ public class ComposerLayoutActivity extends BaseFragment {
             // (see attachGlass below) so the shadow/stroke shown here matches what actually ships;
             // gateOnBlurEnabled=false because this preview has always shown the configured glass
             // regardless of whether blur happens to be off for the previewing account right now.
-            ComposerGlassProvider bodyGlassColor = new ComposerGlassProvider(UserConfig.selectedAccount, null, false, ComposerGlassProvider.ROLE_COMPOSER);
+            ComposerGlassProvider bodyGlassColor = new ComposerGlassProvider(UserConfig.selectedAccount, null, false, ComposerGlassProvider.ROLE_INPUT_ISLAND);
             FrameLayout body = new FrameLayout(getContext());
             BlurredBackgroundDrawable bodyDrawable = glassFactory.create(body, bodyGlassColor);
             bodyDrawable.setRadius(InterfaceStyleController.isMaterialDesign3() ? 0 : dp(ComposerGeometry.FIELD_ROW / 2f));
