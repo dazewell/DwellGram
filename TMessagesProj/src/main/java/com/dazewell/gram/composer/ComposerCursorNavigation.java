@@ -114,12 +114,14 @@ final class ComposerCursorNavigation {
         }
         int line = layout.getLineForOffset(focus);
         int target = line + (direction == 2 ? -1 : 1);
-        if (target < 0 || target >= layout.getLineCount()) {
-            return focus;
-        }
+        // Captured before an edge jump too, so dragging back returns to the column the drag started at.
         if (Float.isNaN(desiredX)) {
             desiredX = layout.getPrimaryHorizontal(focus);
         }
+        // Past the first or last line, go to that end of the text, as text editors do,
+        // so the last line can be selected without a sideways drag.
+        if (target < 0) return 0;
+        if (target >= layout.getLineCount()) return boundaries.length - 1;
         int candidate = layout.getOffsetForHorizontal(target, desiredX);
         if (boundaries[candidate]) {
             return candidate;
