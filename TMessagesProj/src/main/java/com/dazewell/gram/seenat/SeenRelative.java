@@ -48,26 +48,38 @@ public final class SeenRelative {
         if (seconds < 0) {
             return null;
         }
-        long minutes = seconds / 60;
+        // Each unit rounds to the nearest (1h 36m is "2h ago"). A value that rounds up to the next unit's
+        // size falls through to that unit, so 59m 40s reads "1h ago" rather than "60m ago".
+        long minutes = (seconds + 30) / 60;
         if (minutes < 1) {
             return "now";
         }
         if (minutes < 60) {
             return minutes + "m ago";
         }
-        long hours = minutes / 60;
+        long hours = (seconds + HOUR / 2) / HOUR;
         if (hours < 24) {
             return hours + "h ago";
         }
-        long days = hours / 24;
+        long days = (seconds + DAY / 2) / DAY;
         if (days < 30) {
             return days + "d ago";
         }
-        if (days < 365) {
-            return (days / 30) + "mo ago";
+        long months = (seconds + MONTH / 2) / MONTH;
+        if (months < 12) {
+            return months + "mo ago";
         }
-        long years = days / 365;
-        long months = (days % 365) / 30;
+        long years = seconds / YEAR;
+        months = (seconds - years * YEAR + MONTH / 2) / MONTH;
+        if (months >= 12) {
+            years++;
+            months = 0;
+        }
         return months == 0 ? years + "y ago" : years + "y " + months + "mo ago";
     }
+
+    private static final long HOUR = 60 * 60;
+    private static final long DAY = 24 * HOUR;
+    private static final long MONTH = 30 * DAY;
+    private static final long YEAR = 365 * DAY;
 }
