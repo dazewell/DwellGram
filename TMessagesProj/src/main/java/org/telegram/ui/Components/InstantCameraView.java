@@ -1602,8 +1602,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 videoEditedInfo.estimatedDuration = endTime - startTime;
                 videoEditedInfo.estimatedSize = Math.max(1, (long) (size * (videoEditedInfo.estimatedDuration / totalDuration)));
                 // NagramX: a draft can predate this view's settings.
-                if (!sendAdoptedDraft || videoEditedInfo.bitrate <= 0) {
-                    videoEditedInfo.bitrate = !sendAdoptedDraft && useCamera2 ? encoding.bitrate : 1000000;
+                if (!sendAdoptedDraft) {
+                    videoEditedInfo.bitrate = encoding.conversionBitrate();
                 }
                 if (videoEditedInfo.startTime > 0) {
                     videoEditedInfo.startTime *= 1000;
@@ -3863,6 +3863,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 // NagramX (#video-draft-guard): same draft-identity stamp as the stop producer, so a paused-then-
                 // previewed clip persists and restores by id like a fully-stopped one. Only when finalize succeeded;
                 // a 0 id leaves the clip previewable but unpersisted (save()'s reject sentinel), superseding nothing.
+                videoEditedInfo.bitrate = encoding.conversionBitrate();
                 videoEditedInfo.naxDraftId = finalizeOk ? com.dazewell.gram.helpers.VideoDraftStore.newId() : 0;
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.audioDidSent, recordingGuid, videoEditedInfo, previewFile.getAbsolutePath(), keyframeThumbs, capturedFinalizeGeneration);
             });
@@ -4350,7 +4351,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                             long endTime = videoEditedInfo.endTime >= 0 ? videoEditedInfo.endTime : videoEditedInfo.estimatedDuration;
                             videoEditedInfo.estimatedDuration = endTime - startTime;
                             videoEditedInfo.estimatedSize = Math.max(1, (long) (size * (videoEditedInfo.estimatedDuration / totalDuration)));
-                            videoEditedInfo.bitrate = useCamera2 ? encoding.bitrate : 1000000;
+                            videoEditedInfo.bitrate = encoding.conversionBitrate();
                             if (videoEditedInfo.startTime > 0) {
                                 videoEditedInfo.startTime *= 1000;
                             }
@@ -4406,6 +4407,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                             // draft by id across a process boundary, never by chat slot. Only when finalize succeeded --
                             // a 0 id leaves save() a no-op (its reject sentinel), so a broken clip still previews but is
                             // never persisted, superseding nothing.
+                            info.bitrate = encoding.conversionBitrate();
                             info.naxDraftId = finalizeOk ? com.dazewell.gram.helpers.VideoDraftStore.newId() : 0;
                             NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.audioDidSent, recordingGuid, info, videoFile.getAbsolutePath(), keyframeThumbs, capturedFinalizeGeneration);
                         }

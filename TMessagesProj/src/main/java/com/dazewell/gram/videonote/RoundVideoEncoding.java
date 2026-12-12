@@ -84,6 +84,10 @@ public final class RoundVideoEncoding {
         return 1_200_000;
     }
 
+    public int conversionBitrate() {
+        return camera2 ? bitrate : 1_000_000;
+    }
+
     /** Audio bitrate, kbps. */
     public static int audioBitrate(int account) {
         return read(account, "roundAudioBitrate", 64, 16, 320);
