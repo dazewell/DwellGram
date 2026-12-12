@@ -218,6 +218,35 @@ public final class VideoMessagesSettingsActivity extends BaseNekoXSettingsActivi
     }
 
     @Override
+    protected String getRowValue(int position) {
+        return position == group.rows.indexOf(camera2)
+                ? Boolean.toString(SharedConfig.isUsingCamera2(currentAccount)) : super.getRowValue(position);
+    }
+
+    @Override
+    public void importToRow(String key, String value, Runnable unknown) {
+        // The old backup links still name the NaConfig key. Only the shared choice is writable now.
+        if (!"VideoMessagesCamera2".equals(key)) {
+            super.importToRow(key, value, unknown);
+            return;
+        }
+        if (getParentActivity() == null || !("true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value))) {
+            scrollToRow(key, unknown);
+            return;
+        }
+        AlertDialog.Builder dialog = new AlertDialog.Builder(getParentActivity());
+        dialog.setTitle(getString(R.string.ImportSettings));
+        dialog.setMessage(getString(R.string.ImportSettingsAlert));
+        dialog.setNegativeButton(getString(R.string.Cancel), (d, i) -> scrollToRow(key, unknown));
+        dialog.setPositiveButton(getString(R.string.Import), (d, i) -> {
+            SharedSettings.roundVideoCamera2Enabled.set(Boolean.parseBoolean(value));
+            updateRows();
+            scrollToRow(key, unknown);
+        });
+        showDialog(dialog.create());
+    }
+
+    @Override
     protected void onConfigImported(String key, Object value) {
         onSettingChanged(key, value);
     }
