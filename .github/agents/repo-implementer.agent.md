@@ -316,7 +316,8 @@ name those commits as unreviewed in the handback — that second option is what
 keeps this from becoming an unbounded loop.
 
 **Then ask CodeRabbit, the outside review**, yourself, once round 2 has cleared
-and `ci.yml` is green **on that head SHA**:
+and `ci.yml` is green **on that head SHA**, or path-ignores the change so no run
+exists:
 
 ```powershell
 gh pr comment <n> --repo $repo --body '@coderabbitai review'

@@ -204,7 +204,7 @@ Apply `build-apk` the moment something needs testing on device, right after the
 push, without waiting for CI or review; re-apply it after a later fix.
 
 CodeRabbit is the outside review, requested once round 2 has cleared and
-`ci.yml` is green on the head. The bug hunt and Codex are fallbacks for when it
+`ci.yml` is green on the head (or path-ignores the change). The bug hunt and Codex are fallbacks for when it
 gives none. Commands and budgets are in the implementer's step 10.
 
 Close every review point: fix or reply why not,
