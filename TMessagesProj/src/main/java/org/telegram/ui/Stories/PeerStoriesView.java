@@ -7869,7 +7869,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
         if (instantCameraView != null || !CameraView.isCameraAllowed()) {
             return;
         }
-        instantCameraView = InstantCameraViewBase.create(getContext(), new InstantCameraViewBase.Delegate() {
+        instantCameraView = InstantCameraViewBase.create(currentAccount, getContext(), new InstantCameraViewBase.Delegate() {
             @Override
             public View getFragmentView() {
                 return PeerStoriesView.this;

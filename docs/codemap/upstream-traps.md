@@ -2346,14 +2346,20 @@ for the glass pill.
 
 ## Round video records on Camera1 by default, and Camera2 there zooms by crop from 1x
 
-`InstantCameraView.useCamera2` (`InstantCameraView.java:232`) comes from
-`SharedConfig.isUsingCamera2` (`SharedConfig.java:1968-1969`), which follows
-the server flag `androidDisableRoundCamera2`, default **true**
-(`MessagesController.java:1820`), unless the Debug menu forced a value. The
-fork's N-Settings switch `VideoMessagesCamera2` is OR-ed in only while that
-Debug force is unset, and a force stays set once the Debug row is touched. So
-round video usually runs on Camera1, whose `Parameters.getZoomRatios()`
+Chats and story replies both use the same factory (`ChatActivity.java:12819`,
+`PeerStoriesView.java:7872`, `InstantCameraViewBase.java:73`). Camera2 now
+selects the API inside that recorder. The view freezes its settings at
+construction (`InstantCameraView.java:463-464`). Round Video lives under
+N-Settings → Chat → Camera (`NekoChatSettingsActivity.java:178-181`).
+
+The shared choice takes precedence. When unset, the old debug override wins,
+then the old N-Settings opt-in or the account’s cached server preference
+(`RoundVideoEncoding.java:37-51`). Both the debug action and settings page
+write the shared choice (`SharedConfig.java:1966-1967`). Without any of these
+the default is Camera1, whose `Parameters.getZoomRatios()`
 (`CameraSession.java:255`) starts at 1x on the main sensor.
+
+*(Updated 2026-12-11, `#round-video-unify`.)*
 
 Upstream Camera2 round zoom is a `SCALER_CROP_REGION` with `getMinZoom()`
 fixed at 1 (`Camera2Session.java:399`). The fork's ratio mode

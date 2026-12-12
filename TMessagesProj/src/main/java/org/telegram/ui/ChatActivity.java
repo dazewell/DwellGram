@@ -12816,7 +12816,8 @@ public class ChatActivity extends BaseFragment implements
         if (instantCameraView != null || !CameraView.isCameraAllowed() || getContext() == null) {
             return;
         }
-        instantCameraView = new InstantCameraView(
+        instantCameraView = InstantCameraViewBase.create( // NagramX: share the story recorder without wrapping the chat delegate
+                currentAccount,
                 getContext(),
                 this,
                 themeDelegate,
