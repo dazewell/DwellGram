@@ -118,7 +118,25 @@ public class ChatActivitySideControlsButtonsLayout extends FrameLayout implement
         holder.visibilityAnimator.setValue(show, animated);
     }
 
+    // NagramX: turns the chat's running unread count into the number to show (albums as one message)
+    private org.telegram.messenger.Utilities.CallbackReturn<Integer, Integer> pageDownCountMapper;
+    private int pageDownCount;
+
+    public void setPageDownCountMapper(org.telegram.messenger.Utilities.CallbackReturn<Integer, Integer> mapper) {
+        pageDownCountMapper = mapper;
+    }
+
+    public void refreshPageDownCount() {
+        if (pageDownCount > 0) {
+            setButtonCount(BUTTON_PAGE_DOWN, pageDownCount, true);
+        }
+    }
+
     public void setButtonCount(final int buttonId, int count, boolean animated) {
+        if (buttonId == BUTTON_PAGE_DOWN && pageDownCountMapper != null) {
+            pageDownCount = count;
+            count = pageDownCountMapper.run(count);
+        }
         getOrCreatePendingState(buttonId).count = count;
         final ButtonHolder holder = buttonHolders[buttonId];
         if (holder != null) {

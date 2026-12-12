@@ -88,13 +88,13 @@ public final class ScheduledUnreadPill {
         boolean unreadMark;
         if (topicId != 0 && dialogId < 0) {
             TLRPC.TL_forumTopic topic = controller.getTopicsController().findTopic(-dialogId, topicId);
-            unread = topic != null ? topic.unread_count : 0;
+            unread = topic != null ? com.dazewell.gram.albumcount.AlbumUnreadCounter.topicCount(account, dialogId, topic) : 0;
             unreadMark = false;
         } else {
             TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
             if (dialog == null) return false; // opened before the chat list loaded; the next update fills it in
             // A forum row counts unread topics; the pill counts messages, as its description says
-            unread = HideLastMessagePreview.unreadMessages(account, dialogId, dialog.unread_count);
+            unread = HideLastMessagePreview.unreadMessages(account, dialogId, com.dazewell.gram.albumcount.AlbumUnreadCounter.count(account, dialogId, dialog.unread_count));
             unreadMark = dialog.unread_mark;
         }
         unread = Math.max(0, unread);

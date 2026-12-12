@@ -1482,6 +1482,11 @@ public class NotificationsController extends BaseController implements Notificat
         pushMessages.add(0, messageObject);
     }
 
+    // NagramX: total_unread_count stays raw because its changes decide when a notification updates or sounds
+    private int getShownUnreadCount() {
+        return com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).notificationTotal(total_unread_count, pushDialogs, pushDialogsOverrideMention);
+    }
+
     public int getTotalUnreadCount() {
         return total_unread_count;
     }
@@ -1861,7 +1866,7 @@ public class NotificationsController extends BaseController implements Notificat
                         FileLog.e(e);
                     }
                 } else {
-                    count += controller.total_unread_count;
+                    count += controller.getShownUnreadCount();
                 }
             } else {
                 if (controller.showBadgeMuted) {
@@ -4484,9 +4489,9 @@ public class NotificationsController extends BaseController implements Notificat
                 }
                 if (pushDialogs.size() != 1 || Build.VERSION.SDK_INT < 23) {
                     if (pushDialogs.size() == 1) {
-                        detailText += LocaleController.formatPluralString("NewMessages", total_unread_count);
+                        detailText += LocaleController.formatPluralString("NewMessages", getShownUnreadCount());
                     } else {
-                        detailText += LocaleController.formatString(R.string.NotificationMessagesPeopleDisplayOrder, LocaleController.formatPluralString("NewMessages", total_unread_count), LocaleController.formatPluralString("FromChats", pushDialogs.size()));
+                        detailText += LocaleController.formatString(R.string.NotificationMessagesPeopleDisplayOrder, LocaleController.formatPluralString("NewMessages", getShownUnreadCount()), LocaleController.formatPluralString("FromChats", pushDialogs.size()));
                     }
                 }
             } else {
@@ -4517,7 +4522,7 @@ public class NotificationsController extends BaseController implements Notificat
                     }
                 }
                 if (naxPassiveLast && !allowSummary) {
-                    message = LocaleController.formatPluralString("NewMessages", total_unread_count);
+                    message = LocaleController.formatPluralString("NewMessages", getShownUnreadCount());
                 }
                 mBuilder.setContentText(message);
                 if (!allowSummary) {
@@ -4805,7 +4810,7 @@ public class NotificationsController extends BaseController implements Notificat
             mBuilder.setContentTitle(name)
                     .setSmallIcon(getNotificationIconResId())
                     .setAutoCancel(true)
-                    .setNumber(total_unread_count)
+                    .setNumber(getShownUnreadCount())
                     .setContentIntent(contentIntent)
                     .setGroup(notificationGroup)
                     .setGroupSummary(true)
@@ -5468,7 +5473,7 @@ public class NotificationsController extends BaseController implements Notificat
             if (dialogKey.story) {
                 n = storyPushMessages.size();
             } else {
-                n = Math.max(count, messageObjects.size());
+                n = Math.max(com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialogId, count), com.dazewell.gram.albumcount.AlbumUnreadCounter.size(messageObjects)); // NagramX
             }
             String conversationName;
             if (n <= 1 || Build.VERSION.SDK_INT >= 28) {
@@ -5885,7 +5890,7 @@ public class NotificationsController extends BaseController implements Notificat
                     .setSmallIcon(getNotificationIconResId())
                     .setContentText(text.toString())
                     .setAutoCancel(true)
-                    .setNumber(dialogKey.story ? storyPushMessages.size() : messageObjects.size())
+                    .setNumber(dialogKey.story ? storyPushMessages.size() : com.dazewell.gram.albumcount.AlbumUnreadCounter.size(messageObjects)) // NagramX
                     .setColor(NekoXConfig.getNotificationColor())
                     .setGroupSummary(false)
                     .setWhen(date)
@@ -6131,7 +6136,7 @@ public class NotificationsController extends BaseController implements Notificat
                 count++;
             }
         }
-        String subText = LocaleController.formatPluralString("NewMessages", total_unread_count);
+        String subText = LocaleController.formatPluralString("NewMessages", getShownUnreadCount());
         return com.dazewell.gram.chatprivacy.NotificationCoverController.buildCoverSummary(
                 currentAccount, channelId, getNotificationIconResId(), NekoXConfig.getNotificationColor(), notificationGroup, LocaleController.getString(R.string.NagramX), lines, subText, representedByDialog, summaryDismissDate);
     }

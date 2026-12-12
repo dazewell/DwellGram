@@ -3501,7 +3501,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             pollVotesMentionCount = unreadCounts.pollVotesMentionCount;
                             hasUnmutedCommunityDialogs = unreadCounts.hasUnmutedUnreadDialogs;
                         } else {
-                            unreadCount = dialog.unread_count;
+                            unreadCount = com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialog.id, dialog.unread_count); // NagramX
                             mentionCount = dialog.unread_mentions_count;
                             reactionMentionCount = dialog.unread_reactions_count;
                             pollVotesMentionCount = dialog.unread_poll_votes_count;
@@ -3536,7 +3536,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 drawPin = false;
             }
             if (forumTopic != null) {
-                unreadCount = forumTopic.unread_count;
+                unreadCount = com.dazewell.gram.albumcount.AlbumUnreadCounter.topicCount(currentAccount, currentDialogId, forumTopic); // NagramX
                 mentionCount = forumTopic.unread_mentions_count;
                 reactionMentionCount = forumTopic.unread_reactions_count;
                 pollVotesMentionCount = forumTopic.unread_poll_votes_count;
@@ -3683,7 +3683,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             newPollVotesCount = unreadCounts.pollVotesMentionCount;
                             hasUnmutedCommunityDialogs = unreadCounts.hasUnmutedUnreadDialogs;
                         } else if (dialog != null) {
-                            newCount = dialog.unread_count;
+                            newCount = com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialog.id, dialog.unread_count); // NagramX
                             newMentionCount = dialog.unread_mentions_count;
                             newReactionCout = dialog.unread_reactions_count;
                             newPollVotesCount = dialog.unread_poll_votes_count;
@@ -6525,7 +6525,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
             int messageHash = message == null ? 0 : message.getId() + message.hashCode();
             Integer printingType = null;
-            long readHash = dialog.read_inbox_max_id + ((long) dialog.read_outbox_max_id << 8) + ((long) (dialog.unread_count + (dialog.unread_mark ? -1 : 0)) << 16) +
+            long readHash = dialog.read_inbox_max_id + ((long) dialog.read_outbox_max_id << 8) + ((long) (com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialog.id, dialog.unread_count) + (dialog.unread_mark ? -1 : 0)) << 16) +
                     (dialog.unread_reactions_count > 0 ? (1 << 18) : 0) +
                     (dialog.unread_mentions_count > 0 ? (1 << 19) : 0) +
                     (dialog.unread_poll_votes_count > 0 ? (1 << 21) : 0);

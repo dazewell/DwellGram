@@ -8150,6 +8150,8 @@ public class ChatActivity extends BaseFragment implements
 
         sideControlsButtonsLayout = new ChatActivitySideControlsButtonsLayout(context, resourceProvider, blurredBackgroundButtonsColorProvider, glassBackgroundDrawableFactory);
         sideControlsButtonsLayout.setOnClickListener(this::onSideControlButtonOnClick);
+        // NagramX: newUnreadMessageCount itself stays per item, it is also written back as the topic's unread count
+        sideControlsButtonsLayout.setPageDownCountMapper(count -> com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).chatCount(count, dialog_id, getTopicId(), isThreadChat() && getTopicId() == 0, messages, messagesDict[0]));
         sideControlsButtonsLayout.setOnLongClickListener(this::onSideControlButtonOnLongClick);
         {
             final int indexToAdd = chatActivityFadeView != null ? contentView.indexOfChild(chatActivityFadeView) : -1;
@@ -9595,7 +9597,7 @@ public class ChatActivity extends BaseFragment implements
                 if (ChatObject.isChannel(currentChat) && !currentChat.megagroup && chatInfo != null && chatInfo.linked_chat_id != 0) {
                     TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(-chatInfo.linked_chat_id);
                     if (dialog != null) {
-                        setCounter(dialog.unread_count);
+                        setCounter(com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialog.id, dialog.unread_count)); // NagramX
                         return;
                     }
                 }
@@ -25671,6 +25673,9 @@ public class ChatActivity extends BaseFragment implements
             }
         } else if (id == NotificationCenter.updateInterfaces) {
             int updateMask = (Integer) args[0];
+            if ((updateMask & MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE) != 0 && sideControlsButtonsLayout != null) {
+                sideControlsButtonsLayout.refreshPageDownCount(); // NagramX: albums became known, or the setting changed
+            }
             if ((updateMask & MessagesController.UPDATE_MASK_NAME) != 0 || (updateMask & MessagesController.UPDATE_MASK_CHAT_NAME) != 0 || (updateMask & MessagesController.UPDATE_MASK_EMOJI_STATUS) != 0) {
                 if (currentChat != null) {
                     TLRPC.Chat chat = getMessagesController().getChat(currentChat.id);

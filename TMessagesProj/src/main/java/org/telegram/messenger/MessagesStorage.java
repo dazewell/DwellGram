@@ -433,6 +433,7 @@ public class MessagesStorage extends BaseController {
         });
         checkDeferredIndexes();
         loadDialogFilters();
+        refreshAllAlbumUnread(false); // NagramX: ahead of loadUnreadMessages, so its first notification already counts albums right
         loadUnreadMessages();
         loadPendingTasks();
         try {
@@ -4640,6 +4641,42 @@ public class MessagesStorage extends BaseController {
                 }
             }
         }
+    }
+
+    // NagramX: albums as one unread message. Storage queue, after the write that changed what is unread
+    public int refreshAlbumUnread(long did, boolean notify) {
+        boolean topics = isForum(did, FORUM_TYPE_CHAT | FORUM_TYPE_BOT | FORUM_TYPE_DIRECT);
+        return com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).refresh(database, did, topics, topics ? unreadTopicsIndexedBy : unreadIndexedBy, notify);
+    }
+
+    public void refreshAllAlbumUnread(boolean settingChanged) {
+        storageQueue.postRunnable(() -> {
+            HashMap<Long, com.dazewell.gram.albumcount.AlbumUnreadCounter.Rows> loaded = new HashMap<>();
+            ArrayList<Long> dids = new ArrayList<>();
+            SQLiteCursor cursor = null;
+            try {
+                cursor = database.queryFinalized("SELECT did FROM dialogs WHERE unread_count > 0 UNION SELECT did FROM topics WHERE unread_count > 0");
+                while (cursor.next()) {
+                    dids.add(cursor.longValue(0));
+                }
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (cursor != null) {
+                    cursor.dispose();
+                }
+            }
+            for (int i = 0; i < dids.size(); i++) {
+                long did = dids.get(i);
+                boolean topics = isForum(did, FORUM_TYPE_CHAT | FORUM_TYPE_BOT | FORUM_TYPE_DIRECT);
+                com.dazewell.gram.albumcount.AlbumUnreadCounter.Rows rows = com.dazewell.gram.albumcount.AlbumUnreadCounter.load(database, did, topics, topics ? unreadTopicsIndexedBy : unreadIndexedBy);
+                if (rows != null) {
+                    loaded.put(did, rows);
+                }
+            }
+            com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).publishAll(loaded, settingChanged);
+            updateWidgets(dids);
+        });
     }
 
     public void loadUnreadMessages() {
@@ -9247,6 +9284,8 @@ public class MessagesStorage extends BaseController {
                     updateTopicsWithReadFromAllInternal(dialogId, oldMaxId, currentMaxId);
                 }
 
+                com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).onRead(dialogId, 0, currentMaxId); // NagramX: before markDialogAsRead's own UI post
+
                 //TODO topics maybe read all topics when all messages read
                 if (prevUnreadCount != 0 && unreadCount == 0 && !isForum(dialogId, FORUM_TYPE_CHAT | FORUM_TYPE_BOT | FORUM_TYPE_DIRECT)) {
                     LongSparseIntArray dialogsToUpdate = new LongSparseIntArray();
@@ -12735,6 +12774,7 @@ public class MessagesStorage extends BaseController {
 
                 int finalUnreadCount = unreadCount;
                 int finalUnreadMentionsCount = unreadMentionsCount;
+                com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).onRead(dialogId, mid, readMaxId); // NagramX
                 AndroidUtilities.runOnUIThread(() -> {
                     getMessagesController().getTopicsController().updateMaxReadId(-dialogId, mid, readMaxId, finalUnreadCount, finalUnreadMentionsCount);
                 });
@@ -16197,6 +16237,11 @@ public class MessagesStorage extends BaseController {
                     }
                 }
             }
+            for (int a = 0; a < dialogsToUpdate.size(); a++) {
+                // NagramX: a chat's new count follows this, but topics got theirs already and need the redraw
+                long did = dialogsToUpdate.get(a);
+                refreshAlbumUnread(did, isForum(did, FORUM_TYPE_CHAT | FORUM_TYPE_BOT | FORUM_TYPE_DIRECT));
+            }
             String ids = TextUtils.join(",", dialogsToUpdate);
 
             TLRPC.messages_Dialogs dialogs = new TLRPC.TL_messages_dialogs();
@@ -17732,6 +17777,9 @@ public class MessagesStorage extends BaseController {
 
                     database.commitTransaction();
 
+                    if (mode == 0) {
+                        refreshAlbumUnread(dialogId, true); // NagramX: loaded history can reveal albums behind a count that stays the same
+                    }
                     if (createDialog || updateDialogs) {
                         updateDialogsWithDeletedMessages(dialogId, channelId, new ArrayList<>(), null);
                     }
@@ -18895,6 +18943,9 @@ public class MessagesStorage extends BaseController {
 
             database.commitTransaction();
             resetAllUnreadCounters(false);
+            for (int a = 0; a < dialogs.dialogs.size(); a++) {
+                refreshAlbumUnread(dialogs.dialogs.get(a).id, true); // NagramX: the server sent these chats a new count
+            }
         } catch (Exception e) {
             checkSQLException(e);
         } finally {

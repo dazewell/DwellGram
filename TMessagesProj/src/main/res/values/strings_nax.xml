@@ -458,6 +458,8 @@
     <string name="ClearAllBookmarks">Clear All Bookmarks</string>
     <string name="ClearAllBookmarksNotification">All bookmarks cleared.</string>
     <string name="SortByUnread">Sort by Unread</string>
+    <string name="CountAlbumAsOneMessage">Count Album as One Message</string>
+    <string name="CountAlbumAsOneMessageInfo">Unread counters and notifications count an album once instead of once per item.</string>
     <string name="MediaSettings">Media</string>
     <string name="CameraInVideoMessages">Starting camera</string>
     <string name="CameraInVideoMessagesFront">Front Camera</string>

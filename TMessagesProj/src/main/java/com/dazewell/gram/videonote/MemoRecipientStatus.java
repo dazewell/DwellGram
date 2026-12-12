@@ -135,7 +135,8 @@ public class MemoRecipientStatus implements NotificationCenter.NotificationCente
                     cursor.dispose();
                 }
             }
-            int readCount = count;
+            // The chat list may never load here, so nothing else has looked for albums
+            int readCount = count > 1 ? com.dazewell.gram.albumcount.AlbumUnreadCounter.subtract(count, storage.refreshAlbumUnread(userId, false)) : count;
             boolean readMark = mark;
             AndroidUtilities.runOnUIThread(() -> {
                 if (gen != generation) {

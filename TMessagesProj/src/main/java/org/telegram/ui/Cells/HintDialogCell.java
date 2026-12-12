@@ -163,8 +163,9 @@ public class HintDialogCell extends FrameLayout implements Theme.Colorable {
         }
         TLRPC.Dialog dialog = MessagesController.getInstance(currentAccount).dialogs_dict.get(dialogId);
         if (dialog != null && dialog.unread_count != 0) {
-            if (lastUnreadCount != dialog.unread_count) {
-                lastUnreadCount = dialog.unread_count;
+            final int unreadCount = com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialog.id, dialog.unread_count); // NagramX
+            if (lastUnreadCount != unreadCount) {
+                lastUnreadCount = unreadCount;
                 counterView.setCount(lastUnreadCount, wasDraw);
             }
         } else {
