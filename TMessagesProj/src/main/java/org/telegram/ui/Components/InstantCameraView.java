@@ -1163,9 +1163,6 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     }
 
     public void showCamera(boolean fromPaused) {
-        android.util.Log.i("RoundVideo", "NAX_SMOKE_round-video-unify BEGIN open " + org.telegram.messenger.BuildConfig.BUILD_VERSION_STRING
-                + " " + org.telegram.messenger.BuildConfig.APPLICATION_ID + " account=" + currentAccount
-                + " chat=" + (delegate instanceof org.telegram.ui.ChatActivity) + " resume=" + fromPaused);
         if (textureView != null) {
             return;
         }
@@ -1271,8 +1268,6 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             adaptZoomToSession(0f); // NagramX: 1x home depends on this camera's own range
             applyLockedZoomToCamera();
         }
-        android.util.Log.i("RoundVideo", "NAX_SMOKE_round-video-unify shared camera2=" + useCamera2
-                + " output=" + encoding.outputSize + " target=" + encoding.cameraSize + " bitrate=" + encoding.bitrate);
         updateZoomControlAvailability();
         textureView = new TextureView(getContext());
         textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
@@ -1338,7 +1333,6 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
 
         startAnimation(true, fromPaused);
         MediaController.getInstance().requestRecordAudioFocus(true);
-        android.util.Log.i("RoundVideo", "NAX_SMOKE_round-video-unify END open");
     }
 
     public InstantViewCameraContainer getCameraContainer() {
