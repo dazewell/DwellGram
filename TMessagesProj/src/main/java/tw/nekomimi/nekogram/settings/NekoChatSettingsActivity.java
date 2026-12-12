@@ -7,8 +7,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
-import android.os.Vibrator;
-import android.provider.Settings;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextPaint;
@@ -39,7 +37,6 @@ import org.telegram.ui.Cells.CheckBoxCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextCheckCell2;
 import org.telegram.ui.Cells.TextSettingsCell;
-import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SeekBarView;
@@ -62,6 +59,7 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellCustom;
 import tw.nekomimi.nekogram.config.cell.ConfigCellDivider;
 import tw.nekomimi.nekogram.config.cell.ConfigCellHeader;
 import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
+import tw.nekomimi.nekogram.config.cell.ConfigCellText;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck2;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheckIcon;
@@ -74,7 +72,6 @@ import tw.nekomimi.nekogram.ui.cells.EmojiSetCell;
 import tw.nekomimi.nekogram.ui.cells.StickerSizePreviewMessagesCell;
 import xyz.nextalone.nagram.NaConfig;
 import xyz.nextalone.nagram.helper.DoubleTap;
-import com.dazewell.gram.helpers.RecordingLimitVibration;
 
 @SuppressLint("RtlHardcoded")
 @SuppressWarnings({"unused", "FieldCanBeLocal"})
@@ -170,41 +167,11 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     // Camera
     private final AbstractConfigCell headerCamera = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.CameraSettings)));
     private final AbstractConfigCell disableInstantCameraRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableInstantCamera));
-    private final AbstractConfigCell cameraInVideoMessages = cellGroup.appendCell(new ConfigCellSelectBox("CameraInVideoMessages", NaConfig.INSTANCE.getCameraInVideoMessages(), new String[]{
-            getString(R.string.CameraInVideoMessagesFront),
-            getString(R.string.CameraInVideoMessagesRear),
-            getString(R.string.CameraInVideoMessagesAsk)
-    }, null));
-    private final AbstractConfigCell videoMessagesCamera2Row = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getVideoMessagesCamera2(), getString(R.string.VideoMessagesCamera2Notice)));
-    private final AbstractConfigCell videoMessagesResetZoomOnSwitchRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getVideoMessagesResetZoomOnSwitch()));
-    private final AbstractConfigCell videoMessagesWarningVibrationRow = cellGroup.appendCell(new ConfigCellSelectBox("VideoMessagesWarningVibration", NaConfig.INSTANCE.getVideoMessagesWarningVibration(), new String[]{
-            getString(R.string.VideoMessagesVibrationOff),
-            getString(R.string.VideoMessagesVibrationLight),
-            getString(R.string.VideoMessagesVibrationMedium),
-            getString(R.string.VideoMessagesVibrationStrong)
-    }, null, getString(R.string.VideoMessagesWarningVibrationNotice), null));
-    private final AbstractConfigCell videoMessagesCutVibrationRow = cellGroup.appendCell(new ConfigCellSelectBox("VideoMessagesCutVibration", NaConfig.INSTANCE.getVideoMessagesCutVibration(), new String[]{
-            getString(R.string.VideoMessagesVibrationOff),
-            getString(R.string.VideoMessagesVibrationLight),
-            getString(R.string.VideoMessagesVibrationMedium),
-            getString(R.string.VideoMessagesVibrationStrong)
-    }, null, getString(R.string.VideoMessagesCutVibrationNotice), null));
-    private final AbstractConfigCell videoMessagesHoldToSendRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getVideoMessagesHoldToSend(), getString(R.string.VideoMessagesHoldToSendNotice)));
-    private final AbstractConfigCell videoMessagesSpoilerRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getVideoMessagesSpoiler(), getString(R.string.VideoMessagesSpoilerNotice)));
-    // NagramX: 1 minute == 1 segment only while a round video segment cuts at 60s (the t >= 59500 rollover
-    // check in ChatActivityEnterView) -- if the per-segment cap ever becomes configurable, these labels are
-    // the one place that must change with it. Never offer 1 here, whatever the list starts at: a
-    // ceiling of 1 would leave infiniteVideoSegments < ceiling - 1 permanently false, i.e. a toggle that
-    // turns on in the camera popup and silently does nothing. 0 is Unlimited (see
-    // ChatActivityEnterView.getInfiniteVideoMaxSegments()).
-    private final AbstractConfigCell infiniteRecordingCeilingRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getInfiniteRecordingCeiling(), new String[]{
-            getString(R.string.InfiniteRecordingCeiling10Min),
-            getString(R.string.InfiniteRecordingCeiling15Min),
-            getString(R.string.InfiniteRecordingCeiling20Min),
-            getString(R.string.InfiniteRecordingCeiling30Min),
-            getString(R.string.InfiniteRecordingCeiling60Min),
-            getString(R.string.InfiniteRecordingCeilingUnlimited)
-    }, new int[]{10, 15, 20, 30, 60, 0}, getString(R.string.InfiniteRecordingCeilingNotice), null));
+    private final AbstractConfigCell videoMessagesRow = cellGroup.appendCell(new ConfigCellText("VideoMessagesSettings", () -> {
+        var settings = new com.dazewell.gram.videonote.VideoMessagesSettingsActivity();
+        settings.setCurrentAccount(currentAccount);
+        presentFragment(settings);
+    }));
     private final AbstractConfigCell dividerCamera = cellGroup.appendCell(new ConfigCellDivider());
 
     // Media
@@ -652,10 +619,6 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
 
         // Cells: Set OnSettingChanged Callbacks
         cellGroup.callBackSettingsChanged = (key, newValue) -> {
-            // NagramX: switching the gestures off and on again brings back their hints, as on first use
-            if (key.equals(NaConfig.INSTANCE.getVideoMessagesHoldToSend().getKey())) {
-                com.dazewell.gram.videonote.VideoHoldToSend.resetHints();
-            }
             if (key.equals(NaConfig.INSTANCE.getWebMessages().getKey())) {
                 com.dazewell.gram.webmessages.WebMessagesGate.onToggled();
                 // Widgets already on screen in open chats only pick the switch up once they are attached again.
@@ -709,10 +672,6 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                 }
                 checkTranscribeGroqRows(true);
                 checkTranscribeCfRows(true);
-            } else if (key.equals(NaConfig.INSTANCE.getVideoMessagesWarningVibration().getKey())) {
-                previewRecordingLimitVibration((int) newValue, true);
-            } else if (key.equals(NaConfig.INSTANCE.getVideoMessagesCutVibration().getKey())) {
-                previewRecordingLimitVibration((int) newValue, false);
             } else if (key.equals("PremiumElements") || key.equals("DisableSwipeToNext")) {
                 addRowsToMap(cellGroup);
             }
@@ -1019,42 +978,6 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                     break;
             }
             return view;
-        }
-    }
-
-    // NagramX: fires the level a user just picked in either recording-limit vibration row, so the setting
-    // is self-explanatory without a 60-second recording. Goes through the same RecordingLimitVibration path
-    // the real warning/cutoff use -- a working preview can never coexist with a broken one -- then, since
-    // the buzz always fires regardless of what the device reports, separately informs why it may not have
-    // been felt. Level == OFF stays silent with no bulletin: that's the correct result of picking Off.
-    private void previewRecordingLimitVibration(int level, boolean warning) {
-        // ConfigCellSelectBox calls getParentLayout().rebuildFragments(0) immediately before running this
-        // callback, so the fragment view is mid-rebuild -- read it now rather than capturing it earlier.
-        // It can still come back null while that rebuild is in flight; fall back to the decor view so
-        // fire()'s performHapticFeedback fallback has something to call if the Vibrator route is dead too.
-        View view = getFragmentView();
-        if (view == null && getParentActivity() != null) {
-            view = getParentActivity().getWindow().getDecorView();
-        }
-        if (warning) {
-            RecordingLimitVibration.fireWarningPreview(level, view);
-        } else {
-            RecordingLimitVibration.fire(level, view);
-        }
-        if (level == RecordingLimitVibration.OFF) {
-            return;
-        }
-        if (NekoConfig.disableVibration.Bool()) {
-            BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.VideoMessagesVibrationPreviewDisabled)).show();
-            return;
-        }
-        if (getParentActivity() != null && Settings.System.getInt(getParentActivity().getContentResolver(), Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0) {
-            BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.VideoMessagesVibrationPreviewMayNotFeelIt)).show();
-            return;
-        }
-        Vibrator vibrator = AndroidUtilities.getVibrator();
-        if (vibrator == null || !vibrator.hasVibrator()) {
-            BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.VideoMessagesVibrationPreviewMayNotFeelIt)).show();
         }
     }
 

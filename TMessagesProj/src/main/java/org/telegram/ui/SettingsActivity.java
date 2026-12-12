@@ -900,9 +900,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(SettingCell.Factory.of(19, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));
         }
 
-        // NagramX: upstream's "Experimental" section held only the round video settings row. That page configures
-        // the Camera2 view, which ChatActivity never creates (it builds InstantCameraView directly), so the whole
-        // section is not offered rather than shown empty.
+        // NagramX: Round Video lives with the other camera controls in N-Settings → Chat.
 
         if (BuildVars.LOGS_ENABLED || BuildVars.DEBUG_PRIVATE_VERSION) {
             items.add(UItem.asShadow(null));
@@ -1055,7 +1053,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 break;
             }
             case 24: {
-                presentFragment(new RoundVideoSettingsActivity());
+                // NagramX: share the same video message controls as N-Settings.
+                var settings = new com.dazewell.gram.videonote.VideoMessagesSettingsActivity();
+                settings.setCurrentAccount(currentAccount);
+                presentFragment(settings);
                 break;
             }
             case 26: {

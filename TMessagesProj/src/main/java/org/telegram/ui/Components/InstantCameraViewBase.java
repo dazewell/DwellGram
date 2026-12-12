@@ -10,10 +10,8 @@ import android.widget.FrameLayout;
 
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.MediaController;
-import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.utils.settings.SharedSettings;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 
@@ -64,18 +62,18 @@ public abstract class InstantCameraViewBase extends FrameLayout {
     }
 
     /** Creates the round-video camera view. */
-    public static InstantCameraViewBase create(
+    public static InstantCameraView create(
+            int account,
             Context context,
             Delegate delegate,
             Theme.ResourcesProvider resourcesProvider,
             boolean isNewDesign
     ) {
-        return isCamera2Enabled(UserConfig.selectedAccount)
-                ? new InstantCameraView2(context, delegate, resourcesProvider, isNewDesign)
-                : new InstantCameraView(context, InstantCameraView.Delegate.of(delegate), resourcesProvider, isNewDesign);
+        // NagramX: Camera2 selects the camera API inside the same recorder for both hosts.
+        return new InstantCameraView(account, context, InstantCameraView.Delegate.of(delegate), resourcesProvider, isNewDesign);
     }
 
-    /** NagramX: whether a new recording must wait (the kept v1 recorder still finishing one); Camera2 never blocks. */
+    /** NagramX: whether a new recording must wait while the previous encoder finishes. */
     public boolean isBusyForNewRecording() {
         return false;
     }
@@ -98,21 +96,9 @@ public abstract class InstantCameraViewBase extends FrameLayout {
         if (visibilityCallback != null) visibilityCallback.onVisibilityChanged(visibility);
     }
 
-    /** Selects the implementation used by subsequently created views. */
-    public static void setUseCamera2Implementation(boolean enabled) {
-        SharedSettings.roundVideoCamera2Enabled.set(enabled);
-    }
-
-    /** Returns whether subsequently created views use the Camera2 implementation. */
-    public static boolean isUsingCamera2Implementation() {
-        return SharedSettings.roundVideoCamera2Enabled.get();
-    }
-
-    /** Returns whether the Camera2 implementation is used: the local choice, else Camera2. */
+    // NagramX: apply the same fallback in the settings screen and the recorder.
     public static boolean isCamera2Enabled(int account) {
-        // NagramX: upstream 13.4.4 dropped the roundVideoRecorderV2Disabled server flag and ships Camera2 only;
-        // the fork keeps the v1 recorder behind the local toggle, and an unset toggle follows upstream.
-        return !SharedSettings.roundVideoCamera2Enabled.isSet() || SharedSettings.roundVideoCamera2Enabled.get();
+        return org.telegram.messenger.SharedConfig.isUsingCamera2(account);
     }
 
     /** Sets the host animation callback. */

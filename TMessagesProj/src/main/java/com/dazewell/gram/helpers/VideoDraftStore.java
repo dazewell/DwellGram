@@ -46,12 +46,24 @@ public final class VideoDraftStore {
         // #spoiler-video-messages: the take goes out as a spoiler video. Written only by setSpoiler; save and
         // updateTrim carry it over for the same id, and a record written before this field existed reads false.
         public final boolean spoiler;
+        // These belong to the take, even if the next chat opens with different camera settings.
+        public final int side;
+        public final int bitrate;
 
         public Entry(long id, String path, int duration, long startTime, long endTime, boolean voiceOnce, long createdAt) {
             this(id, path, duration, startTime, endTime, voiceOnce, createdAt, false);
         }
 
         public Entry(long id, String path, int duration, long startTime, long endTime, boolean voiceOnce, long createdAt, boolean spoiler) {
+            this(id, path, duration, startTime, endTime, voiceOnce, createdAt, spoiler, 360, 1_000_000);
+        }
+
+        private Entry(long id, String path, int duration, long startTime, long endTime, boolean voiceOnce, long createdAt, boolean spoiler, int side, int bitrate) {
+            this.side = side >= 240 && side <= 1080 ? side : 360;
+            this.bitrate = switch (bitrate) {
+                case 750_000, 1_000_000, 1_200_000, 2_000_000 -> bitrate;
+                default -> 1_000_000;
+            };
             this.id = id;
             this.path = path;
             this.duration = duration;
@@ -67,6 +79,7 @@ public final class VideoDraftStore {
         boolean contentEquals(Entry o) {
             return o != null && id == o.id && duration == o.duration && startTime == o.startTime
                     && endTime == o.endTime && voiceOnce == o.voiceOnce && spoiler == o.spoiler
+                    && side == o.side && bitrate == o.bitrate
                     && (path == null ? o.path == null : path.equals(o.path));
         }
 
@@ -74,7 +87,17 @@ public final class VideoDraftStore {
         @Override
         public String toString() {
             return "@" + id + "\n" + path + "\n" + duration + "\n" + startTime + "\n" + endTime
-                    + "\n" + (voiceOnce ? 1 : 0) + "\n" + createdAt + "\n" + (spoiler ? 1 : 0);
+                    + "\n" + (voiceOnce ? 1 : 0) + "\n" + createdAt + "\n" + (spoiler ? 1 : 0)
+                    + "\n" + side + "\n" + bitrate;
+        }
+
+        // Missing or damaged optional fields must never invalidate the file or its trim.
+        private static int optionalInt(String[] fields, int index) {
+            try {
+                return index < fields.length ? Integer.parseInt(fields[index]) : 0;
+            } catch (NumberFormatException ignored) {
+                return 0;
+            }
         }
 
         // Tolerant, mirroring MediaDataController.DraftVoice.fromString: an older or malformed record degrades
@@ -98,7 +121,7 @@ public final class VideoDraftStore {
                 // the 8th field is optional: a 7-field record predates it and is not a spoiler
                 return new Entry(id, path, Integer.parseInt(p[2]), Long.parseLong(p[3]),
                         Long.parseLong(p[4]), Integer.parseInt(p[5]) != 0, Long.parseLong(p[6]),
-                        p.length > 7 && "1".equals(p[7]));
+                        p.length > 7 && "1".equals(p[7]), optionalInt(p, 8), optionalInt(p, 9));
             } catch (Exception e) {
                 return null;
             }
@@ -129,7 +152,7 @@ public final class VideoDraftStore {
     //   - different id          -> a newer recording supersedes: rewrite + lock new + unlock the old file, so the
     //                              orphaned old file stays sweepable. Unlock is not a delete; this path removes
     //                              no file -- supersede-delete is deferred to the 24h expiry.
-    public static void save(int account, long dialogId, long topicId, long id, String path, int duration, long startTime, long endTime, boolean voiceOnce) {
+    public static void save(int account, long dialogId, long topicId, long id, String path, int duration, long startTime, long endTime, boolean voiceOnce, int side, int bitrate) {
         if (path == null || id == 0) {
             return;
         }
@@ -139,9 +162,11 @@ public final class VideoDraftStore {
         // NagramX (#video-draft-guard): a same-id trim update must keep the ORIGINAL createdAt so the 24h expiry
         // tracks recording time, not the last edit -- otherwise trimming a draft repeatedly could keep it alive
         // past the day the FEATURES copy promises. Only a genuinely new / superseding record starts the clock.
-        long createdAt = (cur != null && cur.id == id) ? cur.createdAt : System.currentTimeMillis();
-        Entry next = new Entry(id, path, duration, startTime, endTime, voiceOnce, createdAt, cur != null && cur.id == id && cur.spoiler);
-        if (cur != null && cur.id == id) {
+        boolean same = cur != null && cur.id == id;
+        Entry next = new Entry(id, path, duration, startTime, endTime, voiceOnce,
+                same ? cur.createdAt : System.currentTimeMillis(), same && cur.spoiler,
+                same ? cur.side : side, same ? cur.bitrate : bitrate);
+        if (same) {
             if (cur.contentEquals(next)) {
                 return;
             }
@@ -184,7 +209,7 @@ public final class VideoDraftStore {
         }
         // NagramX (#video-draft-guard): keep the original createdAt (same reason as save's same-id branch) so a
         // trim never restarts the expiry clock.
-        Entry next = new Entry(id, path, duration, startTime, endTime, voiceOnce, cur.createdAt, cur.spoiler);
+        Entry next = new Entry(id, path, duration, startTime, endTime, voiceOnce, cur.createdAt, cur.spoiler, cur.side, cur.bitrate);
         if (cur.contentEquals(next)) {
             return;
         }
@@ -206,7 +231,7 @@ public final class VideoDraftStore {
         if (cur == null || cur.id != id || cur.spoiler == spoiler) {
             return;
         }
-        p.edit().putString(k, new Entry(id, cur.path, cur.duration, cur.startTime, cur.endTime, cur.voiceOnce, cur.createdAt, spoiler).toString()).commit();
+        p.edit().putString(k, new Entry(id, cur.path, cur.duration, cur.startTime, cur.endTime, cur.voiceOnce, cur.createdAt, spoiler, cur.side, cur.bitrate).toString()).commit();
     }
 
     // #spoiler-video-messages: whether the record THIS id owns is a spoiler. A raw read, unlike load(): the
@@ -307,7 +332,7 @@ public final class VideoDraftStore {
 
     // The round-video VideoEditedInfo, single-sourced for the InstantCameraView send path (adopt) and the
     // enter-view preview (setVideoDraft) so the two can't drift. Mirrors what handleStopRecording builds for a
-    // live finalize (roundVideo, 360x360, framerate 25) but restores the persisted TRIM (start/end absolute
+    // live finalize (roundVideo, square output, framerate 25) but restores the persisted TRIM (start/end absolute
     // ms) and the carried id, so a restored draft sends the same cut the user made, not the whole clip.
     // file/key/iv stay null -- the normal "upload not started yet" state; the send path re-uploads from disk.
     public static VideoEditedInfo buildInfo(Entry e, long size) {
@@ -318,8 +343,9 @@ public final class VideoDraftStore {
         info.endTime = e.endTime;
         info.estimatedSize = Math.max(1, size);
         info.framerate = 25;
-        info.resultWidth = info.originalWidth = 360;
-        info.resultHeight = info.originalHeight = 360;
+        info.resultWidth = info.originalWidth = e.side;
+        info.resultHeight = info.originalHeight = e.side;
+        info.bitrate = e.bitrate;
         info.originalPath = e.path;
         info.estimatedDuration = e.duration;
         return info;
