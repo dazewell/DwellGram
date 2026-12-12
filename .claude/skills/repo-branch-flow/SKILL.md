@@ -25,18 +25,21 @@ The `.github/sync/` pin-and-guard system is removed: sync only opens a PR, so
 review and `ci.yml` are the gate. Do not reintroduce file-count floors or blob
 pins.
 
+GitHub releases are cut by hand: tag `dwellgram-<version>-<verCode>`, title and
+notes heading `DwellGram <version> (<verCode>)`. Don't copy or rename the older
+`dazegram-` tags; a rename breaks their links.
+
 ## Branch names
 
 Branch format is **`<YYYY-MM-DD>` + `_` or `-` + `<slug>`**, lowercase,
 date first, hyphens in slug. `process-rules.yml` enforces it on every PR:
 
 ```
-2026-08-05_video-cc          2026-08-05-video-cc          2026-08-06_ci-tag-check
+2026-08-05_video-cc          2026-08-05-video-cc
 ```
 
-Date required; a bare `video-cc` or `composer-select-all` is wrong. `_` and `-`
-both valid; tooling may flatten `_` to `-`; do not flag dated hyphen names. No
-camelCase, spaces, owner prefix, or `coord-<slug>`. Slug matches:
+Date required. Tooling may flatten `_` to `-`; do not flag dated hyphen names.
+No camelCase, spaces, owner prefix, or `coord-<slug>`. Slug matches:
 `2026-08-05_video-cc` -> `#video-cc`.
 
 Locally this is mostly automatic once `core.hooksPath` is set:
