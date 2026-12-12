@@ -89,8 +89,16 @@ class UpdateNotesTests(unittest.TestCase):
         self.assertNotIn("thing", with_feature)
         self.assertEqual(build_notes([Change("t", ["infra"], OLD, OLD)], summary=summary), NOTHING_TO_SAY)
 
+    def test_summary_never_hides_another_change(self):
+        fixes = [Change("Fix a", ["a-fix"], OLD, OLD), Change("Fix b", ["b-fix"], OLD, OLD)]
+        notes = build_notes(fixes, summary="• Fixed b")
+        self.assertIn("• Fix a", notes)
+        self.assertIn("• Fix b", notes)
+        # The newest change is the internal one here, so the summary isn't about the fix.
+        self.assertIn("• Fix a", build_notes([fixes[0], Change("t", ["infra"], OLD, OLD)], summary="• CI"))
+
     def test_unusable_summary_leaves_the_titles(self):
-        for summary in ("", "Sorry, I can't help with that.", "• " + "x" * 4001):
+        for summary in ("", "Sorry, I can't help with that.", "**Fixes**\n• b", "• " + "x" * 4001):
             with self.subTest(summary=summary[:20]):
                 self.assertIn("• Fix a", build_notes([Change("Fix a", ["x-fix"], OLD, OLD)], summary=summary))
 

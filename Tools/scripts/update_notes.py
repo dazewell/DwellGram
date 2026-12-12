@@ -2,8 +2,8 @@
 
 Turns the changes landed between two dev commits into Telegram HTML: the FEATURES.md
 entry of a new feature, only the added or reworded sentences of an extended one, and a one-line
-title for a change its entry doesn't mention. A build with no FEATURES.md text at all
-shows the AI summary from staging.yml, if there is one. See docs/self-update.md.
+title for a change its entry doesn't mention. A build with one such change and no
+FEATURES.md text shows the AI summary from staging.yml, if there is one. See docs/self-update.md.
 
 Usage: update_notes.py <base sha, may be empty> <head sha>
 The AI summary, if any, comes in the AI_SUMMARY environment variable.
@@ -134,16 +134,16 @@ def clean_summary(summary: str) -> str:
             break
     if still_open:
         text = re.sub(r"</?(?:b|i|u|s|code)>", "", text)
+    if "```" in text or "**" in text:
+        return ""
     return text if "•" in text and visible_length(text) <= MAX_LENGTH else ""
 
 
 def build_notes(changes: list, limit: int = MAX_LENGTH, summary: str = "") -> str:
-    """`changes` run oldest to newest. `summary` covers all of them at once, so it can only
-    replace the bullets as a whole, and only when no feature text would repeat it."""
+    """`changes` run oldest to newest. `summary` is the AI's account of the newest one."""
     described, bullets = [], []
-    for change in changes:
-        if change.slugs and set(change.slugs) <= INTERNAL_TAGS:
-            continue
+    visible = [c for c in changes if not c.slugs or not set(c.slugs) <= INTERNAL_TAGS]
+    for change in visible:
         # The slug a change uses most is the feature it is about.
         ranked = [slug for slug, _ in Counter(change.slugs).most_common() if slug not in INTERNAL_TAGS]
         touched = []
@@ -182,7 +182,9 @@ def build_notes(changes: list, limit: int = MAX_LENGTH, summary: str = "") -> st
                 sections.append((is_new, to_html(entry.title), to_html(text)))
         sections.sort(key=lambda s: not s[0])
 
-    if bullets and not sections:
+    # The model mostly describes the newest PR, so with more than that to tell, or with feature
+    # text it would repeat, the titles are the complete list.
+    if bullets and not sections and len(visible) == 1 and visible[0] is changes[-1]:
         summary = clean_summary(summary)
         if summary:
             return summary
