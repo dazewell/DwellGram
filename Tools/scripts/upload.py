@@ -419,17 +419,18 @@ async def publish_update(client: "Client", sent, caption: str = "") -> None:
         print(f"::warning::old update posts not pruned: {e}", flush=True)
 
 def parse_update_post(text: str):
-    # Returns (tag, referenced message ids) for an update post this script wrote,
-    # or None for anything else in the channel.
+    # Returns (tag, referenced message ids, rank) for an update post this script wrote,
+    # or None for anything else in the channel. The app offers the highest rank.
     for tag in UPDATE_TAGS.values():
         prefix = f"#{tag} "
         if text.startswith(prefix):
             try:
                 payload = json.loads(text[len(prefix):])
                 refs = [int(v) for v in payload["document"].values()] + [int(payload["message"])]
+                rank = (int(payload["version_code"]), int(payload["build_timestamp"]))
             except (ValueError, KeyError, TypeError, AttributeError):
                 return None
-            return tag, refs
+            return tag, refs, rank
     return None
 
 def is_apk_post(message) -> bool:
@@ -445,22 +446,26 @@ def find_prunable(messages, keep: int = KEEP_UPDATES) -> list[int]:
     # APK or changelog. Only APK posts, this script's update posts and its notes posts
     # below the cutoff are returned. A notes post is told by its own heading, not by who
     # points at it, so nobody else's message goes and one left by a failed run does.
-    posts = {}
+    # APKs go only if an update post names them: the channel may also be the chat that test
+    # builds are sent to. "Newest" is the app's order, since an older build can post later.
+    posts, named = {}, set()
     for m in messages:
         parsed = parse_update_post(getattr(m, "text", None) or "")
         if parsed:
-            posts.setdefault(parsed[0], []).append((m.id, parsed[1]))
+            tag, refs, rank = parsed
+            posts.setdefault(tag, []).append((rank, m.id, refs))
+            named.update(refs)
     if len(posts) < len(UPDATE_TAGS) or any(len(p) < keep for p in posts.values()):
         return []
     cutoff = None
     for entries in posts.values():
         entries.sort(reverse=True)
-        oldest_kept = min(min(refs + [mid]) for mid, refs in entries[:keep])
+        oldest_kept = min(min(refs + [mid]) for _, mid, refs in entries[:keep])
         cutoff = oldest_kept if cutoff is None else min(cutoff, oldest_kept)
     return sorted(
         m.id for m in messages
         if m.id < cutoff and (
-            is_apk_post(m)
+            (is_apk_post(m) and m.id in named)
             or parse_update_post(getattr(m, "text", None) or "")
             or is_notes_post(m)
         )
@@ -477,7 +482,7 @@ async def prune_updates(client: "Client", chat_id: int, newest_id: int) -> None:
     for i in range(0, len(doomed), 100):
         await client.delete_messages(chat_id, doomed[i:i + 100])
     print(f"Pruned {len(doomed)} old update posts from {chat_id}; "
-          f"{len(prunable) - len(doomed)} are past Telegram's 48 hours and need deleting by hand.", flush=True)
+          f"{len(prunable) - len(doomed)} are too old for a bot to delete and need deleting by hand.", flush=True)
 
 def get_client(bot_token: str):
     return Client(
