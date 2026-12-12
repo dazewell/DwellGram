@@ -105,10 +105,11 @@ skipped gate passed.
   `process-rules.yml` accepts `-` as an equally valid separator. With hooks on,
   `.githooks/post-commit` dates an undated local branch when it is committed to
   and `.githooks/pre-push` blocks pushing one.
-- PRs target `dev` and are **not drafts**. The outside reviews are the bug hunt
-  (`.github/scripts/invoke-bug-hunt.ps1`, a cold failure-scenario read) and
-  then Codex (`request-codex-review.ps1`), which the hunt requests if it can't. Budget
-  and timing are in `repo-branch-flow`. PR bodies are created and edited only through
+- PRs target `dev` and are **not drafts**. Outside reviews: the bug hunt
+  (`.github/scripts/invoke-bug-hunt.ps1`, a cold failure-scenario read), then
+  Codex (`request-codex-review.ps1`; the hunt requests it if it can't) and
+  CodeRabbit. Budget and timing are in `repo-branch-flow`. PR bodies are created
+  and edited only through
   `.github/scripts/set-pr-body.ps1`, which reads them back.
 - **Close every review point before handoff**: fix it, or reply explaining why
   not, then resolve the thread. Verify none remain unresolved.

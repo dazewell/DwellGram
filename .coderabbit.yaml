@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+# Trial beside Codex. It reads AGENTS.md and CLAUDE.md by itself.
+reviews:
+  profile: chill
+  # would rewrite the PR body, which only set-pr-body.ps1 writes
+  high_level_summary: false
+  in_progress_fortune: false
+  sequence_diagrams: false
+  # reviews only on an `@coderabbitai review` comment, after the bug hunt
+  auto_review:
+    enabled: false
