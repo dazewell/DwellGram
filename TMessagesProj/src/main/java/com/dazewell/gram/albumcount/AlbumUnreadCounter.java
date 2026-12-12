@@ -35,8 +35,9 @@ import xyz.nextalone.nagram.NaConfig;
  * from all over the app, so they stay as they are. This keeps the unread album items of each chat, and the places that
  * print a number subtract the surplus: an album of five is five unread messages, four of them surplus.
  *
- * <p>One instance per account. Rows are read on the storage queue and only ever published on the UI thread, just ahead
- * of the post that applies the matching stored count, so the two change together. Any thread may read.
+ * <p>One instance per account. Rows are read on the storage queue and only ever published on the UI thread. For new
+ * messages and reads that is just ahead of the post that applies the matching stored count, so the two change together.
+ * Loaded history, dialogs and topics have no such post and ask for a redraw instead. Any thread may read.
  *
  * <p>Only downloaded messages can be grouped. Albums in a backlog the phone hasn't loaded still count item by item.
  */
@@ -64,7 +65,7 @@ public final class AlbumUnreadCounter {
         return instances[account];
     }
 
-    private static boolean enabled() {
+    public static boolean enabled() {
         return NaConfig.INSTANCE.getCountAlbumAsOneMessage().Bool();
     }
 
@@ -167,31 +168,30 @@ public final class AlbumUnreadCounter {
         }
     }
 
-    /** {@code topicId} 0 is a chat without topics. A secret chat's ids are negative and go down. */
-    public void onRead(long dialogId, long topicId, int maxId) {
+    /**
+     * A secret chat's ids are negative and go down.
+     *
+     * @param topicId 0 is a chat without topics
+     * @param allTopics the read covers every topic of the chat
+     */
+    public void onRead(long dialogId, long topicId, boolean allTopics, int maxId) {
         if (!enabled()) return;
         AndroidUtilities.runOnUIThread(() -> {
             Rows rows = dialogs.get(dialogId);
             if (rows != null) {
-                dialogs.put(dialogId, rows.without(topicId, maxId, DialogObject.isEncryptedDialog(dialogId)));
+                dialogs.put(dialogId, rows.without(topicId, allTopics, maxId, DialogObject.isEncryptedDialog(dialogId)));
             }
         });
     }
 
     /**
-     * Reads a chat's rows again and returns its surplus.
+     * Returns the surplus.
      *
+     * @param rows null when the read failed
      * @param notify nothing else is about to redraw the counters
      */
-    public int refresh(SQLiteDatabase database, long dialogId, boolean topics, String indexedBy, boolean notify) {
-        if (!enabled()) return 0;
-        Rows rows = load(database, dialogId, topics, indexedBy);
+    public int publish(long dialogId, Rows rows, boolean notify) {
         if (rows == null) return 0;
-        publish(dialogId, rows, notify);
-        return rows.surplus;
-    }
-
-    private void publish(long dialogId, Rows rows, boolean notify) {
         AndroidUtilities.runOnUIThread(() -> {
             Rows old = rows.mids.length == 0 ? dialogs.remove(dialogId) : dialogs.put(dialogId, rows);
             if (notify && (old == null ? 0 : old.surplus) != rows.surplus) {
@@ -199,6 +199,7 @@ public final class AlbumUnreadCounter {
                 NotificationsController.getInstance(account).updateBadge();
             }
         });
+        return rows.surplus;
     }
 
     /** Starts over, when the database opens and when the setting changes. */
@@ -225,21 +226,27 @@ public final class AlbumUnreadCounter {
         }
     }
 
-    /** Null when the read failed; what was known before then stays. */
-    public static Rows load(SQLiteDatabase database, long dialogId, boolean topics, String indexedBy) {
+    /**
+     * Null when the read failed; what was known before then stays.
+     *
+     * @param readCoversTopics reading the chat itself also reads its topics
+     */
+    public static Rows load(SQLiteDatabase database, long dialogId, boolean topics, boolean readCoversTopics, String indexedBy) {
         if (!enabled()) return Rows.EMPTY;
         SQLiteCursor cursor = null;
         try {
+            // read_state alone isn't enough. A read on another device moves inbox_max first and read_state only after the
+            // new count is out, and topic history from the server is stored as unread whether it was read or not
+            String dialogRead = " AND mid > COALESCE((SELECT inbox_max FROM dialogs WHERE did = %1$d), 0)";
             String sql;
             if (topics) {
+                String topicRead = " AND mid > COALESCE((SELECT max_read_id FROM topics WHERE did = messages_topics.uid AND topic_id = messages_topics.topic_id), 0)";
                 sql = "SELECT t.mid, m.group_id, t.topic_id FROM (SELECT mid, uid, topic_id FROM messages_topics" + indexedBy
-                        + " WHERE uid = %1$d AND out = 0 AND read_state IN(0,2) ORDER BY mid DESC LIMIT %2$d) AS t"
+                        + " WHERE uid = %1$d" + topicRead + (readCoversTopics ? dialogRead : "") + " AND out = 0 AND read_state IN(0,2) ORDER BY mid DESC LIMIT %2$d) AS t"
                         + " INNER JOIN messages_v2 AS m ON m.mid = t.mid AND m.uid = t.uid WHERE m.group_id != 0";
             } else {
-                // A read on another device moves inbox_max first and the messages' read_state only after the new count is out
-                String unreadOnly = DialogObject.isEncryptedDialog(dialogId) ? "" : " AND mid > COALESCE((SELECT inbox_max FROM dialogs WHERE did = %1$d), 0)";
                 sql = "SELECT mid, group_id, 0 FROM (SELECT mid, group_id FROM messages_v2" + indexedBy
-                        + " WHERE uid = %1$d" + unreadOnly + " AND out = 0 AND read_state IN(0,2) ORDER BY mid DESC LIMIT %2$d) WHERE group_id != 0";
+                        + " WHERE uid = %1$d" + (DialogObject.isEncryptedDialog(dialogId) ? "" : dialogRead) + " AND out = 0 AND read_state IN(0,2) ORDER BY mid DESC LIMIT %2$d) WHERE group_id != 0";
             }
             cursor = database.queryFinalized(String.format(Locale.US, sql, dialogId, MAX_UNREAD_SCANNED));
             ArrayList<long[]> found = new ArrayList<>();
@@ -287,10 +294,10 @@ public final class AlbumUnreadCounter {
             surplus = size - groups.size();
         }
 
-        Rows without(long topicId, int maxId, boolean encrypted) {
+        Rows without(long topicId, boolean allTopics, int maxId, boolean encrypted) {
             ArrayList<long[]> left = new ArrayList<>();
             for (int i = 0; i < mids.length; i++) {
-                if (topicIds[i] != topicId || (encrypted ? mids[i] < maxId : mids[i] > maxId)) {
+                if (!allTopics && topicIds[i] != topicId || (encrypted ? mids[i] < maxId : mids[i] > maxId)) {
                     left.add(new long[]{mids[i], groupIds[i], topicIds[i]});
                 }
             }

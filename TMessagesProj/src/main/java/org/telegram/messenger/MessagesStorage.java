@@ -2526,6 +2526,7 @@ public class MessagesStorage extends BaseController {
                 }
             }
             resetAllUnreadCounters(false);
+            refreshAlbumUnread(dialogId, true); // NagramX: the server may have moved the topics' read positions
 
         } catch (Exception e) {
             checkSQLException(e);
@@ -4645,12 +4646,24 @@ public class MessagesStorage extends BaseController {
 
     // NagramX: albums as one unread message. Storage queue, after the write that changed what is unread
     public int refreshAlbumUnread(long did, boolean notify) {
+        if (!com.dazewell.gram.albumcount.AlbumUnreadCounter.enabled()) {
+            return 0;
+        }
+        return com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).publish(did, loadAlbumUnread(did), notify);
+    }
+
+    private com.dazewell.gram.albumcount.AlbumUnreadCounter.Rows loadAlbumUnread(long did) {
         boolean topics = isForum(did, FORUM_TYPE_CHAT | FORUM_TYPE_BOT | FORUM_TYPE_DIRECT);
-        return com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).refresh(database, did, topics, topics ? unreadTopicsIndexedBy : unreadIndexedBy, notify);
+        boolean readCoversTopics = isForum(did, FORUM_TYPE_DIRECT | FORUM_TYPE_CHAT_TABS | FORUM_TYPE_BOT); // as in processPendingRead
+        return com.dazewell.gram.albumcount.AlbumUnreadCounter.load(database, did, topics, readCoversTopics, topics ? unreadTopicsIndexedBy : unreadIndexedBy);
     }
 
     public void refreshAllAlbumUnread(boolean settingChanged) {
         storageQueue.postRunnable(() -> {
+            boolean enabled = com.dazewell.gram.albumcount.AlbumUnreadCounter.enabled();
+            if (!enabled && !settingChanged) {
+                return;
+            }
             HashMap<Long, com.dazewell.gram.albumcount.AlbumUnreadCounter.Rows> loaded = new HashMap<>();
             ArrayList<Long> dids = new ArrayList<>();
             SQLiteCursor cursor = null;
@@ -4666,10 +4679,9 @@ public class MessagesStorage extends BaseController {
                     cursor.dispose();
                 }
             }
-            for (int i = 0; i < dids.size(); i++) {
+            for (int i = 0; enabled && i < dids.size(); i++) {
                 long did = dids.get(i);
-                boolean topics = isForum(did, FORUM_TYPE_CHAT | FORUM_TYPE_BOT | FORUM_TYPE_DIRECT);
-                com.dazewell.gram.albumcount.AlbumUnreadCounter.Rows rows = com.dazewell.gram.albumcount.AlbumUnreadCounter.load(database, did, topics, topics ? unreadTopicsIndexedBy : unreadIndexedBy);
+                com.dazewell.gram.albumcount.AlbumUnreadCounter.Rows rows = loadAlbumUnread(did);
                 if (rows != null) {
                     loaded.put(did, rows);
                 }
@@ -9284,7 +9296,7 @@ public class MessagesStorage extends BaseController {
                     updateTopicsWithReadFromAllInternal(dialogId, oldMaxId, currentMaxId);
                 }
 
-                com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).onRead(dialogId, 0, currentMaxId); // NagramX: before markDialogAsRead's own UI post
+                com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).onRead(dialogId, 0, isForum(dialogId, FORUM_TYPE_DIRECT | FORUM_TYPE_CHAT_TABS | FORUM_TYPE_BOT), currentMaxId); // NagramX: before markDialogAsRead's own UI post
 
                 //TODO topics maybe read all topics when all messages read
                 if (prevUnreadCount != 0 && unreadCount == 0 && !isForum(dialogId, FORUM_TYPE_CHAT | FORUM_TYPE_BOT | FORUM_TYPE_DIRECT)) {
@@ -12774,7 +12786,7 @@ public class MessagesStorage extends BaseController {
 
                 int finalUnreadCount = unreadCount;
                 int finalUnreadMentionsCount = unreadMentionsCount;
-                com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).onRead(dialogId, mid, readMaxId); // NagramX
+                com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).onRead(dialogId, mid, false, readMaxId); // NagramX
                 AndroidUtilities.runOnUIThread(() -> {
                     getMessagesController().getTopicsController().updateMaxReadId(-dialogId, mid, readMaxId, finalUnreadCount, finalUnreadMentionsCount);
                 });

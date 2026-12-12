@@ -484,7 +484,7 @@ public class EditWidgetActivity extends BaseFragment {
                         ((TextView) cells[a].findViewById(R.id.shortcut_widget_item_message)).setText("");
                     }
                     if (dialog.unread_count > 0) {
-                        ((TextView) cells[a].findViewById(R.id.shortcut_widget_item_badge)).setText(String.format("%d", com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialog.id, dialog.unread_count)));
+                        ((TextView) cells[a].findViewById(R.id.shortcut_widget_item_badge)).setText(String.format("%d", com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialog.id, dialog.unread_count))); // NagramX
                         cells[a].findViewById(R.id.shortcut_widget_item_badge).setVisibility(VISIBLE);
                         if (getMessagesController().isDialogMuted(dialog.id, 0)) {
                             cells[a].findViewById(R.id.shortcut_widget_item_badge).setBackgroundResource(R.drawable.widget_counter_muted);
