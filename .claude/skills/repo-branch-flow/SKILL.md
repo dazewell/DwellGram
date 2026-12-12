@@ -21,12 +21,9 @@ delete it. `base` is frozen risin42 `a6c7d0ae`. Change branches are short-lived
 `<YYYY-MM-DD>_<slug>` from `dev`, PR'd to `dev`, auto-deleted at merge, and
 recoverable via `refs/pull/<N>/head`; keep no upstream-candidate branch alive.
 
-Removed: `.github/integration-branches.txt`, `register-topic.yml`, `canary.yml`,
-`release.yml`, `pr.yml`, and the whole `.github/sync/` pin-and-guard system
-(`pins.env`, `sync-guard.ps1`, `sync-land.yml`, `sync-guard-check.yml`). It
-guarded unattended pushes to `dev` across parent changes; sync now only opens a
-PR, so review and `ci.yml` are the gate. Do not reintroduce file-count floors or
-blob pins.
+The `.github/sync/` pin-and-guard system is removed: sync only opens a PR, so
+review and `ci.yml` are the gate. Do not reintroduce file-count floors or blob
+pins.
 
 ## Branch names
 
@@ -209,7 +206,8 @@ The bug hunt runs once round 2 has cleared and `ci.yml` is green on the head:
 after fixing an Important+ finding; `no-code` on doc-only PRs. Codex
 (`request-codex-review.ps1`) follows it, or replaces it if Claude can't
 run; two per PR,
-findings via Auto-fix. The scripts enforce budgets.
+findings via Auto-fix. The scripts enforce budgets. CodeRabbit is on trial beside
+Codex: one `@coderabbitai review` comment per PR, unscripted.
 
 Close every review point: fix or reply why not,
 resolve, verify none remain.
