@@ -23,7 +23,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.LocaleController;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
@@ -140,7 +139,6 @@ public final class ComposerToolbarLayout extends FrameLayout {
 
         controls = new ControlsLayout(context);
         controls.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        controls.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         addView(controls, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, controls.rowHeightDp(), Gravity.BOTTOM));
 
         startSlot = createCollapsingSlot(context);
@@ -156,11 +154,9 @@ public final class ComposerToolbarLayout extends FrameLayout {
         middleScrollView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         middleScrollView.setClipChildren(true);
         middleScrollView.setClipToPadding(true);
-        middleScrollView.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
 
         LinearLayout middle = createLinearSlot(context);
         middle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        middle.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         middleScrollView.addView(middle, new HorizontalScrollView.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT));
 
         middleLeadingSlot = createCollapsingSlot(context);
@@ -597,24 +593,18 @@ public final class ComposerToolbarLayout extends FrameLayout {
         if (child == null) {
             return;
         }
-        int scrollX = LocaleController.isRTL
-                ? Math.max(0, child.getWidth() - middleScrollView.getWidth())
-                : 0;
-        if (middleScrollView.getScrollX() != scrollX) {
-            middleScrollView.scrollTo(scrollX, 0);
+        // The row is left to right in every locale (supportsRtl="false"), so its start is always scroll 0.
+        if (middleScrollView.getScrollX() != 0) {
+            middleScrollView.scrollTo(0, 0);
         }
     }
 
     private static SlidingLinearLayout createLinearSlot(Context context) {
-        SlidingLinearLayout slot = new SlidingLinearLayout(context);
-        slot.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        return slot;
+        return new SlidingLinearLayout(context);
     }
 
     private static CollapsingLinearLayout createCollapsingSlot(Context context) {
-        CollapsingLinearLayout slot = new CollapsingLinearLayout(context);
-        slot.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        return slot;
+        return new CollapsingLinearLayout(context);
     }
 
     /**
@@ -860,11 +850,9 @@ public final class ComposerToolbarLayout extends FrameLayout {
         // Two deliberate choices live here. First, the optical correction is expressed as a wider or
         // narrower inset rather than a view scale: these buttons carry a press animator that drives
         // scaleX/scaleY, so a scale set here would be animated away on the first tap. Second, the
-        // resulting padding is absolute (setPadding, not setPaddingRelative) even though the slots are
-        // laid out RTL. That is correct and must stay: none of these drawables is autoMirrored, so the
-        // ink renders the same pixels in RTL, and the per-glyph offset baked into the fork vectors is
-        // physical canvas geometry, not reading order. Switching to setPaddingRelative would mirror the
-        // inset in RTL and reintroduce exactly the decentring this change removes.
+        // resulting padding is absolute (setPadding, not setPaddingRelative). That must stay: none of these
+        // drawables is autoMirrored, and the per-glyph offset baked into the fork vectors is physical canvas
+        // geometry, not reading order.
         applyPanelIconBox(view, ComposerButtons.iconScaleForKey(key) * glyphScale());
     }
 

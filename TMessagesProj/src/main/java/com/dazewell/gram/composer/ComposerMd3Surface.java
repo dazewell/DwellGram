@@ -22,7 +22,6 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.view.WindowInsetsCompat;
 
-import org.telegram.messenger.LocaleController;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.ChatActivityEnterTopView;
@@ -334,9 +333,7 @@ public final class ComposerMd3Surface {
             if (view == null) {
                 return;
             }
-            // Under RTL the strip starts past the send column while the reply row stays at the left edge, so the bar
-            // no longer sits inside the icon's column and shifting would push the icon into the text.
-            layout.icon.setTranslationX(LocaleController.isRTL ? 0 : Math.round(Math.max(0, accentRight - columnLeft) / 2f));
+            layout.icon.setTranslationX(Math.round(Math.max(0, accentRight - columnLeft) / 2f));
         }
     }
 
@@ -755,7 +752,7 @@ public final class ComposerMd3Surface {
         final int container = containerOverlay();
         // The reply strip stops where the send and close controls begin; so does the field, unless the send column sits
         // in the tools row with it open (below).
-        float columnLeft = pillLeft + fieldSideInset();
+        final float columnLeft = pillLeft + fieldSideInset();
         float columnRight = pillRight - fieldSideInset();
         sendSlot.setEmpty();
         // A record or review panel takes the tools row away, and the send column drops beside the field again, so
@@ -765,16 +762,12 @@ public final class ComposerMd3Surface {
         if (enterView != null) {
             final int primaryEndInset = enterView.getComposerPrimaryEndInset();
             if (primaryEndInset > 0) {
-                // The send column follows LocaleController.isRTL, not the layout direction.
-                if (LocaleController.isRTL) {
-                    columnLeft = Math.max(columnLeft, enterView.getLeft() + primaryEndInset + dp(FIELD_SEND_GAP));
-                } else {
-                    columnRight = Math.min(columnRight, enterView.getRight() - primaryEndInset - dp(FIELD_SEND_GAP));
-                }
+                // On the right in every locale, like the column itself; see ComposerInlineRest.
+                columnRight = Math.min(columnRight, enterView.getRight() - primaryEndInset - dp(FIELD_SEND_GAP));
                 if (barVisible && drawPill && inputFactor >= 1f) {
                     // The slot is square at the bottom of the column's row, flush with the enter view's send side.
                     final float slot = dp(ComposerGeometry.FIELD_ROW);
-                    final float slotLeft = LocaleController.isRTL ? enterView.getLeft() : enterView.getRight() - slot;
+                    final float slotLeft = enterView.getRight() - slot;
                     // With the tools row shown the fold places the column, in that row or beside the field, by the same
                     // margin the enter view lays it out with; pill.bottom + toolsInset is the enter view's bottom.
                     final float slotBottom = rest != null
@@ -793,20 +786,12 @@ public final class ComposerMd3Surface {
         final float shown = fold == null ? 0f : rowShown != null ? rowShown.set(fold.toolsRowShown() ? 1f : 0f) : rest != null ? 1f : 0f;
         if (shown > 0) {
             final boolean stopsAtColumn = fold.fieldStopsAtColumn();
-            final float openLeft = stopsAtColumn ? columnLeft : pillLeft + fieldSideInset();
             final float openRight = stopsAtColumn ? columnRight : pillRight - fieldSideInset();
             final int restStart = fold.restFieldStart();
-            final int restEnd = fold.restFieldEnd();
-            final float restLeft, restRight;
-            if (LocaleController.isRTL) {
-                restLeft = enterView.getLeft() + restEnd;
-                restRight = restStart > 0 ? enterView.getRight() - restStart : openRight;
-            } else {
-                restLeft = restStart > 0 ? enterView.getLeft() + restStart : openLeft;
-                restRight = enterView.getRight() - restEnd;
-            }
+            final float restLeft = restStart > 0 ? enterView.getLeft() + restStart : columnLeft;
+            final float restRight = enterView.getRight() - fold.restFieldEnd();
             final float open = fold.progress();
-            fieldLeft = columnLeft + (restLeft + (openLeft - restLeft) * open - columnLeft) * shown;
+            fieldLeft = columnLeft + (restLeft + (columnLeft - restLeft) * open - columnLeft) * shown;
             fieldRight = columnRight + (restRight + (openRight - restRight) * open - columnRight) * shown;
         }
 
