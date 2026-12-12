@@ -18,7 +18,7 @@ import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
 import java.util.Iterator;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 
 import xyz.nextalone.nagram.NaConfig;
 
@@ -45,7 +45,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
     private static final int CACHE_LIMIT = 20000;
     /** Chats kept at once. Two can be on screen together during a transition. */
     private static final int DIALOG_LIMIT = 8;
-    /** Replies remembered per dialog for {@link DialogCounts#settle}. */
+    /** Size of {@link #recentReplies}. */
     private static final int RECENT_LIMIT = 256;
     /** A history page with more reply rows than this is left to the lazy path, so it can't hold up the chat. */
     private static final int PRELOAD_ROW_LIMIT = 500;
@@ -55,6 +55,16 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
     private final int currentAccount;
     /** Most recently used last. */
     private final ArrayList<DialogCounts> dialogs = new ArrayList<>();
+    /**
+     * The latest replies announced in private chats: parent id in the high half of
+     * the key and child id in the low one, message ids being unique across an
+     * account's private chats, with the dialog id as the value. A reply is announced
+     * before its database write is even queued (see {@code TL_updateShortMessage}),
+     * so a query can miss one whichever of the two came first, even in a chat that
+     * is only now being opened. {@link DialogCounts#settle} adds those it didn't
+     * see, by membership and not by any assumed order.
+     */
+    private final LinkedHashMap<Long, Long> recentReplies = new LinkedHashMap<>();
     /** Bumped by every invalidate, so a preload that read the database before it can tell. */
     private volatile int invalidations;
 
@@ -213,6 +223,12 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         SparseIntArray found = new SparseIntArray();
         SparseArray<ArrayList<Integer>> foundChildIds = new SparseArray<>();
         if (!PersonalRepliesStorage.countReplies(account, dialogId, ids, found, foundChildIds, PRELOAD_ROW_LIMIT)) {
+            AndroidUtilities.runOnUIThread(() -> {
+                DialogCounts dialog = controller.find(dialogId);
+                if (dialog != null) {
+                    dialog.markStale(ids);
+                }
+            });
             return;
         }
         AndroidUtilities.runOnUIThread(() -> {
@@ -238,14 +254,6 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
          * reply announced twice from two replies; a highest-seen id can't.
          */
         private final SparseArray<ArrayList<Integer>> appliedChildIds = new SparseArray<>();
-        /**
-         * The latest replies announced here, parent id in the high half and child
-         * id in the low one. A reply is announced before its database write is
-         * even queued (see {@code TL_updateShortMessage}), so a query can miss one
-         * whichever of the two came first. {@link #settle} adds those it didn't
-         * see, by membership and not by any assumed order.
-         */
-        private final LinkedHashSet<Long> recentReplies = new LinkedHashSet<>();
         /** Ids of the query currently on the storage queue, or null when nothing is outstanding. */
         ArrayList<Integer> inFlightIds;
         private boolean requestScheduled;
@@ -270,14 +278,6 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
          * {@link #recentReplies} if it has to.
          */
         void increment(int parentId, int childId) {
-            if (parentId <= 0 || childId <= 0) {
-                return;
-            }
-            if (recentReplies.add((long) parentId << 32 | childId) && recentReplies.size() > RECENT_LIMIT) {
-                Iterator<Long> oldest = recentReplies.iterator();
-                oldest.next();
-                oldest.remove();
-            }
             int index = counts.indexOfKey(parentId);
             if (index < 0 || counts.valueAt(index) >= PersonalRepliesStorage.THREAD_LIMIT) {
                 // a capped count can't rise any more, so there is no point remembering ids against it
@@ -341,7 +341,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
          * here that it didn't see yet. Only reports a change a cell can be showing.
          */
         private void settle(ArrayList<Integer> ids, SparseIntArray found, SparseArray<ArrayList<Integer>> foundChildIds) {
-            for (long reply : recentReplies) {
+            for (long reply : recentReplies.keySet()) {
                 int parentId = (int) (reply >> 32);
                 int childId = (int) reply;
                 ArrayList<Integer> children = foundChildIds.get(parentId);
@@ -381,12 +381,19 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
             }
         }
 
+        void markStale(ArrayList<Integer> ids) {
+            for (int i = 0; i < ids.size(); i++) {
+                if (counts.indexOfKey(ids.get(i)) >= 0) {
+                    stale.put(ids.get(i), 1);
+                }
+            }
+        }
+
         /** Has every count read again on its next use, showing the old one until then. */
         void invalidate() {
             // an outstanding query may have read the database before the change, so it can't be let in
             inFlightIds = null;
             pending.clear();
-            recentReplies.clear();
             for (int i = 0; i < counts.size(); i++) {
                 stale.put(counts.keyAt(i), 1);
             }
@@ -436,6 +443,22 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         });
     }
 
+    private void onReply(long dialogId, int parentId, int childId) {
+        if (parentId <= 0 || childId <= 0 || !isEligibleDialog(currentAccount, dialogId)) {
+            return;
+        }
+        recentReplies.put((long) parentId << 32 | childId, dialogId);
+        if (recentReplies.size() > RECENT_LIMIT) {
+            Iterator<Long> oldest = recentReplies.keySet().iterator();
+            oldest.next();
+            oldest.remove();
+        }
+        DialogCounts dialog = find(dialogId);
+        if (dialog != null) {
+            dialog.increment(parentId, childId);
+        }
+    }
+
     /** Marks what we know as outdated, for one dialog or, with 0, for all of them. */
     private void invalidate(long dialogId) {
         invalidations++;
@@ -452,6 +475,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
             //noinspection unchecked
             onNewMessages((Long) args[0], (ArrayList<MessageObject>) args[1], (Boolean) args[2], (Integer) args[3]);
         } else if (id == NotificationCenter.historyCleared) {
+            recentReplies.values().removeIf(args[0]::equals);
             invalidate((Long) args[0]);
         } else if (id == NotificationCenter.messagesDeleted) {
             long channelId = (Long) args[1];
@@ -463,6 +487,8 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
             }
             // the payload names neither the message's dialog nor its parent, so there is nothing
             // to increment against; have everything read again
+            ArrayList<?> deleted = (ArrayList<?>) args[0];
+            recentReplies.keySet().removeIf(reply -> deleted.contains((int) (long) reply));
             invalidate(0);
         } else if (id == NotificationCenter.messageReceivedByServer) {
             onMessageAcked((Long) args[3], (TLRPC.Message) args[2], (Boolean) args[6]);
@@ -485,8 +511,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
      * here would produce a value the SQL-backed query can never reproduce.
      */
     private void onNewMessages(long dialogId, ArrayList<MessageObject> messages, boolean scheduled, int mode) {
-        DialogCounts dialog = find(dialogId);
-        if (scheduled || mode != 0 || messages == null || dialog == null) {
+        if (scheduled || mode != 0 || messages == null) {
             return;
         }
         for (int i = 0, size = messages.size(); i < size; i++) {
@@ -498,7 +523,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
             if (PersonalRepliesStorage.isReplyInDialog(owner, dialogId)) {
                 // exact per-parent membership tracking in increment() doesn't care what order
                 // same-parent replies in this batch arrive in, unlike a highest-seen-id watermark
-                dialog.increment(owner.reply_to.reply_to_msg_id, message.getId());
+                onReply(dialogId, owner.reply_to.reply_to_msg_id, message.getId());
             }
         }
     }
@@ -512,8 +537,8 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
      * the dialog in its fourth argument (see e.g. the send-completion
      * callbacks in {@code SendMessagesHelper}), so unlike {@code
      * messagesDeleted} there is always somewhere to increment against; a
-     * channel or secret-chat dialog id simply never has an entry in
-     * {@link #dialogs}, which only private chats ever populate.
+     * channel or secret-chat dialog id simply isn't
+     * eligible.
      *
      * <p>Ordinary sends post this notification twice for the same message
      * (once right after the send call returns, again after the local database
@@ -531,9 +556,8 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         if (scheduled || message == null || message.ayuDeleted || message.id <= 0 || MessageObject.isEphemeral(message)) {
             return;
         }
-        DialogCounts dialog = find(dialogId);
-        if (dialog != null && PersonalRepliesStorage.isReplyInDialog(message, dialogId)) {
-            dialog.increment(message.reply_to.reply_to_msg_id, message.id);
+        if (PersonalRepliesStorage.isReplyInDialog(message, dialogId)) {
+            onReply(dialogId, message.reply_to.reply_to_msg_id, message.id);
         }
     }
 }

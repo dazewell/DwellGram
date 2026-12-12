@@ -3476,7 +3476,7 @@ RTL app language.
 
 Record what the cell drew, never a live value. The private reply count was recorded from its cache, which moves ahead of
 the cell, so the new glyph looked already known while the time beside it had shifted. A time-row item that animates
-without counting as new slides from its last drawn x (`ChatMessageCell.java:22909`), and one never drawn has 0 there:
-the number floated in from the left edge. The pinned icon and views use the same pattern.
+without counting as new slides from its last drawn x (`ChatMessageCell.java:22910`). One never drawn has 0 there, or
+what a recycled cell last had: the number floated in from the left edge. The pinned icon uses the same pattern.
 
 *(Established 2026-12-11, `#personal-replies`.)*

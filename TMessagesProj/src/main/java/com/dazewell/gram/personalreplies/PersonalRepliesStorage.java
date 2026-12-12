@@ -110,8 +110,9 @@ public final class PersonalRepliesStorage {
         int rows = 0;
         SQLiteCursor cursor = null;
         try {
+            // the != 0 is what lets this use the partial index, see ensureIndex
             cursor = database.queryFinalized(String.format(Locale.US,
-                    "SELECT thread_reply_id, data, mid FROM messages_v2 WHERE uid = %d AND thread_reply_id IN (%s) ORDER BY thread_reply_id, mid LIMIT %d",
+                    "SELECT thread_reply_id, data, mid FROM messages_v2 WHERE uid = %d AND thread_reply_id != 0 AND thread_reply_id IN (%s) ORDER BY thread_reply_id, mid LIMIT %d",
                     dialogId, TextUtils.join(",", parentIds), rowLimit));
             while (cursor.next()) {
                 rows++;

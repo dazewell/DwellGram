@@ -22450,7 +22450,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
 
             if (ChatObject.isChannel(currentChat) && !currentChat.megagroup || (currentMessageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_HAS_VIEWS) != 0 || (repliesLayout != null || transitionParams.animateReplies) || isPinned) {
-                additionalX += timeWidth - timeLayout.getLineWidth(0);
+                // NagramX: the animated width, as the pill is drawn with it; an edit has that difference in timeTitleTimeX already
+                additionalX += (transitionParams.animateEditedEnter ? this.timeWidth : timeWidth) - timeLayout.getLineWidth(0);
                 if (reactionsLayoutInBubble.isSmall && !reactionsLayoutInBubble.isEmpty) {
                     additionalX -= reactionsLayoutInBubble.width;
                 }
