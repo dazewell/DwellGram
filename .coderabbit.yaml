@@ -8,6 +8,15 @@ reviews:
   high_level_summary: false
   in_progress_fortune: false
   sequence_diagrams: false
+  # shorter summary comment: each one is read by the agent Auto-fix wakes
+  review_info: false
+  changed_files_summary: false
+  estimate_code_review_effort: false
+  assess_linked_issues: false
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
+  suggested_reviewers: false
   # reviews only on an `@coderabbitai review` comment, once CI is green
   auto_review:
     enabled: false
