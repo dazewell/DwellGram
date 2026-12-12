@@ -97,9 +97,12 @@ public final class PersonalRepliesStorage {
      * missed it" for one specific id without a second query. A count or a
      * highest-seen id can't answer that - only membership in the actual set
      * this pass scanned can.
+     *
+     * <p>Returns false if the result can't be used: the read failed, or it stopped
+     * at {@code rowLimit} and {@code allowTruncated} isn't set.
      */
     static boolean countReplies(int account, long dialogId, ArrayList<Integer> parentIds, SparseIntArray counts,
-                              SparseArray<ArrayList<Integer>> childIdsOut, int rowLimit) {
+                              SparseArray<ArrayList<Integer>> childIdsOut, int rowLimit, boolean allowTruncated) {
         if (parentIds == null || parentIds.isEmpty()) {
             return false;
         }
@@ -157,7 +160,7 @@ public final class PersonalRepliesStorage {
                 cursor.dispose();
             }
         }
-        return rows < rowLimit;
+        return allowTruncated || rows < rowLimit;
     }
 
     /** Columns every thread query reads, in the order {@link #readRow} expects them. */

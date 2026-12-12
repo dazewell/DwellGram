@@ -22965,7 +22965,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     transitionParams.animateRepliesLayout.draw(canvas);
                     canvas.restore();
                 }
-                Theme.chat_timePaint.setAlpha((int) (timeAlpha * repliesAlpha));
+                // NagramX: a replaced count fades in over the old one instead of starting opaque on top of it
+                Theme.chat_timePaint.setAlpha((int) (timeAlpha * repliesAlpha * (replaceAnimation ? transitionParams.animateChangeProgress : 1f)));
             }
             canvas.save();
             canvas.translate(repliesX + w + dp(3), timeY);

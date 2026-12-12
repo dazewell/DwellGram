@@ -78,6 +78,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
             center.addObserver(this, NotificationCenter.messagesDeleted);
             center.addObserver(this, NotificationCenter.historyCleared);
             center.addObserver(this, NotificationCenter.messageReceivedByServer);
+            center.addObserver(this, NotificationCenter.appDidLogout);
         });
     }
 
@@ -222,7 +223,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         int invalidations = controller.invalidations;
         SparseIntArray found = new SparseIntArray();
         SparseArray<ArrayList<Integer>> foundChildIds = new SparseArray<>();
-        if (!PersonalRepliesStorage.countReplies(account, dialogId, ids, found, foundChildIds, PRELOAD_ROW_LIMIT)) {
+        if (!PersonalRepliesStorage.countReplies(account, dialogId, ids, found, foundChildIds, PRELOAD_ROW_LIMIT, false)) {
             AndroidUtilities.runOnUIThread(() -> {
                 DialogCounts dialog = controller.find(dialogId);
                 if (dialog != null) {
@@ -275,24 +276,24 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         /**
          * Bumps one cached count in place. An id not answered for yet is left for
          * the query that will answer it, which picks the reply up from
-         * {@link #recentReplies} if it has to.
+         * {@link #recentReplies} if it has to. Returns whether a count changed.
          */
-        void increment(int parentId, int childId) {
+        boolean increment(int parentId, int childId) {
             int index = counts.indexOfKey(parentId);
             if (index < 0 || counts.valueAt(index) >= PersonalRepliesStorage.THREAD_LIMIT) {
                 // a capped count can't rise any more, so there is no point remembering ids against it
-                return;
+                return false;
             }
             ArrayList<Integer> applied = appliedChildIds.get(parentId);
             if (applied == null) {
                 applied = new ArrayList<>();
                 appliedChildIds.put(parentId, applied);
             } else if (applied.contains(childId)) {
-                return;
+                return false;
             }
             applied.add(childId);
             counts.put(parentId, counts.valueAt(index) + 1);
-            notifyChanged();
+            return true;
         }
 
         private void scheduleRequest() {
@@ -320,14 +321,16 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
             MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable(() -> {
                 SparseIntArray found = new SparseIntArray();
                 SparseArray<ArrayList<Integer>> foundChildIds = new SparseArray<>();
-                PersonalRepliesStorage.countReplies(currentAccount, dialogId, ids, found, foundChildIds, PersonalRepliesStorage.CANDIDATE_LIMIT);
+                boolean read = PersonalRepliesStorage.countReplies(currentAccount, dialogId, ids, found, foundChildIds, PersonalRepliesStorage.CANDIDATE_LIMIT, true);
                 AndroidUtilities.runOnUIThread(() -> {
                     // an invalidate or an eviction supersedes an outstanding query by dropping
                     // inFlightIds without waiting for it, so a late result has to check it's still wanted
                     if (inFlightIds != ids) {
                         return;
                     }
-                    settle(ids, found, foundChildIds);
+                    if (read) {
+                        settle(ids, found, foundChildIds);
+                    } // else nothing is known about these ids, so they stay as they are and get asked for again on their next use
                     inFlightIds = null;
                     if (pending.size() > 0) {
                         scheduleRequest();
@@ -443,9 +446,44 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         });
     }
 
-    private void onReply(long dialogId, int parentId, int childId) {
-        if (parentId <= 0 || childId <= 0 || !isEligibleDialog(currentAccount, dialogId)) {
+    /**
+     * Counts the replies in a page of history that came from the server: they are
+     * never announced, and their parent can be a message counted long before.
+     */
+    public static void onHistoryStored(int account, long dialogId, ArrayList<TLRPC.Message> messages) {
+        if (!isEligibleDialog(account, dialogId)) {
             return;
+        }
+        ArrayList<TLRPC.Message> replies = new ArrayList<>();
+        for (int i = 0, size = messages.size(); i < size; i++) {
+            TLRPC.Message message = messages.get(i);
+            if (isCountedReply(message, dialogId)) {
+                replies.add(message);
+            }
+        }
+        if (!replies.isEmpty()) {
+            AndroidUtilities.runOnUIThread(() -> getInstance(account).onReplies(dialogId, replies));
+        }
+    }
+
+    private static boolean isCountedReply(TLRPC.Message message, long dialogId) {
+        return message != null && !message.ayuDeleted && message.id > 0 && !MessageObject.isEphemeral(message)
+                && PersonalRepliesStorage.isReplyInDialog(message, dialogId);
+    }
+
+    private void onReplies(long dialogId, ArrayList<TLRPC.Message> replies) {
+        boolean changed = false;
+        for (int i = 0, size = replies.size(); i < size; i++) {
+            changed |= onReply(dialogId, replies.get(i).reply_to.reply_to_msg_id, replies.get(i).id);
+        }
+        if (changed) {
+            find(dialogId).notifyChanged();
+        }
+    }
+
+    private boolean onReply(long dialogId, int parentId, int childId) {
+        if (parentId <= 0 || !isEligibleDialog(currentAccount, dialogId)) {
+            return false;
         }
         recentReplies.put((long) parentId << 32 | childId, dialogId);
         if (recentReplies.size() > RECENT_LIMIT) {
@@ -454,9 +492,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
             oldest.remove();
         }
         DialogCounts dialog = find(dialogId);
-        if (dialog != null) {
-            dialog.increment(parentId, childId);
-        }
+        return dialog != null && dialog.increment(parentId, childId);
     }
 
     /** Marks what we know as outdated, for one dialog or, with 0, for all of them. */
@@ -474,6 +510,14 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         if (id == NotificationCenter.didReceiveNewMessages) {
             //noinspection unchecked
             onNewMessages((Long) args[0], (ArrayList<MessageObject>) args[1], (Boolean) args[2], (Integer) args[3]);
+        } else if (id == NotificationCenter.appDidLogout) {
+            // the next login in this slot has its own message ids
+            invalidations++;
+            for (int i = 0; i < dialogs.size(); i++) {
+                dialogs.get(i).inFlightIds = null;
+            }
+            dialogs.clear();
+            recentReplies.clear();
         } else if (id == NotificationCenter.historyCleared) {
             recentReplies.values().removeIf(args[0]::equals);
             invalidate((Long) args[0]);
@@ -514,18 +558,14 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         if (scheduled || mode != 0 || messages == null) {
             return;
         }
+        ArrayList<TLRPC.Message> replies = new ArrayList<>();
         for (int i = 0, size = messages.size(); i < size; i++) {
             MessageObject message = messages.get(i);
-            TLRPC.Message owner = message != null ? message.messageOwner : null;
-            if (owner == null || owner.ayuDeleted || message.getId() <= 0 || MessageObject.isEphemeral(owner)) {
-                continue;
-            }
-            if (PersonalRepliesStorage.isReplyInDialog(owner, dialogId)) {
-                // exact per-parent membership tracking in increment() doesn't care what order
-                // same-parent replies in this batch arrive in, unlike a highest-seen-id watermark
-                onReply(dialogId, owner.reply_to.reply_to_msg_id, message.getId());
+            if (message != null && isCountedReply(message.messageOwner, dialogId)) {
+                replies.add(message.messageOwner);
             }
         }
+        onReplies(dialogId, replies);
     }
 
     /**
@@ -553,11 +593,10 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
      * message is simply dropped.
      */
     private void onMessageAcked(long dialogId, TLRPC.Message message, boolean scheduled) {
-        if (scheduled || message == null || message.ayuDeleted || message.id <= 0 || MessageObject.isEphemeral(message)) {
-            return;
-        }
-        if (PersonalRepliesStorage.isReplyInDialog(message, dialogId)) {
-            onReply(dialogId, message.reply_to.reply_to_msg_id, message.id);
+        if (!scheduled && isCountedReply(message, dialogId)) {
+            ArrayList<TLRPC.Message> replies = new ArrayList<>();
+            replies.add(message);
+            onReplies(dialogId, replies);
         }
     }
 }
