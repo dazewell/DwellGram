@@ -21,12 +21,13 @@ delete it. `base` is frozen risin42 `a6c7d0ae`. Change branches are short-lived
 `<YYYY-MM-DD>_<slug>` from `dev`, PR'd to `dev`, auto-deleted at merge, and
 recoverable via `refs/pull/<N>/head`; keep no upstream-candidate branch alive.
 
-Removed: `.github/integration-branches.txt`, `register-topic.yml`, `canary.yml`,
-`release.yml`, `pr.yml`, and the whole `.github/sync/` pin-and-guard system
-(`pins.env`, `sync-guard.ps1`, `sync-land.yml`, `sync-guard-check.yml`). It
-guarded unattended pushes to `dev` across parent changes; sync now only opens a
-PR, so review and `ci.yml` are the gate. Do not reintroduce file-count floors or
-blob pins.
+The `.github/sync/` pin-and-guard system is removed: sync only opens a PR, so
+review and `ci.yml` are the gate. Do not reintroduce file-count floors or blob
+pins.
+
+GitHub releases are cut by hand: tag `dwellgram-<version>-<verCode>`, title and
+notes heading `DwellGram <version> (<verCode>)`. Don't copy or rename the older
+`dazegram-` tags; a rename breaks their links.
 
 ## Branch names
 
@@ -34,12 +35,11 @@ Branch format is **`<YYYY-MM-DD>` + `_` or `-` + `<slug>`**, lowercase,
 date first, hyphens in slug. `process-rules.yml` enforces it on every PR:
 
 ```
-2026-08-05_video-cc          2026-08-05-video-cc          2026-08-06_ci-tag-check
+2026-08-05_video-cc          2026-08-05-video-cc
 ```
 
-Date required; a bare `video-cc` or `composer-select-all` is wrong. `_` and `-`
-both valid; tooling may flatten `_` to `-`; do not flag dated hyphen names. No
-camelCase, spaces, owner prefix, or `coord-<slug>`. Slug matches:
+Date required. Tooling may flatten `_` to `-`; do not flag dated hyphen names.
+No camelCase, spaces, owner prefix, or `coord-<slug>`. Slug matches:
 `2026-08-05_video-cc` -> `#video-cc`.
 
 Locally this is mostly automatic once `core.hooksPath` is set:
@@ -48,10 +48,10 @@ Locally this is mostly automatic once `core.hooksPath` is set:
 `.githooks/pre-push` refuses to push one. For a name up front:
 
 ```powershell
-.\.github\scripts\new-branch-name.ps1 -Slug video-cc     # -> 2026-08-05_video-cc
+.\.github\scripts\new-branch-name.ps1 -Slug video-cc
 ```
 
-Wrong name already created? Rename before review history accumulates:
+Wrong name? Rename before review history accumulates:
 
 ```powershell
 git branch -m <old-name> <YYYY-MM-DD>_<slug>
@@ -59,8 +59,7 @@ git push origin :<old-name>                              # drop the old remote r
 git push origin -u <YYYY-MM-DD>_<slug>
 ```
 
-Deleting/re-pushing a branch ref is not history rewrite. Retarget/reopen any
-PR. Do not rebase/catch up feature branches; resolve sync conflicts in
+Retarget/reopen any PR. Do not rebase/catch up feature branches; resolve sync conflicts in
 `dev`.
 
 ## Commit tags
@@ -209,7 +208,8 @@ The bug hunt runs once round 2 has cleared and `ci.yml` is green on the head:
 after fixing an Important+ finding; `no-code` on doc-only PRs. Codex
 (`request-codex-review.ps1`) follows it, or replaces it if Claude can't
 run; two per PR,
-findings via Auto-fix. The scripts enforce budgets.
+findings via Auto-fix. The scripts enforce budgets. CodeRabbit is on trial beside
+Codex: one `@coderabbitai review` comment per PR, unscripted.
 
 Close every review point: fix or reply why not,
 resolve, verify none remain.

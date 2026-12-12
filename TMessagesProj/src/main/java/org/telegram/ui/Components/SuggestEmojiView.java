@@ -268,10 +268,9 @@ public class SuggestEmojiView extends FrameLayout implements NotificationCenter.
                 // NagramX (#composer-suggestion-strip): the anchor view can carry controls inside its own
                 // trailing end. Reserving that band here rather than at each clamp keeps the drawn path, the
                 // fade gradients, the touch rect and the list's own laid-out width on one number.
-                final int endPad = horizontalPadding + endPadding;
-                final int leftPad = LocaleController.isRTL ? endPad : horizontalPadding;
-                final int rightPad = LocaleController.isRTL ? horizontalPadding : endPad;
-                this.setPadding(leftPad, direction == DIRECTION_TO_BOTTOM ? AndroidUtilities.dp(8) : AndroidUtilities.dp(6.66f), rightPad, direction == DIRECTION_TO_BOTTOM ? AndroidUtilities.dp(6.66f) : AndroidUtilities.dp(8));
+                // That end is the right one in every locale: the composer never mirrors (#composer-rtl-fix).
+                final int rightPad = horizontalPadding + endPadding;
+                this.setPadding(horizontalPadding, direction == DIRECTION_TO_BOTTOM ? AndroidUtilities.dp(8) : AndroidUtilities.dp(6.66f), rightPad, direction == DIRECTION_TO_BOTTOM ? AndroidUtilities.dp(6.66f) : AndroidUtilities.dp(8));
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             }
 

@@ -14,19 +14,46 @@ It now reads a channel you own, and only staging builds are posted to it.
    `HELPER_BOT_TARGET` as before. For a **staging** build of `dev` only (a push, or a dispatch on `dev`;
    never a `build-apk` test build or a dispatch on another branch) it then:
    - copies the album, caption included, into the update channel, unless that is the same chat;
+   - posts the update notes as their own message (see below);
    - posts one message per package:
-     `#updateOfficial {"version":"13.1.1-abc1234","version_code":1266,"build_timestamp":…,"message":<caption msg id>,"document":{"arm64-v8a":<APK msg id>}}`.
+     `#updateOfficial {"version":"13.1.1-abc1234","version_code":1266,"build_timestamp":…,"message":<notes msg id>,"document":{"arm64-v8a":<APK msg id>}}`.
    A failure here is a warning in the run log; the APK delivery itself never fails on it.
-3. **Check.** On resume (at most once per server `updateCheckDelay`, a day by default) or on
+3. **Check.** On resume (at most once per *Check Interval*, 3 hours by default) or on
    *Check for Updates*, the app searches the channel for its own tag and offers
    the newest post whose `version_code` is higher, or equal with a newer
-   `build_timestamp`. The APK and changelog come from the posts it points at. A
+   `build_timestamp`. The APK and notes come from the posts it points at. A
    saved pending update is dropped on launch once the installed build's own
    timestamp has caught up with it (the timestamp rides in the update's `id`).
 
 Update Channel in Settings is **Off** or **Staging**, Off by default. A build
 with no channel baked in (local, `ci.yml`, a fork) shows it greyed out as
 Unavailable, as before. Emoji packs and link-preview rules still read nothing.
+
+## Update notes
+
+`Tools/scripts/update_notes.py` writes what the offer shows, from the changes
+landed since the last successful `dev` build:
+
+- a feature whose `FEATURES.md` entry is new: the whole entry, or the PR title
+  while the entry is a bare heading;
+- a feature whose entry grew: only the added or reworded sentences;
+- anything else: the PR title, after the feature's name when a `#slug` has an
+  entry. So PR titles should read well to a user.
+
+A build with a single visible change and no new `FEATURES.md` text shows the AI
+summary from the APK caption instead. With several changes the titles stay, since
+the model mostly describes the newest PR. They also stand in when there is no
+usable summary.
+
+Changes tagged only with internal tags (`#infra`, `#docs`, `#ci`…) are left out.
+Each notes post starts with "What's new in this build"; pruning knows its own posts
+by that line. If the notes can't be built, or posted within a minute, the offer shows the APK caption instead.
+A phone that skipped builds sees the notes of the newest one only. Preview them
+from a full clone:
+
+```powershell
+python Tools/scripts/update_notes.py <older-sha> <newer-sha>
+```
 
 ## What you need to do
 

@@ -710,8 +710,8 @@ Buttons provider's. It is the island glass shrunk to the button run by
 called from `ChannelAdminLogActivity.java:1498`. Dropping the island glass
 without painting that run is what blanked channel chats in #409. The reply strip
 stops short of the send column using the existing `getComposerPrimaryEndInset()`, on
-the left under `LocaleController.isRTL` (`ComposerMd3Surface.java:636-652`;
-`ChatActivityEnterView.java:19250`). The field no longer does: under both MD3 styles the
+the right in every locale (`ComposerMd3Surface.java:762-766`;
+`ChatActivityEnterView.java:24591`; upstream-traps, "`setLayoutDirection(RTL)` does nothing in this app"). The field no longer does: under both MD3 styles the
 send column sits at the end of the tools row (next section). The reply strip reads `getTopViewHeight()`
 and `getTopViewEnterProgress()` (`ComposerMd3Surface.java:433-434`), while the
 reply content is placed against the enter view's laid-out height; see

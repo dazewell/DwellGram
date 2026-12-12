@@ -4,9 +4,11 @@ import html
 import json
 import os
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _THIS_DIR = os.path.dirname(__file__)
 
@@ -41,6 +43,7 @@ def _install_pyrogram_stub():
 
     class ParseMode:
         DISABLED = "disabled"
+        HTML = "html"
 
     enums.ParseMode = ParseMode
 
@@ -201,6 +204,90 @@ class SelfUpdateTests(unittest.TestCase):
         ]
         with self.assertRaises(ValueError):
             upload.match_variants(messages)
+
+    def _publish(self, notes, notes_fail=False, notes_delay=0):
+        """Runs publish_update against a fake channel; returns (sent texts, changelog ids)."""
+        upload.build_type = "staging"
+        os.environ.update(UPDATE_CHANNEL_ID="1234567890", BRANCH="dev",
+                          BUILD_TIMESTAMP="1783300000", COMMIT_ID="abc1234")
+        os.environ.pop("UPDATE_NOTES_FILE", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            if notes is not None:
+                path = Path(tmp) / "notes.html"
+                path.write_text(notes, encoding="utf-8")
+                os.environ["UPDATE_NOTES_FILE"] = str(path)
+            texts = []
+
+            class FakeClient:
+                async def send_message(self, chat_id, text, parse_mode=None):
+                    if parse_mode == "html" and notes_delay:
+                        await asyncio.sleep(notes_delay)
+                    if parse_mode == "html" and notes_fail:
+                        raise RuntimeError("can't parse entities")
+                    texts.append(text)
+                    return types.SimpleNamespace(id=20 + len(texts))
+
+                async def get_messages(self, chat_id, ids):
+                    return []
+
+            album = [self._message(10, "DwellGram-Official-abc1234.apk"),
+                     self._message(11, "DwellGram-Unofficial-abc1234.apk")]
+            for message in album:
+                message.chat = types.SimpleNamespace(id=-1001234567890)
+            cwd = os.getcwd()
+            os.chdir(Path(_THIS_DIR).resolve().parents[1])
+            try:
+                asyncio.run(upload.publish_update(FakeClient(), album, "caption"))
+            finally:
+                os.chdir(cwd)
+        updates = [t for t in texts if t.startswith("#update")]
+        return texts, [json.loads(t.split(" ", 1)[1])["message"] for t in updates]
+
+    def test_offer_points_at_the_notes(self):
+        texts, changelog = self._publish("✨ <b>News tab</b>\nA tab.")
+        self.assertEqual(texts[0], "<b>What's new in this build</b>\n\n✨ <b>News tab</b>\nA tab.")
+        self.assertEqual(changelog, [21, 21])
+
+    def test_notes_length_counts_what_telegram_shows(self):
+        heading = len(upload.NOTES_HEADING) + 2
+        texts, changelog = self._publish("&amp;" * (4096 - heading))
+        self.assertEqual(changelog, [21, 21])
+        texts, changelog = self._publish("&amp;" * (4097 - heading))
+        self.assertEqual(changelog, [11, 11])
+
+    def test_stuck_notes_do_not_hold_back_the_update(self):
+        with mock.patch.object(upload, "NOTES_SEND_TIMEOUT", 0.05):
+            texts, changelog = self._publish("<b>ok</b>", notes_delay=5)
+        self.assertEqual(changelog, [11, 11])
+
+    def test_offer_falls_back_to_the_caption(self):
+        for notes, fail in ((None, False), ("", False), ("x" * 4097, False),
+                            ("see #updateOfficial", False),
+                            ("#update<i>Official</i> {}", False), ("&#35;updateOfficial {}", False), ("<b>ok</b>", True)):
+            with self.subTest(notes=(notes or "")[:20], fail=fail):
+                texts, changelog = self._publish(notes, fail)
+                self.assertEqual(len(texts), 2)
+                self.assertEqual(changelog, [11, 11])
+
+    def test_prune_takes_notes_but_no_other_post(self):
+        def post(mid, text=None, name=None):
+            document = types.SimpleNamespace(file_name=name) if name else None
+            return types.SimpleNamespace(id=mid, text=text, document=document)
+
+        notes = upload.NOTES_HEADING + "\n\nText."
+        # 3 is left over from a run that failed before its update posts; 4 is someone else's
+        # message that an old update post points at.
+        messages = [post(1, text="hand-written post"), post(2, name="emoji.zip"), post(3, text=notes),
+                    post(4, text="not ours"), post(5, text=upload.get_update_metadata(
+                        upload.UPDATE_TAGS["Official"], "1", 1, 1, 2, 4))]
+        for build in range(5):
+            at = 10 * (build + 1)
+            messages += [post(at, name="a.apk"), post(at + 1, name="b.apk"), post(at + 2, text=notes)]
+            for i, tag in enumerate(upload.UPDATE_TAGS.values()):
+                messages.append(post(at + 3 + i, text=upload.get_update_metadata(
+                    tag, "1", 1, 1, at + i, at + 2)))
+        self.assertEqual(upload.find_prunable(messages),
+                         [3, 5, 10, 11, 12, 13, 14, 20, 21, 22, 23, 24])
 
     def test_test_builds_publish_nothing(self):
         upload.build_type = "test"
