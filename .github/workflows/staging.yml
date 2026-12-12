@@ -366,11 +366,14 @@ jobs:
           # the request. Only feeds the prompt below, never the Telegram caption.
           RES_PR_BODY="${RES_PR_BODY:0:4000}"
 
+          # status takes a conclusion too. There is no separate conclusion parameter, and
+          # status=completed also matched cancelled runs, whose changes then went missing.
           LAST_SHA=$(curl -s -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer $GITHUB_TOKEN" \
-            "https://api.github.com/repos/$REPO/actions/workflows/staging.yml/runs?status=completed&conclusion=success&branch=$BRANCH&per_page=1" \
+            "https://api.github.com/repos/$REPO/actions/workflows/staging.yml/runs?status=success&branch=$BRANCH&per_page=1" \
             | jq -r 'if type == "object" then (.workflow_runs[0].head_sha // empty) else empty end') || true
           echo "last successful build: ${LAST_SHA:-<none>}"
+          write_output last_sha "$LAST_SHA"
 
           COMMIT_TEXT=""
           TOTAL_COMMITS=0
@@ -480,6 +483,23 @@ jobs:
           [ -n "$SUMMARY" ] && COMBINED="Changes since last build:\n\n$SUMMARY\n\n"
           COMBINED="$COMBINED<a href=\"$DIFF_URL\"><b>Full changes</b></a>"
           write_output ai_summary "$COMBINED"
+      # What the app's update offer shows (#self-update): the FEATURES.md text behind the
+      # changes since the last build. Only a staging build of dev is ever offered. Any
+      # failure leaves the file absent and the offer falls back to the APK caption.
+      - name: Write update notes
+        if: needs.resolve.outputs.build_type == 'staging' && github.ref == 'refs/heads/dev'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          LAST_SHA: ${{ steps.prepare.outputs.last_sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          # Commits only; git fetches the few FEATURES.md versions it needs later. Without
+          # --no-recurse-submodules it looks for submodule changes, one tree download per commit.
+          git fetch --no-recurse-submodules --filter=tree:0 --unshallow origin "$HEAD_SHA"
+          python Tools/scripts/update_notes.py "$LAST_SHA" "$HEAD_SHA" > "$RUNNER_TEMP/notes.tmp"
+          mv "$RUNNER_TEMP/notes.tmp" "$RUNNER_TEMP/update-notes.html"
+          cat "$RUNNER_TEMP/update-notes.html"
       - name: Send to Telegram
         env:
           APP_ID: ${{ secrets.APP_ID }}
@@ -493,6 +513,7 @@ jobs:
           PUSH_BRANCH: ${{ github.ref_name }}
           BUILD_TIMESTAMP: ${{ needs.resolve.outputs.build_timestamp }}
           UPDATE_CHANNEL_ID: ${{ vars.UPDATE_CHANNEL_ID }}
+          UPDATE_NOTES_FILE: ${{ runner.temp }}/update-notes.html
           BUILD_TYPE: ${{ needs.resolve.outputs.build_type }}
           AI_SUMMARY: ${{ steps.prepare.outputs.ai_summary }}
           PR_NUMBER: ${{ steps.prepare.outputs.pr_number }}

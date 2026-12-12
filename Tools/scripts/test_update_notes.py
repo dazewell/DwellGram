@@ -1,0 +1,80 @@
+"""Unit tests for update_notes.py: which FEATURES.md text reaches the update offer."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(__file__))
+from update_notes import (  # noqa: E402
+    NOTHING_TO_SAY, Change, build_notes, clean_title, parse_features, to_html, visible_length)
+
+OLD = parse_features("""# Features
+## Chats
+### Cursor <!-- #cursor --> <!-- #cursor-word -->
+
+Drag to move the cursor. Off by default.
+
+### Stub <!-- #stub -->
+
+## Updates
+""")
+EXTENDED = parse_features("""### Cursor <!-- #cursor --> <!-- #cursor-word -->
+
+Drag to move the cursor. Dragging past the last line goes to the end. Off by default.
+""")
+ADDED = OLD + parse_features("""### News tab <!-- #news -->
+
+A tab for *News*.
+
+<img height="1" src="x.png" />
+
+| a | b |
+<!-- #retired -->
+""")
+
+
+class UpdateNotesTests(unittest.TestCase):
+    def test_new_entry_is_shown_whole_without_images_or_tables(self):
+        notes = build_notes([Change("add news", ["news"], OLD, ADDED)])
+        self.assertEqual(notes, "✨ <b>News tab</b>\nA tab for <i>News</i>.")
+
+    def test_extended_entry_shows_only_what_was_added(self):
+        notes = build_notes([Change("t", ["cursor"], OLD, EXTENDED)])
+        self.assertEqual(notes, "🔧 <b>Cursor</b>\nDragging past the last line goes to the end.")
+
+    def test_untouched_or_bare_entry_lends_its_name_to_the_title(self):
+        notes = build_notes([Change("Fix a", ["cursor-word"], OLD, OLD), Change("Fix b", ["stub"], OLD, OLD)])
+        self.assertIn("• <b>Cursor:</b> Fix a", notes)
+        self.assertIn("• <b>Stub:</b> Fix b", notes)
+
+    def test_uncatalogued_tag_is_a_plain_bullet(self):
+        self.assertTrue(build_notes([Change("Fix <x>", ["x-fix"], OLD, OLD)]).endswith("• Fix &lt;x&gt;"))
+
+    def test_internal_changes_are_dropped_even_if_they_reword_an_entry(self):
+        self.assertEqual(build_notes([Change("t", ["docs", "infra"], OLD, EXTENDED)]), NOTHING_TO_SAY)
+
+    def test_reworded_by_an_unrelated_change_is_not_news(self):
+        self.assertNotIn("Cursor", build_notes([Change("t", ["x-fix"], OLD, EXTENDED)]))
+
+    def test_feature_tweaked_after_it_landed_is_still_new(self):
+        notes = build_notes([Change("t", ["news"], OLD, ADDED), Change("Tweak", ["news"], ADDED, ADDED)])
+        self.assertIn("✨ <b>News tab</b>", notes)
+        self.assertIn("<b>News tab:</b> Tweak", notes)
+
+    def test_stays_under_the_limit(self):
+        many = [Change("y" * 150, ["x-fix"], OLD, OLD)] * 100
+        notes = build_notes([Change("t", ["news"], OLD, ADDED)] + [
+            Change(c.title, c.slugs, ADDED, ADDED) for c in many])
+        self.assertLessEqual(visible_length(notes), 4000)
+        self.assertIn("…and ", notes)
+
+    def test_titles_lose_tag_and_pr_number(self):
+        self.assertEqual(clean_title("round the age #seen-at (#723)\n\nbody"), "Round the age")
+        self.assertEqual(clean_title("Merge pull request #7 from a/b\n\nadd x"), "Add x")
+
+    def test_markdown(self):
+        self.assertEqual(to_html("**b** *i* `a*b*` [t](http://x) 2 < 3"),
+                         "<b>b</b> <i>i</i> <code>a*b*</code> t 2 &lt; 3")
+
+
+if __name__ == "__main__":
+    unittest.main()
