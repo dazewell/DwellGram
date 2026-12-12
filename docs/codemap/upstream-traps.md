@@ -3466,3 +3466,17 @@ the far edge and the mic sat on the hint (issue #720). The composer is now left 
 RTL app language.
 
 *(Established 2026-12-11, `#composer-rtl-fix`.)*
+
+## A message cell only animates when the adapter is told, and only from what it last drew
+
+`cell.setMessageObject()` on a visible cell swaps its content in one frame. To animate, follow it with
+`chatAdapter.notifyItemChanged()`: `ChatListItemAnimator` then runs `ChatMessageTransitionParams.animateChange()`
+(`ChatMessageTransitionParams.java:438`) from the state recorded at the last draw
+(`recordDrawingState()`, `ChatMessageTransitionParams.java:307`).
+
+Record what the cell drew, never a live value. The private reply count was recorded from its cache, which moves ahead of
+the cell, so the new glyph looked already known while the time beside it had shifted. A time-row item that animates
+without counting as new slides from its last drawn x (`ChatMessageCell.java:22910`). One never drawn has 0 there, or
+what a recycled cell last had: the number floated in from the left edge. The pinned icon uses the same pattern.
+
+*(Established 2026-12-11, `#personal-replies`.)*

@@ -353,7 +353,6 @@ public class ChatMessageTransitionParams {
             lastDrawCommentNumber = cell.drawCommentNumber;
         }
 
-        lastRepliesCount = cell.getRepliesCount();
         this.lastViewsCount = cell.getMessageObject().messageOwner.views;
         lastRepliesLayout = cell.repliesLayout;
         lastViewsLayout = cell.viewsLayout;
@@ -756,7 +755,9 @@ public class ChatMessageTransitionParams {
             cell.accessibilityText = null;
         }
 
-        if ((lastRepliesLayout != null || cell.repliesLayout != null) && lastRepliesCount != cell.getRepliesCount()) {
+        // NagramX: compare what was drawn. The count behind a private chat's glyph changes before the cell is bound to it,
+        // so comparing counts missed the glyph appearing and slid it in from the left edge
+        if (!TextUtils.equals(lastRepliesLayout != null ? lastRepliesLayout.getText() : null, cell.repliesLayout != null ? cell.repliesLayout.getText() : null)) {
             animateRepliesLayout = lastRepliesLayout;
             animateReplies = true;
             changed = true;
@@ -812,6 +813,8 @@ public class ChatMessageTransitionParams {
             animateFromTimeXReplies = lastTimeXReplies;
             animateFromTimeXPinned = lastTimeXPinned;
         }
+        // NagramX: an edit or translation animates the time without the branch above when timeX stays put
+        animateFromTimeXReplies = lastTimeXReplies;
 
         if (lastShouldDrawMenuDrawable != cell.shouldDrawMenuDrawable()) {
             animateShouldDrawMenuDrawable = true;
