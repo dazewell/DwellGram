@@ -413,7 +413,7 @@ Turn on *Text memo signature* under N-Settings → General → Launcher shortcut
 
 ### Memo recipient status <!-- #memo-recipient-status --> <!-- #camera-memo-status -->
 
-A text memo shows *online* next to its label, and an unread badge, when your *Recipient* is online or has messages you haven't read. A video memo recorded while the app is locked shows both at the top of the screen. Always on.
+A text memo shows *online* next to its label, and an unread badge, when your *Recipient* is online or has messages you haven't read. A video memo recorded while the app is locked shows both at the top of the screen. Switch either off with *Show online status* and *Show unread messages* under N-Settings → General → Launcher shortcuts. Both on by default.
 
 ### Camera memo screen <!-- #camera-memo --> <!-- #video-memo-screen --> <!-- #camera-memo-zoom --> <!-- #camera-memo-controls -->
 
