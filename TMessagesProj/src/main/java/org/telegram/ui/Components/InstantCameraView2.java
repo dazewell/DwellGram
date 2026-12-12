@@ -375,6 +375,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
 
     @Override
     public void showCamera(boolean fromPaused) {
+        android.util.Log.w("RoundVideo", "NAX_SMOKE_round-video-unify unexpected v2");
         if (session != null) return;
         setVisibilityFromPause = fromPaused;
         setVisibility(VISIBLE);

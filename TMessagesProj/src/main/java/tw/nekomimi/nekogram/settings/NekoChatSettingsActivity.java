@@ -175,7 +175,11 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             getString(R.string.CameraInVideoMessagesRear),
             getString(R.string.CameraInVideoMessagesAsk)
     }, null));
-    private final AbstractConfigCell videoMessagesCamera2Row = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getVideoMessagesCamera2(), getString(R.string.VideoMessagesCamera2Notice)));
+    private final AbstractConfigCell roundVideoSettingsRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "RoundVideoSettings", getString(R.string.RoundVideoSettings), R.drawable.msg_video, false, () -> {
+        org.telegram.ui.RoundVideoSettingsActivity settings = new org.telegram.ui.RoundVideoSettingsActivity();
+        settings.setCurrentAccount(currentAccount);
+        presentFragment(settings);
+    }));
     private final AbstractConfigCell videoMessagesResetZoomOnSwitchRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getVideoMessagesResetZoomOnSwitch()));
     private final AbstractConfigCell videoMessagesWarningVibrationRow = cellGroup.appendCell(new ConfigCellSelectBox("VideoMessagesWarningVibration", NaConfig.INSTANCE.getVideoMessagesWarningVibration(), new String[]{
             getString(R.string.VideoMessagesVibrationOff),

@@ -721,7 +721,12 @@ public class SharedConfig {
             // NagramX: upstream 13.4.4 dropped these with its v1 round camera; the fork keeps that camera (InstantCameraView)
             bigCameraForRound = preferences.getBoolean("bigCameraForRound", false);
             useNewBlur = preferences.getBoolean("useNewBlur", true);
-            useCamera2Force = !preferences.contains("useCamera2Force_2") ? null : preferences.getBoolean("useCamera2Force_2", false);
+            // NagramX: a malformed legacy override counts as no choice.
+            try {
+                useCamera2Force = !preferences.contains("useCamera2Force_2") ? null : preferences.getBoolean("useCamera2Force_2", false);
+            } catch (ClassCastException ignored) {
+                useCamera2Force = null;
+            }
             useSurfaceInStories = preferences.getBoolean("useSurfaceInStories", Build.VERSION.SDK_INT >= 30);
             payByInvoice = preferences.getBoolean("payByInvoice", false);
             photoViewerBlur = preferences.getBoolean("photoViewerBlur", true);
@@ -1944,8 +1949,7 @@ public class SharedConfig {
         return getDevicePerformanceClass() <= PERFORMANCE_CLASS_AVERAGE;
     }
 
-    // NagramX: the v1 round camera's debug toggles, removed upstream in 13.4.4. With no local choice it follows the
-    // last androidDisableRoundCamera2 the server sent (also removed upstream), and Camera1 if it never sent one.
+    // NagramX: the round camera's debug toggles were removed upstream in 13.4.4.
     public static void toggleRoundCamera() {
         bigCameraForRound = !bigCameraForRound;
         ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
@@ -1955,14 +1959,12 @@ public class SharedConfig {
     }
 
     public static boolean isUsingCamera2(int currentAccount) {
-        return useCamera2Force == null ? com.dazewell.gram.videonote.RoundVideoEncoding.serverPrefersCamera2(currentAccount) : useCamera2Force;
+        // NagramX: the debug menu and Round Video must agree, including before the first local choice.
+        return com.dazewell.gram.videonote.RoundVideoEncoding.camera2Enabled(currentAccount);
     }
 
     public static void toggleUseCamera2(int currentAccount) {
-        ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
-                .edit()
-                .putBoolean("useCamera2Force_2", useCamera2Force = !isUsingCamera2(currentAccount))
-                .apply();
+        org.telegram.utils.settings.SharedSettings.roundVideoCamera2Enabled.set(!isUsingCamera2(currentAccount));
     }
 
     public static void toggleUseNewBlur() {

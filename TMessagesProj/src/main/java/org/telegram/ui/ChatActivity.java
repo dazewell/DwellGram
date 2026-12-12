@@ -12816,7 +12816,8 @@ public class ChatActivity extends BaseFragment implements
         if (instantCameraView != null || !CameraView.isCameraAllowed() || getContext() == null) {
             return;
         }
-        instantCameraView = new InstantCameraView(
+        instantCameraView = InstantCameraViewBase.create( // NagramX: share the story recorder without wrapping the chat delegate
+                currentAccount,
                 getContext(),
                 this,
                 themeDelegate,
@@ -41228,7 +41229,7 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         VideoDraftStore.save(currentAccount, info.naxDraftDialogId, info.naxDraftTopicId, info.naxDraftId, path,
-                (int) info.estimatedDuration, info.startTime, info.endTime, voiceOnce);
+                (int) info.estimatedDuration, info.startTime, info.endTime, voiceOnce, info.originalWidth, info.bitrate); // NagramX: restore the recorded format
         File file = new File(path);
         checkInstantCameraView();
         // NagramX (#video-draft-guard): the gate already bound this live finalize's preview, and this instance

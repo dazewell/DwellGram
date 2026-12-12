@@ -365,9 +365,11 @@ A Spoiler button sits beside flash in the round video recorder, and in the Video
 
 Round video recordings warn you before they end. Configured via N-Settings → Chat → Camera, you get a light warning buzz 5 seconds before the cutoff, and a medium cutoff buzz when it actually lands.
 
+### Round video settings <!-- #round-video-unify -->
+
 ### Smoother video message zoom <!-- #video-zoom -->
 
-The round video camera has zoom stops under the circle, with the selected stop inset inside the strip. Tap one to jump, or hold and slide to fine-tune on a ruler. The flip button sits above the view-once button. Turn on N-Settings → Chat → Camera → *Newer camera for video messages* (off by default) to use supported rear lenses.
+The round video camera has zoom stops under the circle, with the selected stop inset inside the strip. Tap one to jump, or hold and slide to fine-tune on a ruler. The flip button sits above the view-once button. Turn on N-Settings → Chat → Camera → Round Video → *Use Camera2* (off by default) to use supported rear lenses.
 
 ### Front flash brightness for video messages <!-- #front-flash-brightness -->
 

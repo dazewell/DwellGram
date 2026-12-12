@@ -88,7 +88,6 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
-import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.camera.Camera2Session;
@@ -145,7 +144,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     public static final int INFINITE_RECORDING_OFF = 0;
     public static final int INFINITE_RECORDING_ON = 1;
 
-    private int currentAccount = UserConfig.selectedAccount;
+    private final int currentAccount;
     private InstantViewCameraContainer cameraContainer;
     private Delegate delegate;
     private Paint paint;
@@ -352,8 +351,9 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     private Size aspectRatio = new Size(16, 9); // NagramX: upstream dropped SharedConfig.roundCamera16to9 with the v1 recorder; it always loaded true
     private TextureView textureView;
     private BackupImageView textureOverlayView;
-    // NagramX: the N-Settings switch opts video messages into Camera2 unless the debug menu forces a choice
-    private final boolean useCamera2 = SharedConfig.isUsingCamera2(currentAccount) || SharedConfig.useCamera2Force == null && NaConfig.INSTANCE.getVideoMessagesCamera2().Bool();
+    // NagramX: camera and encoder threads share the format chosen when this host opened.
+    private final com.dazewell.gram.videonote.RoundVideoEncoding encoding;
+    private final boolean useCamera2;
     private CameraSession cameraSession;
     private volatile boolean bothCameras; // NagramX (#round-dual-camera-fix): volatile, since dual fallback clears it mid-recording while the GL and encoder threads read it
     private Camera2Session[] camera2Sessions = new Camera2Session[2];
@@ -364,6 +364,12 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     private volatile int legacyCameraSwitchTargetSurface;
     private volatile boolean legacyCameraSwitchAwaitingFrame;
     private volatile String legacyCameraSwitchPath;
+
+    // NagramX: initial open, flip and dual fallback must request the same crop, including the memo viewfinder.
+    private Camera2Session createRoundCamera(boolean front) {
+        int width = com.dazewell.gram.videonote.CameraMemo.roundCameraWidth(delegate, encoding.cameraSize);
+        return Camera2Session.create(front, width, encoding.cameraSize);
+    }
 
     private boolean isCameraSessionInitiated() {
         if (useCamera2) {
@@ -451,8 +457,11 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
 
 
     @SuppressLint("ClickableViewAccessibility")
-    public InstantCameraView(Context context, Delegate delegate, Theme.ResourcesProvider resourcesProvider, boolean isNewDesign) {
+    InstantCameraView(int account, Context context, Delegate delegate, Theme.ResourcesProvider resourcesProvider, boolean isNewDesign) {
         super(context);
+        currentAccount = account;
+        encoding = new com.dazewell.gram.videonote.RoundVideoEncoding(account);
+        useCamera2 = encoding.camera2;
         buttonsSizePx = dp(isNewDesign ? 24 : 28);
 
         WRITE_TO_FILE_IN_BACKGROUND = false;//SharedConfig.deviceIsAboveAverage();
@@ -1154,6 +1163,9 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     }
 
     public void showCamera(boolean fromPaused) {
+        android.util.Log.i("RoundVideo", "NAX_SMOKE_round-video-unify BEGIN open " + org.telegram.messenger.BuildConfig.BUILD_VERSION_STRING
+                + " " + org.telegram.messenger.BuildConfig.APPLICATION_ID + " account=" + currentAccount
+                + " chat=" + (delegate instanceof org.telegram.ui.ChatActivity) + " resume=" + fromPaused);
         if (textureView != null) {
             return;
         }
@@ -1228,7 +1240,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             if (bothCameras) {
                 for (int a = 0; a < 2; ++a) {
                     if (camera2Sessions[a] == null) {
-                        camera2Sessions[a] = Camera2Session.create(a == (isFrontface ? 0 : 1), com.dazewell.gram.videonote.CameraMemo.roundCameraWidth(delegate, com.dazewell.gram.videonote.RoundVideoEncoding.videoSize(UserConfig.selectedAccount)), com.dazewell.gram.videonote.RoundVideoEncoding.videoSize(UserConfig.selectedAccount)); // NagramX (#camera-memo): a camera memo asks for the full frame for its viewfinder
+                        camera2Sessions[a] = createRoundCamera(a == (isFrontface ? 0 : 1));
                         if (camera2Sessions[a] != null) {
                             camera2Sessions[a].setRecordingVideo(true);
                             camera2Sessions[a].setRoundVideo(); // NagramX: per session, so the idle one of a dual pair matches
@@ -1250,7 +1262,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 }
                 if (camera2SessionCurrent == null) return;
             } else {
-                camera2SessionCurrent = camera2Sessions[isFrontface ? 0 : 1] = Camera2Session.create(isFrontface, com.dazewell.gram.videonote.CameraMemo.roundCameraWidth(delegate, com.dazewell.gram.videonote.RoundVideoEncoding.videoSize(UserConfig.selectedAccount)), com.dazewell.gram.videonote.RoundVideoEncoding.videoSize(UserConfig.selectedAccount)); // NagramX (#camera-memo): a camera memo asks for the full frame for its viewfinder
+                camera2SessionCurrent = camera2Sessions[isFrontface ? 0 : 1] = createRoundCamera(isFrontface);
                 if (camera2SessionCurrent == null) return;
                 camera2SessionCurrent.setRecordingVideo(true);
                 camera2SessionCurrent.setRoundVideo(); // NagramX
@@ -1259,6 +1271,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             adaptZoomToSession(0f); // NagramX: 1x home depends on this camera's own range
             applyLockedZoomToCamera();
         }
+        android.util.Log.i("RoundVideo", "NAX_SMOKE_round-video-unify shared camera2=" + useCamera2
+                + " output=" + encoding.outputSize + " target=" + encoding.cameraSize + " bitrate=" + encoding.bitrate);
         updateZoomControlAvailability();
         textureView = new TextureView(getContext());
         textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
@@ -1324,6 +1338,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
 
         startAnimation(true, fromPaused);
         MediaController.getInstance().requestRecordAudioFocus(true);
+        android.util.Log.i("RoundVideo", "NAX_SMOKE_round-video-unify END open");
     }
 
     public InstantViewCameraContainer getCameraContainer() {
@@ -1586,7 +1601,10 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 long endTime = videoEditedInfo.endTime >= 0 ? videoEditedInfo.endTime : videoEditedInfo.estimatedDuration;
                 videoEditedInfo.estimatedDuration = endTime - startTime;
                 videoEditedInfo.estimatedSize = Math.max(1, (long) (size * (videoEditedInfo.estimatedDuration / totalDuration)));
-                videoEditedInfo.bitrate = 1000000;
+                // NagramX: a draft can predate this view's settings.
+                if (!sendAdoptedDraft) {
+                    videoEditedInfo.bitrate = encoding.conversionBitrate();
+                }
                 if (videoEditedInfo.startTime > 0) {
                     videoEditedInfo.startTime *= 1000;
                 }
@@ -1707,8 +1725,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         info.estimatedSize = Math.max(1, segmentFile.length());
         info.estimatedDuration = duration;
         info.framerate = 25;
-        info.resultWidth = info.originalWidth = 360;
-        info.resultHeight = info.originalHeight = 360;
+        info.resultWidth = info.originalWidth = encoding.outputSize;
+        info.resultHeight = info.originalHeight = encoding.outputSize;
         info.originalPath = segmentFile.getAbsolutePath();
         info.notReadyYet = true;
         if (textureView != null) {
@@ -1882,7 +1900,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                     camera2SessionCurrent = null;
                     camera2Sessions[isFrontface ? 1 : 0] = null;
                 }
-                camera2SessionCurrent = camera2Sessions[isFrontface ? 0 : 1] = Camera2Session.create(isFrontface, com.dazewell.gram.videonote.CameraMemo.roundCameraWidth(delegate, com.dazewell.gram.videonote.RoundVideoEncoding.videoSize(UserConfig.selectedAccount)), com.dazewell.gram.videonote.RoundVideoEncoding.videoSize(UserConfig.selectedAccount)); // NagramX (#camera-memo): a camera memo asks for the full frame for its viewfinder
+                camera2SessionCurrent = camera2Sessions[isFrontface ? 0 : 1] = createRoundCamera(isFrontface);
                 if (camera2SessionCurrent == null) {
                     legacyCameraSwitchAwaitingFrame = false;
                     logLegacyCameraSwitchStage("failed: Camera2Session.create returned null");
@@ -1935,7 +1953,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         }
         if (!keep) {
             // both old cameras are closed first, so the replacement is the only one open
-            Camera2Session session = Camera2Session.create(isFrontface, com.dazewell.gram.videonote.CameraMemo.roundCameraWidth(delegate, com.dazewell.gram.videonote.RoundVideoEncoding.videoSize(UserConfig.selectedAccount)), com.dazewell.gram.videonote.RoundVideoEncoding.videoSize(UserConfig.selectedAccount)); // NagramX (#camera-memo): a camera memo asks for the full frame for its viewfinder
+            Camera2Session session = createRoundCamera(isFrontface);
             if (session == null) {
                 return;
             }
@@ -3262,8 +3280,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             }
 
             started = true;
-            int resolution = com.dazewell.gram.videonote.RoundVideoEncoding.videoSize(currentAccount);
-            int bitrate = com.dazewell.gram.videonote.RoundVideoEncoding.videoBitrate(currentAccount) * 1024;
+            int resolution = encoding.outputSize;
+            int bitrate = encoding.bitrate;
             AndroidUtilities.runOnUIThread(() -> {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 512);
             });
@@ -3837,14 +3855,15 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 videoEditedInfo.iv = iv;
                 videoEditedInfo.estimatedSize = Math.max(1, size);
                 videoEditedInfo.framerate = 25;
-                videoEditedInfo.resultWidth = videoEditedInfo.originalWidth = 360;
-                videoEditedInfo.resultHeight = videoEditedInfo.originalHeight = 360;
+                videoEditedInfo.resultWidth = videoEditedInfo.originalWidth = encoding.outputSize;
+                videoEditedInfo.resultHeight = videoEditedInfo.originalHeight = encoding.outputSize;
                 videoEditedInfo.originalPath = previewFile.getAbsolutePath();
                 setupVideoPlayer(previewFile);
                 videoEditedInfo.estimatedDuration = recordedTime;
                 // NagramX (#video-draft-guard): same draft-identity stamp as the stop producer, so a paused-then-
                 // previewed clip persists and restores by id like a fully-stopped one. Only when finalize succeeded;
                 // a 0 id leaves the clip previewable but unpersisted (save()'s reject sentinel), superseding nothing.
+                videoEditedInfo.bitrate = encoding.conversionBitrate();
                 videoEditedInfo.naxDraftId = finalizeOk ? com.dazewell.gram.helpers.VideoDraftStore.newId() : 0;
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.audioDidSent, recordingGuid, videoEditedInfo, previewFile.getAbsolutePath(), keyframeThumbs, capturedFinalizeGeneration);
             });
@@ -4193,8 +4212,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                         videoEditedInfo.key = key;
                         videoEditedInfo.iv = iv;
                         videoEditedInfo.framerate = 25;
-                        videoEditedInfo.resultWidth = videoEditedInfo.originalWidth = 360;
-                        videoEditedInfo.resultHeight = videoEditedInfo.originalHeight = 360;
+                        videoEditedInfo.resultWidth = videoEditedInfo.originalWidth = encoding.outputSize;
+                        videoEditedInfo.resultHeight = videoEditedInfo.originalHeight = encoding.outputSize;
                         videoEditedInfo.originalPath = videoFile.getAbsolutePath();
                         videoEditedInfo.notReadyYet = true;
                         videoEditedInfo.thumb = firstFrameThumb;
@@ -4332,7 +4351,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                             long endTime = videoEditedInfo.endTime >= 0 ? videoEditedInfo.endTime : videoEditedInfo.estimatedDuration;
                             videoEditedInfo.estimatedDuration = endTime - startTime;
                             videoEditedInfo.estimatedSize = Math.max(1, (long) (size * (videoEditedInfo.estimatedDuration / totalDuration)));
-                            videoEditedInfo.bitrate = 1000000;
+                            videoEditedInfo.bitrate = encoding.conversionBitrate();
                             if (videoEditedInfo.startTime > 0) {
                                 videoEditedInfo.startTime *= 1000;
                             }
@@ -4349,8 +4368,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                         videoEditedInfo.key = key;
                         videoEditedInfo.iv = iv;
                         videoEditedInfo.framerate = 25;
-                        videoEditedInfo.resultWidth = videoEditedInfo.originalWidth = 360;
-                        videoEditedInfo.resultHeight = videoEditedInfo.originalHeight = 360;
+                        videoEditedInfo.resultWidth = videoEditedInfo.originalWidth = encoding.outputSize;
+                        videoEditedInfo.resultHeight = videoEditedInfo.originalHeight = encoding.outputSize;
                         videoEditedInfo.originalPath = videoFile.getAbsolutePath();
                         final VideoEditedInfo info = videoEditedInfo;
                         if (send == ENCODER_SEND_SEND) {
@@ -4388,6 +4407,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                             // draft by id across a process boundary, never by chat slot. Only when finalize succeeded --
                             // a 0 id leaves save() a no-op (its reject sentinel), so a broken clip still previews but is
                             // never persisted, superseding nothing.
+                            info.bitrate = encoding.conversionBitrate();
                             info.naxDraftId = finalizeOk ? com.dazewell.gram.helpers.VideoDraftStore.newId() : 0;
                             NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.audioDidSent, recordingGuid, info, videoFile.getAbsolutePath(), keyframeThumbs, capturedFinalizeGeneration);
                         }
@@ -4958,7 +4978,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     }
 
     private String createFragmentShader(Size previewSize) {
-        if (SharedConfig.deviceIsLow() || !allowBigSizeCamera() || previewSize != null && Math.max(previewSize.getHeight(), previewSize.getWidth()) * 0.7f < com.dazewell.gram.videonote.RoundVideoEncoding.videoSize(currentAccount)) {
+        if (SharedConfig.deviceIsLow() || !allowBigSizeCamera() || previewSize != null && Math.max(previewSize.getHeight(), previewSize.getWidth()) * 0.7f < encoding.outputSize) {
             return "#extension GL_OES_EGL_image_external : require\n" +
                     "precision highp float;\n" +
                     "varying vec2 vTextureCoord;\n" +
@@ -5014,7 +5034,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     }
 
     private String createFragmentShaderV2(Size previewSize) {
-        if (SharedConfig.deviceIsLow() || !allowBigSizeCamera() || previewSize != null && Math.max(previewSize.getHeight(), previewSize.getWidth()) * 0.7f < com.dazewell.gram.videonote.RoundVideoEncoding.videoSize(currentAccount)) {
+        if (SharedConfig.deviceIsLow() || !allowBigSizeCamera() || previewSize != null && Math.max(previewSize.getHeight(), previewSize.getWidth()) * 0.7f < encoding.outputSize) {
             return "#extension GL_OES_EGL_image_external : require\n" +
                     "precision highp float;\n" +
                     "varying vec2 vTextureCoord;\n" +
