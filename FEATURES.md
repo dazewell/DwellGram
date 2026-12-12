@@ -367,6 +367,8 @@ Round video recordings warn you before they end. Configured via N-Settings → C
 
 ### Video Messages settings <!-- #round-video-unify -->
 
+Chats and story replies use the same video message recorder. N-Settings → Chat → Camera → *Video Messages* groups camera, recording, vibration and quality settings. Turn on *Use Camera2* to choose the output resolution, camera resolution and bitrate. They default to 480p, High and 1.2 Mbps.
+
 ### Smoother video message zoom <!-- #video-zoom -->
 
 The round video camera has zoom stops under the circle, with the selected stop inset inside the strip. Tap one to jump, or hold and slide to fine-tune on a ruler. The flip button sits above the view-once button. Turn on N-Settings → Chat → Camera → Video Messages → *Use Camera2* (off by default) to use supported rear lenses.
