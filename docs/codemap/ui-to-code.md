@@ -846,7 +846,8 @@ extents and the same clear gap between bubbles.
 The camera/microphone disc is drawn independently of `SendButton`, in
 `audioVideoButtonContainer.dispatchDraw`. Both paths must change when the primary diameter changes.
 `composerPrimarySize()` sizes their actual slots and centers the primary column on the toolbar;
-`composerPrimaryInset()` is zero for glass, so its disc fills that slot. MD3 retains its own geometry.
+`composerPrimaryInset()` is zero for glass, so its disc fills that slot. MD3 and composers without the
+toolbar (story replies, business links) keep the 3dp inset, or the disc covers the input pill's rounded end.
 `SendButton.setBackgroundCircleSize` opts only composer backgrounds into the explicit diameter;
 other uses of `setCircleSize` keep their existing background behavior, and `copyTo` preserves the opt-in.
 
