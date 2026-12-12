@@ -409,6 +409,8 @@ public class MessagesStorage extends BaseController {
             // Asserting it here instead of in a migration keeps existing installs and rebuilt databases covered
             // without touching LAST_DB_VERSION.
             com.dazewell.gram.personalreplies.PersonalRepliesStorage.ensureIndex(database);
+            // NagramX: starts listening now, as a reply announced before the first private chat opens can still be missing from the counts read for it
+            com.dazewell.gram.personalreplies.PersonalRepliesController.getInstance(currentAccount);
         } catch (Exception e) {
             FileLog.e(e);
             if (openTries < 3 && e.getMessage() != null && e.getMessage().contains("malformed")) {
@@ -10985,6 +10987,10 @@ public class MessagesStorage extends BaseController {
             };
         } else {*/
         int finalMessagesCount = scheduled ? res.messages.size() : messagesCount;
+        if (mode == 0) {
+            // NagramX: posts the reply counts of this page ahead of the page itself, so private chats draw them from the first frame
+            com.dazewell.gram.personalreplies.PersonalRepliesController.preload(currentAccount, dialogId, res.messages);
+        }
         return () -> getMessagesController().processLoadedMessages(res, finalMessagesCount, dialogId, mergeDialogId, countQueryFinal, maxIdOverrideFinal, offset_date, true, classGuid, minUnreadIdFinal, lastMessageIdFinal, countUnreadFinal, maxUnreadDateFinal, load_type, isEndFinal, mode, threadMessageId, loadIndex, queryFromServerFinal, mentionsUnreadFinal, processMessages, isTopic, loaderLogger);
         //}
     }

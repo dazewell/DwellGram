@@ -5810,6 +5810,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return getRepliesCount(currentMessageObject);
     }
 
+    // NagramX: lets ChatActivity animate a private chat's reply count that differs from the one this cell is bound to
+    public boolean isPersonalRepliesCountChanged() {
+        return currentMessageObject != null && DialogObject.isUserDialog(currentMessageObject.getDialogId()) && lastRepliesCount != getRepliesCount();
+    }
+
     private int getRepliesCount(MessageObject messageObject) {
         int count = messageObject.getRepliesCount();
         if (count == 0) {
@@ -22444,8 +22449,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 reactionsLayoutInBubble.draw(canvas, transitionParams.animateChangeProgress, null);
             }
 
-            if (ChatObject.isChannel(currentChat) && !currentChat.megagroup || (currentMessageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_HAS_VIEWS) != 0 || repliesLayout != null || isPinned) {
-                additionalX += this.timeWidth - timeLayout.getLineWidth(0);
+            if (ChatObject.isChannel(currentChat) && !currentChat.megagroup || (currentMessageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_HAS_VIEWS) != 0 || (repliesLayout != null || transitionParams.animateReplies) || isPinned) {
+                // NagramX: the animated width, as the pill is drawn with it; an edit has that difference in timeTitleTimeX already
+                additionalX += (transitionParams.animateEditedEnter ? this.timeWidth : timeWidth) - timeLayout.getLineWidth(0);
                 if (reactionsLayoutInBubble.isSmall && !reactionsLayoutInBubble.isEmpty) {
                     additionalX -= reactionsLayoutInBubble.width;
                 }

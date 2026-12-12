@@ -40229,10 +40229,17 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 if (messageObject != null && (!messageObject.deleted || cell.linkedChatId != linkedChatId) && !suppressUpdateMessageObject) {
+                    final boolean repliesChanged = cell.isPersonalRepliesCountChanged();
                     cell.setIsUpdating(true);
                     cell.linkedChatId = chatInfo != null ? chatInfo.linked_chat_id : 0;
                     cell.setMessageObject(messageObject, cell.getCurrentMessagesGroup(), cell.isPinnedBottom(), cell.isPinnedTop(), cell.isFirstInChat(), cell.isLastInChatList());
                     cell.setIsUpdating(false);
+                    // NagramX: a reply count resizes the bubble, so hand it to the item animator. Here and not where the count's
+                    // notification lands, since that one is held back while the list animates and any refresh can get to it first
+                    final int position = repliesChanged && !chatAdapter.isFrozen && !chatListView.isComputingLayout() ? chatListView.getChildAdapterPosition(cell) : RecyclerView.NO_POSITION;
+                    if (position != RecyclerView.NO_POSITION) {
+                        chatAdapter.notifyItemChanged(position);
+                    }
                 }
                 if (cell != scrimView) {
                     cell.setCheckPressed(!disableSelection, disableSelection && selected);
