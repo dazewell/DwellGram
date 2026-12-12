@@ -204,6 +204,12 @@ public class ActionBarPopupWindow extends PopupWindow {
 
             linearLayout = new LinearLayout(context) {
                 @Override
+                public void onViewAdded(View child) {
+                    super.onViewAdded(child);
+                    inheritResourcesProvider(child);
+                }
+
+                @Override
                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                     if (fitItems) {
                         int maxWidth = 0;
@@ -416,6 +422,20 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         public void addView(View child, LinearLayout.LayoutParams layoutParams) {
             linearLayout.addView(child, layoutParams);
+        }
+
+        // NagramX: rows built without a provider would take app theme colors on a background that follows ours
+        // (dark text on the always dark stories popup). Rows land here or in linearLayout, depending on LayoutParams.
+        @Override
+        public void onViewAdded(View child) {
+            super.onViewAdded(child);
+            inheritResourcesProvider(child);
+        }
+
+        private void inheritResourcesProvider(View child) {
+            if (child instanceof ActionBarMenuSubItem) {
+                ((ActionBarMenuSubItem) child).inheritResourcesProvider(resourcesProvider);
+            }
         }
 
         public int getViewsCount() {

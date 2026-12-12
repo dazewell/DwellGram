@@ -59,7 +59,7 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
     boolean bottom;
 
     private int itemHeight = 48;
-    protected final Theme.ResourcesProvider resourcesProvider;
+    protected Theme.ResourcesProvider resourcesProvider; // NagramX: not final, see inheritResourcesProvider
     public Runnable openSwipeBackLayout;
 
     public ActionBarMenuSubItem(Context context, boolean top, boolean bottom) {
@@ -470,6 +470,19 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
 
     public void updateBackground() {
         setBackground(appliedSelectorBackground = Theme.createRadSelectorDrawable(selectorColor, top ? selectorRad : 0, bottom ? selectorRad : 0));
+    }
+
+    // NagramX: called by the popup this row is added to. An explicit provider wins, and updateColors() leaves
+    // colors set by the caller alone.
+    void inheritResourcesProvider(Theme.ResourcesProvider popupResourcesProvider) {
+        if (resourcesProvider != null || popupResourcesProvider == null) {
+            return;
+        }
+        resourcesProvider = popupResourcesProvider;
+        if (checkView != null) {
+            checkView.getCheckBoxBase().setResourcesProvider(popupResourcesProvider);
+        }
+        updateColors();
     }
 
     private int getThemedColor(int key) {
