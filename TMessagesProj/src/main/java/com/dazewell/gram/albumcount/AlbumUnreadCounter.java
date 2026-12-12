@@ -115,7 +115,7 @@ public final class AlbumUnreadCounter {
             long dialogId = pushDialogs.keyAt(i);
             int unread = pushDialogs.valueAt(i);
             // A forum adds one to the total and a community nothing; a muted chat's entry counts its mentions
-            if (controller.isForum(dialogId) || controller.isCommunity(dialogId) || Integer.valueOf(unread).equals(mentionOverrides.get(dialogId))) {
+            if (controller.isForum(dialogId) || controller.isCommunity(dialogId) || Integer.valueOf(unread).equals(mentionOverrides.get(dialogId)) && controller.isDialogMuted(dialogId, 0)) {
                 continue;
             }
             total -= unread - count(account, dialogId, unread);
