@@ -10,9 +10,12 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 
+import xyz.nextalone.nagram.NaConfig;
+
 /**
  * Whether a memo's recipient is online, and how many messages from them are unread, for the two memos to show. UI thread
- * only. One instance per memo, keyed by its own account, so nothing is shared between accounts.
+ * only. One instance per memo, keyed by its own account, so nothing is shared between accounts. Either one switched off in
+ * Launcher shortcuts reads here as offline or nothing unread, so no memo has to check the setting itself.
  */
 public class MemoRecipientStatus implements NotificationCenter.NotificationCenterDelegate {
 
@@ -104,7 +107,7 @@ public class MemoRecipientStatus implements NotificationCenter.NotificationCente
         if (user != null) {
             LocaleController.formatUserStatus(account, user, isOnline);
         }
-        online = isOnline[0];
+        online = isOnline[0] && NaConfig.INSTANCE.getMemoShowOnline().Bool();
         muted = controller.isDialogMuted(userId);
     }
 
@@ -143,8 +146,9 @@ public class MemoRecipientStatus implements NotificationCenter.NotificationCente
                     return; // stopped meanwhile
                 }
                 reading = false;
-                unread = readCount;
-                unreadMark = readMark;
+                boolean showUnread = NaConfig.INSTANCE.getMemoShowUnread().Bool();
+                unread = showUnread ? readCount : 0;
+                unreadMark = showUnread && readMark;
                 if (readAgain) {
                     readAgain = false;
                     readUnread();

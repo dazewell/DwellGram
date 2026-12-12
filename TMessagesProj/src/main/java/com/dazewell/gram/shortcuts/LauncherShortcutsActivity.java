@@ -88,8 +88,10 @@ public class LauncherShortcutsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell textMemoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTextMemoShortcut(), getString(R.string.TextMemoShortcutNotice)));
     private final AbstractConfigCell textMemoSignatureRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTextMemoSignature(), getString(R.string.TextMemoSignatureNotice)));
     private final AbstractConfigCell textMemoSignatureEditorRow = cellGroup.appendCell(new ConfigCellText("TextMemoSignatureEdit", () -> presentFragment(new com.dazewell.gram.videonote.TextMemoSignatureActivity())));
-    // Shared by every memo, so it sits last
+    // The recipient and what a memo shows about them are shared by every memo, so they sit last
     private final ConfigCellText videoNoteTargetRow = (ConfigCellText) cellGroup.appendCell(new ConfigCellText("VideoNoteShortcutTarget", null));
+    private final AbstractConfigCell memoShowOnlineRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMemoShowOnline(), getString(R.string.MemoShowOnlineNotice)));
+    private final AbstractConfigCell memoShowUnreadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMemoShowUnread(), getString(R.string.MemoShowUnreadNotice)));
     private final AbstractConfigCell dividerVideoNote = cellGroup.appendCell(new ConfigCellDivider());
 
     private ListAdapter listAdapter;
@@ -180,13 +182,16 @@ public class LauncherShortcutsActivity extends BaseNekoXSettingsActivity {
         onShortcutSettingChanged(NaConfig.INSTANCE.getVideoNoteShortcutScreen().getKey());
     }
 
-    // The screen and camera only mean something while the video memo is on, the recipient while any memo is.
+    // The screen and camera only mean something while the video memo is on, the recipient and their status while any memo is.
     // ConfigCellSelectBox can't be dimmed, so the rows are taken out instead, and the row map is rebuilt so search results
     // and settings links still land on the right row. The screen goes in first: the camera row is placed after it.
     private void updateMemoRows(boolean animated) {
         setRowShown(videoNoteScreenRow, videoNoteRow, VideoNoteShortcut.isEnabled(), animated);
         setRowShown(videoNoteCameraRow, videoNoteScreenRow, VideoNoteShortcut.isEnabled(), animated);
-        setRowShown(videoNoteTargetRow, textMemoSignatureEditorRow, VideoNoteShortcut.isEnabled() || TextMemoShortcut.isEnabled(), animated);
+        boolean anyMemo = VideoNoteShortcut.isEnabled() || TextMemoShortcut.isEnabled();
+        setRowShown(videoNoteTargetRow, textMemoSignatureEditorRow, anyMemo, animated);
+        setRowShown(memoShowOnlineRow, videoNoteTargetRow, anyMemo, animated);
+        setRowShown(memoShowUnreadRow, memoShowOnlineRow, anyMemo, animated);
         addRowsToMap(cellGroup);
     }
 
