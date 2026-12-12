@@ -248,7 +248,7 @@ public final class AlbumUnreadCounter {
                         + " INNER JOIN messages_v2 AS m ON m.mid = t.mid AND m.uid = t.uid WHERE m.group_id != 0";
             } else {
                 sql = "SELECT mid, group_id, 0 FROM (SELECT mid, group_id FROM messages_v2" + indexedBy
-                        + " WHERE uid = %1$d" + (DialogObject.isEncryptedDialog(dialogId) ? "" : dialogRead) + " AND out = 0 AND read_state IN(0,2) ORDER BY mid DESC LIMIT %2$d) WHERE group_id != 0";
+                        + " WHERE uid = %1$d" + (DialogObject.isEncryptedDialog(dialogId) ? "" : dialogRead) + " AND out = 0 AND read_state IN(0,2) ORDER BY mid " + (DialogObject.isEncryptedDialog(dialogId) ? "ASC" : "DESC") + " LIMIT %2$d) WHERE group_id != 0";
             }
             cursor = database.queryFinalized(String.format(Locale.US, sql, dialogId, MAX_UNREAD_SCANNED));
             ArrayList<long[]> found = new ArrayList<>();
