@@ -197,6 +197,8 @@ public final class AlbumUnreadCounter {
             if (notify && (old == null ? 0 : old.surplus) != rows.surplus) {
                 redraw();
                 NotificationsController.getInstance(account).updateBadge();
+                MessagesStorage storage = MessagesStorage.getInstance(account);
+                storage.getStorageQueue().postRunnable(() -> storage.updateWidgets(dialogId));
             }
         });
         return rows.surplus;

@@ -11150,7 +11150,7 @@ public class MessagesStorage extends BaseController {
         return result[0] != null ? result : null;
     }
 
-    private void updateWidgets(long did) {
+    public void updateWidgets(long did) { // NagramX: public for AlbumUnreadCounter
         ArrayList<Long> dids = new ArrayList<>();
         dids.add(did);
         updateWidgets(dids);
