@@ -1394,13 +1394,13 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
                 final ArrayList<MessageObject> last = controller.dialogMessage.get(dialogId);
                 top = last != null && !last.isEmpty() ? last.get(0).messageOwner : null;
                 final TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
-                if (dialog != null) unread = dialog.unread_count;
+                if (dialog != null) unread = com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialog.id, dialog.unread_count); // NagramX
                 muted = controller.isDialogMuted(dialogId, 0);
                 pinned = false;
             } else {
                 title = topic.title;
                 top = topic.topMessage;
-                unread = topic.unread_count;
+                unread = com.dazewell.gram.albumcount.AlbumUnreadCounter.topicCount(currentAccount, dialogId, topic); // NagramX
                 muted = controller.isDialogMuted(dialogId, topic.id);
                 pinned = topic.pinned;
                 if (mono) {

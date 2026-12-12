@@ -152,7 +152,7 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
         MessagesController.getInstance(currentAccount).ensureMessagesLoaded(-chat.id, 0, null);
 
         TLRPC.Dialog dialog = MessagesController.getInstance(currentAccount).getDialog(-chat.id);
-        final int count = dialog == null ? 0 : dialog.unread_count;
+        final int count = dialog == null ? 0 : com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialog.id, dialog.unread_count); // NagramX
         counterDrawable.setCount(count, false);
         visibleCounterDrawable = count > 0;
 
@@ -179,7 +179,7 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
             avatarDrawable.setInfo(currentAccount, nextChat);
             imageReceiver.setImage(ImageLocation.getForChat(nextChat, ImageLocation.TYPE_SMALL), "50_50", avatarDrawable, null, UserConfig.getInstance(0).getCurrentUser(), 0);
             MessagesController.getInstance(currentAccount).ensureMessagesLoaded(dialog.id, 0, null);
-            final int count = dialog.unread_count;
+            final int count = com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialog.id, dialog.unread_count); // NagramX
             counterDrawable.setCount(count, false);
             visibleCounterDrawable = count > 0;
         } else {
@@ -230,7 +230,7 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
                 forumIcon = ForumUtilities.createTopicDrawable(topic, false);
                 imageReceiver.setImageBitmap(forumIcon);
             }
-            final int count = topic.unread_count;
+            final int count = com.dazewell.gram.albumcount.AlbumUnreadCounter.topicCount(currentAccount, currentDialog, topic); // NagramX
             counterDrawable.setCount(count, false);
             visibleCounterDrawable = count > 0;
         } else {
@@ -667,7 +667,7 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
         if (nextDialogId != 0) {
             TLRPC.Dialog dialog = MessagesController.getInstance(currentAccount).dialogs_dict.get(nextDialogId);
             if (dialog != null) {
-                final int count = dialog.unread_count;
+                final int count = com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialog.id, dialog.unread_count); // NagramX
                 counterDrawable.setCount(count, true);
                 visibleCounterDrawable = count > 0;
                 if (parentView != null) {

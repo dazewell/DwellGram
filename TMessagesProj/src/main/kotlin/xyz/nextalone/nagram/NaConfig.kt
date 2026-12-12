@@ -1932,6 +1932,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val countAlbumAsOneMessage =
+        addConfig(
+            "CountAlbumAsOneMessage",
+            ConfigItem.configTypeBool,
+            false
+        )
     val sortByUnread =
         addConfig(
             "SortByUnread",

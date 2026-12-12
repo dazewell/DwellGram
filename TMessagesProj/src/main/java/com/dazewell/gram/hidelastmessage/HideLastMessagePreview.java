@@ -104,7 +104,7 @@ public final class HideLastMessagePreview {
         if (topics == null) return cellUnreadCount;
         int total = 0;
         for (int i = 0; i < topics.size(); i++) {
-            total += Math.max(0, topics.get(i).unread_count);
+            total += Math.max(0, com.dazewell.gram.albumcount.AlbumUnreadCounter.topicCount(account, dialogId, topics.get(i)));
         }
         return total;
     }

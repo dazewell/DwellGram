@@ -118,6 +118,10 @@ In the profile picker (long-press the header bell, ⋮ Alerts, or the Notificati
 
 Swiping up at the end of a channel normally jumps to the next unread channel, and once the current folder runs out it moves on to other folders and the archive. N-Settings → Chat → Channels → *Swipe to Next Within Folder* keeps it in the folder you opened the channel from. Off by default.
 
+### Count an album as one message <!-- #album-unread-count -->
+
+An unread album of photos, videos or files adds one to your unread numbers instead of one per item: in the chat list, topics, notifications, the app icon badge, home-screen widgets and memo screens. Turn it on in N-Settings → General → Chats → **Count Album as One Message** (off by default).
+
 ### Web messages off by default <!-- #web-messages-gate -->
 
 Bots can send interactive HTML widgets inside messages, and their code runs on your phone. DwellGram keeps them off: a widget message shows **Web message (turned off)**, and the engine that would run it stays disabled. Turn them on in N-Settings → Chats → **Web messages** (off by default), then restart the app.

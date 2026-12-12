@@ -538,6 +538,7 @@ public final class NotificationCoverController {
         synchronized (COVER_STATE_LOCK) {
             SuppressionState state = loadSuppressionState(account, dialogId);
             LinkedHashSet<String> visible = new LinkedHashSet<>();
+            ArrayList<MessageObject> shown = new ArrayList<>(); // an album can count as one, dismissing still needs every id
             boolean aliasChanged = false;
             for (int i = 0; i < messages.size(); i++) {
                 MemberIdentity id = identityOf(messages.get(i));
@@ -552,12 +553,14 @@ public final class NotificationCoverController {
                 if ((!state.decodeFailed && !state.versionAhead) && state.containsCanonical(canonical)) {
                     continue;
                 }
-                visible.add(canonical);
+                if (visible.add(canonical)) {
+                    shown.add(messages.get(i));
+                }
             }
             if (aliasChanged) {
                 saveSuppressionState(account, dialogId, state);
             }
-            return new CoverPostPlan(visible.size(), new ArrayList<>(visible));
+            return new CoverPostPlan(com.dazewell.gram.albumcount.AlbumUnreadCounter.size(shown), new ArrayList<>(visible));
         }
     }
 

@@ -3488,3 +3488,17 @@ without counting as new slides from its last drawn x (`ChatMessageCell.java:2291
 what a recycled cell last had: the number floated in from the left edge. The pinned icon uses the same pattern.
 
 *(Established 2026-12-11, `#personal-replies`.)*
+
+## A read on another device announces the new unread count before the messages are marked read
+
+`MessagesController` queues `updateDialogsWithReadMessages()` (`MessagesController.java:19777`) ahead of
+`markMessagesAsRead()` (`:19779`). So when the new count goes out through `processDialogsUpdateRead()`, the rows in
+`messages_v2` still have an unread `read_state`, and a query on `read_state` alone counts messages already read.
+`dialogs.inbox_max` is written in between, at `MessagesStorage.java:7859`, so also require `mid > inbox_max`. A read on
+this phone doesn't have the gap: `processPendingRead()` updates the rows first.
+
+Topics need the same care for another reason. History loaded from the server for a thread is marked unread whether it was
+read or not (`MessagesController.java:10397`), and `messages_topics` stores it that way, so there also require
+`mid > topics.max_read_id`.
+
+*(Established 2026-12-12, `#album-unread-count`.)*

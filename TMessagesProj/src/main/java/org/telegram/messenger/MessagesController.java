@@ -8072,7 +8072,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             }
 
-            unreadCounts.unreadCount += dialog.unread_count;
+            unreadCounts.unreadCount += com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, dialog.id, dialog.unread_count); // NagramX
             unreadCounts.mentionCount += dialog.unread_mentions_count;
             unreadCounts.reactionMentionCount += dialog.unread_reactions_count;
             unreadCounts.pollVotesMentionCount += dialog.unread_poll_votes_count;
@@ -12227,6 +12227,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void processDialogsUpdateRead(final LongSparseIntArray dialogsToUpdate, LongSparseIntArray dialogsMentionsToUpdate) {
+        com.dazewell.gram.albumcount.AlbumUnreadCounter.getInstance(currentAccount).onCountsChanged(getMessagesStorage(), dialogsToUpdate); // NagramX: posts ahead of the counts below, so both land together
         AndroidUtilities.runOnUIThread(() -> {
             boolean filterDialogsChanged = false;
             if (dialogsToUpdate != null) {
@@ -22141,7 +22142,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (d == null) {
             return 0;
         }
-        int unreadCount = d.unread_count;
+        int unreadCount = com.dazewell.gram.albumcount.AlbumUnreadCounter.count(currentAccount, d.id, d.unread_count); // NagramX
         TLRPC.Chat chatLocal = getChat(-d.id);
         if (chatLocal != null && (chatLocal.forum || chatLocal.monoforum)) {
             unreadCount = topicsController.getForumUnreadCount(-d.id)[0];
