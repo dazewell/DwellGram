@@ -194,7 +194,7 @@ public final class AlbumUnreadCounter {
         if (rows == null) return 0;
         AndroidUtilities.runOnUIThread(() -> {
             Rows old = rows.mids.length == 0 ? dialogs.remove(dialogId) : dialogs.put(dialogId, rows);
-            if (notify && (old == null ? 0 : old.surplus) != rows.surplus) {
+            if (notify && !(old == null ? Rows.EMPTY : old).surplusByTopic.equals(rows.surplusByTopic)) {
                 redraw();
                 NotificationsController.getInstance(account).updateBadge();
                 MessagesStorage storage = MessagesStorage.getInstance(account);
