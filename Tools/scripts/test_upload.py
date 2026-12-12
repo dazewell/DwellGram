@@ -7,6 +7,7 @@ import sys
 import tempfile
 import types
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -287,7 +288,30 @@ class SelfUpdateTests(unittest.TestCase):
                 messages.append(post(at + 3 + i, text=upload.get_update_metadata(
                     tag, "1", 1, 1, at + i, at + 2)))
         self.assertEqual(upload.find_prunable(messages),
-                         [3, 5, 10, 11, 12, 13, 14, 20, 21, 22, 23, 24])
+                         [3, 5, 10, 11, 12, 13, 14, 20, 21, 22, 23, 24, 30, 31, 32, 33, 34])
+
+    def test_prune_skips_posts_telegram_will_not_delete(self):
+        now = datetime.now()  # pyrogram's dates are naive local time
+        messages = []
+        for build, hours in enumerate((72, 49, 46, 20, 5, 1)):
+            at, date = 10 * (build + 1), now - timedelta(hours=hours)
+            messages.append(types.SimpleNamespace(
+                id=at, text=None, date=date, document=types.SimpleNamespace(file_name="a.apk")))
+            for i, tag in enumerate(upload.UPDATE_TAGS.values()):
+                messages.append(types.SimpleNamespace(
+                    id=at + 1 + i, document=None, date=date,
+                    text=upload.get_update_metadata(tag, "1", 1, 1, at, at)))
+        deleted = []
+
+        class FakeClient:
+            async def get_messages(self, chat_id, ids):
+                return [m for m in messages if m.id in ids]
+
+            async def delete_messages(self, chat_id, ids):
+                deleted.extend(ids)
+
+        asyncio.run(upload.prune_updates(FakeClient(), -100, 62))
+        self.assertEqual(deleted, [30, 31, 32, 40, 41, 42])
 
     def test_test_builds_publish_nothing(self):
         upload.build_type = "test"

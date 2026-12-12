@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import time
 import contextlib
 from asyncio import sleep, wait_for
 import html
@@ -61,7 +62,11 @@ MAX_FLOOD_WAIT = 900
 # The update channel keeps this many builds per package; older APK and update
 # posts are deleted after each publish. Anything else in the channel, such as
 # the emoji catalog's posts, is never touched.
-KEEP_UPDATES = 3
+KEEP_UPDATES = 2
+
+# Telegram refuses to let a bot delete a message older than 48 hours, whatever its rights,
+# and refuses the whole batch over one such message. The hour covers the time a run takes.
+MAX_DELETE_AGE = 47 * 3600
 
 # First line of every notes post. It marks the post as ours for pruning, and keeps text
 # from FEATURES.md or the AI from ever reading as an update post, which starts with a tag.
@@ -466,10 +471,13 @@ async def prune_updates(client: "Client", chat_id: int, newest_id: int) -> None:
     for start in range(1, newest_id + 1, 200):
         batch = await client.get_messages(chat_id, list(range(start, min(start + 200, newest_id + 1))))
         messages.extend(m for m in batch if m and not getattr(m, "empty", False))
-    doomed = find_prunable(messages)
+    prunable = set(find_prunable(messages))
+    oldest = time.time() - MAX_DELETE_AGE
+    doomed = [m.id for m in messages if m.id in prunable and m.date and m.date.timestamp() > oldest]
     for i in range(0, len(doomed), 100):
         await client.delete_messages(chat_id, doomed[i:i + 100])
-    print(f"Pruned {len(doomed)} old update posts from {chat_id}.", flush=True)
+    print(f"Pruned {len(doomed)} old update posts from {chat_id}; "
+          f"{len(prunable) - len(doomed)} are past Telegram's 48 hours and need deleting by hand.", flush=True)
 
 def get_client(bot_token: str):
     return Client(

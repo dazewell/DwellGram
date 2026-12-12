@@ -66,7 +66,10 @@ python Tools/scripts/update_notes.py <older-sha> <newer-sha>
    must match the built-in id.
    Using the existing `HELPER_BOT_TARGET` chat is fine too; then nothing is copied.
 2. **Add the helper bot** (the one behind `HELPER_BOT_TOKEN`) as an admin with
-   *Post messages*.
+   *Post messages* and *Delete messages of others*. After each publish it removes all
+   but the newest two builds. Telegram never lets a bot delete a message older than 48
+   hours, so a build replaced later than that stays until you delete it by hand; the
+   log says how many. Leave the emoji files and the `#emojiv2` post alone.
 3. **Set the variables.** They were created with placeholders (`0` and `-`),
    which keep the feature off. Put the real values in:
 
