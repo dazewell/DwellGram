@@ -5067,8 +5067,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
 
                     // NagramX: the glass record disc fills its band-sized slot, just like send.
-                    // MD3 keeps the inset that leaves its surrounding island visible.
-                    final float margin = composerToolbarEnabled ? dpf2(composerPrimaryInset()) : 0;
+                    // MD3 and the composers without a toolbar keep the inset that leaves their surrounding island visible.
+                    final float margin = dpf2(composerPrimaryInset());
                     final float size = getMeasuredHeight() - 2 * margin;
                     final float r = size / 2f;
                     paint.setColor(getThemedColor(Theme.key_chat_messagePanelSend));
@@ -5406,8 +5406,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         sendButton.setVisibility(INVISIBLE);
         sendButton.setContentDescription(getString(R.string.Send));
         sendButton.setSoundEffectsEnabled(false);
+        sendButton.setBackgroundInset(dpf2(composerPrimaryInset()));
         if (composerToolbarEnabled) {
-            sendButton.setBackgroundInset(dpf2(composerPrimaryInset()));
             // NagramX (#glass-lone-circle): the send disc stands at the toolbar's band instead of
             // the stock 38dp (dazewell read it smaller than the panel on device); MD3's island has
             // no band and keeps its own drawing.
@@ -5427,9 +5427,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         sendButtonBlockedByTypingView = new SendButtonBlockedByTypingView(context, resourcesProvider);
         sendButtonBlockedByTypingView.setVisibility(View.INVISIBLE);
-        if (composerToolbarEnabled) {
-            sendButtonBlockedByTypingView.setBackgroundInset(dpf2(composerPrimaryInset()));
-        }
+        sendButtonBlockedByTypingView.setBackgroundInset(dpf2(composerPrimaryInset()));
         sendButtonBlockedByTypingView.setOnClickListener(v -> {
             if (streamingState == BotForumHelper.SteamingSendButtonState.STOP) {
                 if (delegate != null) {
@@ -5915,8 +5913,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         };
         doneButton.setContentDescription(getString(R.string.EditMessage));
+        doneButton.setBackgroundInset(dpf2(composerPrimaryInset()));
         if (composerToolbarEnabled) {
-            doneButton.setBackgroundInset(dpf2(composerPrimaryInset()));
             // NagramX: editing uses the same glass primary slot as send and record.
             if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                 doneButton.setBackgroundCircleSize(dp(composerPrimarySize()));
@@ -5935,9 +5933,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                 ? com.dazewell.gram.ui.ComposerToolbarLayout.glassBandDp() : DEFAULT_HEIGHT;
     }
 
+    // NagramX (#primary-disc-fix): only the glass toolbar's disc fills its slot. Without a toolbar (story replies) the
+    // slot is as tall as the input pill, so a full-size disc covers the pill's edge; upstream draws it 3dp in there too.
     private int composerPrimaryInset() {
-        return composerToolbarEnabled && com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()
-                ? COMPOSER_PRIMARY_INSET : 0;
+        return composerToolbarEnabled && !com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()
+                ? 0 : COMPOSER_PRIMARY_INSET;
     }
 
     private FrameLayout.LayoutParams createPrimaryInputLayoutParams(int width) {
