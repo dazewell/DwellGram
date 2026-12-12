@@ -41,6 +41,14 @@ class UpdateNotesTests(unittest.TestCase):
         notes = build_notes([Change("t", ["cursor"], OLD, EXTENDED)])
         self.assertEqual(notes, "🔧 <b>Cursor</b>\nDragging past the last line goes to the end.")
 
+    def test_new_bare_heading_is_a_feature_not_a_fix(self):
+        bare = OLD + parse_features("### Lists <!-- #lists -->\n")
+        self.assertEqual(build_notes([Change("Add lists", ["lists"], OLD, bare)]), "✨ <b>Lists</b>\nAdd lists")
+
+    def test_a_passing_mention_does_not_name_the_change(self):
+        notes = build_notes([Change("Merge", ["x-fix", "x-fix", "cursor"], OLD, OLD)])
+        self.assertTrue(notes.endswith("\n• Merge"))
+
     def test_untouched_or_bare_entry_lends_its_name_to_the_title(self):
         notes = build_notes([Change("Fix a", ["cursor-word"], OLD, OLD), Change("Fix b", ["stub"], OLD, OLD)])
         self.assertIn("• <b>Cursor:</b> Fix a", notes)
@@ -66,6 +74,7 @@ class UpdateNotesTests(unittest.TestCase):
             Change(c.title, c.slugs, ADDED, ADDED) for c in many])
         self.assertLessEqual(visible_length(notes), 4000)
         self.assertIn("…and ", notes)
+        self.assertIn("A tab for <i>News</i>.", notes)
 
     def test_titles_lose_tag_and_pr_number(self):
         self.assertEqual(clean_title("round the age #seen-at (#723)\n\nbody"), "Round the age")

@@ -18,7 +18,7 @@ It now reads a channel you own, and only staging builds are posted to it.
    - posts one message per package:
      `#updateOfficial {"version":"13.1.1-abc1234","version_code":1266,"build_timestamp":…,"message":<notes msg id>,"document":{"arm64-v8a":<APK msg id>}}`.
    A failure here is a warning in the run log; the APK delivery itself never fails on it.
-3. **Check.** On resume (at most once per server `updateCheckDelay`, a day by default) or on
+3. **Check.** On resume (at most once per *Check Interval*, 3 hours by default) or on
    *Check for Updates*, the app searches the channel for its own tag and offers
    the newest post whose `version_code` is higher, or equal with a newer
    `build_timestamp`. The APK and notes come from the posts it points at. A
@@ -34,8 +34,9 @@ Unavailable, as before. Emoji packs and link-preview rules still read nothing.
 `Tools/scripts/update_notes.py` writes what the offer shows, from the changes
 landed since the last successful `dev` build:
 
-- a feature whose `FEATURES.md` entry is new: the whole entry;
-- a feature whose entry grew: only the added sentences;
+- a feature whose `FEATURES.md` entry is new: the whole entry, or the PR title
+  while the entry is a bare heading;
+- a feature whose entry grew: only the added or reworded sentences;
 - anything else: the PR title, after the feature's name when a `#slug` has an
   entry. So PR titles should read well to a user.
 

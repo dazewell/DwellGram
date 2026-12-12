@@ -489,7 +489,7 @@ jobs:
       - name: Write update notes
         if: needs.resolve.outputs.build_type == 'staging' && github.ref == 'refs/heads/dev'
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 2
         env:
           LAST_SHA: ${{ steps.prepare.outputs.last_sha }}
           HEAD_SHA: ${{ github.sha }}

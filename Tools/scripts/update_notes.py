@@ -1,7 +1,7 @@
 """What's-new text for the in-app update offer (#self-update).
 
 Turns the changes landed between two dev commits into Telegram HTML: the FEATURES.md
-entry of a new feature, only the added sentences of an extended one, and a one-line
+entry of a new feature, only the added or reworded sentences of an extended one, and a one-line
 title for a change its entry doesn't mention. See docs/self-update.md.
 
 Usage: update_notes.py <base sha, may be empty> <head sha>
@@ -19,6 +19,8 @@ INTERNAL_TAGS = {"ci", "docs", "build", "chore", "infra", "deps", "test", "relea
 # Telegram caps a message at 4096 UTF-16 units of visible text; stay clear of it.
 MAX_LENGTH = 4000
 MAX_TITLE = 200
+# Over the limit, the oldest bullets past this many go before any feature text does.
+KEEP_BULLETS = 10
 NOTHING_TO_SAY = "Small fixes and improvements."
 
 # Same shape process-rules.yml harvests.
@@ -122,41 +124,50 @@ def build_notes(changes: list, limit: int = MAX_LENGTH) -> str:
         if change.slugs and set(change.slugs) <= INTERNAL_TAGS:
             continue
         # The slug a change uses most is the feature it is about.
-        ranked = [slug for slug, _ in Counter(change.slugs).most_common()]
+        ranked = [slug for slug, _ in Counter(change.slugs).most_common() if slug not in INTERNAL_TAGS]
         touched = []
         for slug in ranked:
             entry = next((e for e in change.after if slug in e.slugs), None)
             if entry and entry not in touched:
                 touched.append(entry)
-        rewritten = [e for e in touched if added_prose(find_entry(change.before, e), e)]
-        if rewritten:
-            described.extend(rewritten)
+        news = []
+        for entry in touched:
+            old = find_entry(change.before, entry)
+            if added_prose(old, entry):
+                news.append((entry, ""))
+            elif old is None:
+                # Landed as a bare heading, its prose still to come: the title stands in.
+                news.append((entry, change.title))
+        if news:
+            described.extend(news)
         elif change.title:
-            bullets.append((touched[0].title if touched else "", change.title))
+            named = touched and ranked[0] in touched[0].slugs
+            bullets.append((touched[0].title if named else "", change.title))
 
     sections = []
     if changes:
         base, final = changes[0].before, changes[-1].after
         seen = []
         # Read the text off the final state: a later change may have reworded it again.
-        for entry in (find_entry(final, e) for e in described):
+        for found, title in described:
+            entry = find_entry(final, found)
             if entry is None or entry in seen:
                 continue
             seen.append(entry)
             old = find_entry(base, entry)
-            text = added_prose(old, entry)
+            text = added_prose(old, entry) or title
             if text:
                 is_new = old is None or not old.prose
                 sections.append((is_new, to_html(entry.title), to_html(text)))
         sections.sort(key=lambda s: not s[0])
 
-    # Over the limit, the prose goes first, last section up, then the oldest bullets.
+    # Over the limit: old bullets, then the prose from the last section up, then the rest.
     with_text, shown = len(sections), len(bullets)
     while True:
         notes = render(sections, with_text, bullets[len(bullets) - shown:], len(bullets) - shown)
         if visible_length(notes) <= limit or not (with_text or shown):
             return notes
-        if with_text:
+        if with_text and shown <= KEEP_BULLETS:
             with_text -= 1
         else:
             shown -= 1
