@@ -1230,6 +1230,18 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val memoShowOnline =
+        addConfig(
+            "MemoShowOnline",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val memoShowUnread =
+        addConfig(
+            "MemoShowUnread",
+            ConfigItem.configTypeBool,
+            true
+        )
     val textMemoSignature =
         addConfig(
             "TextMemoSignature",
