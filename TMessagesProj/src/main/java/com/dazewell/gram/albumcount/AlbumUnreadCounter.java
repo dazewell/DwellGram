@@ -216,6 +216,8 @@ public final class AlbumUnreadCounter {
 
     private void redraw() {
         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE);
+        // The topic list and tabs only listen for this one. Separate, because the chat list skips its update when this bit is set
+        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_SELECT_DIALOG);
     }
 
     public static void onSettingChanged() {
