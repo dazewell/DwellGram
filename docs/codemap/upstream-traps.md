@@ -3494,7 +3494,7 @@ what a recycled cell last had: the number floated in from the left edge. The pin
 `MessagesController` queues `updateDialogsWithReadMessages()` (`MessagesController.java:19777`) ahead of
 `markMessagesAsRead()` (`:19779`). So when the new count goes out through `processDialogsUpdateRead()`, the rows in
 `messages_v2` still have an unread `read_state`, and a query on `read_state` alone counts messages already read.
-`dialogs.inbox_max` is written in between, at `MessagesStorage.java:7847`, so also require `mid > inbox_max`. A read on
+`dialogs.inbox_max` is written in between, at `MessagesStorage.java:7859`, so also require `mid > inbox_max`. A read on
 this phone doesn't have the gap: `processPendingRead()` updates the rows first.
 
 *(Established 2026-12-12, `#album-unread-count`.)*
