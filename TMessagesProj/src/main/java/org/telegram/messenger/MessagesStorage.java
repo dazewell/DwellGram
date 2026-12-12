@@ -409,6 +409,8 @@ public class MessagesStorage extends BaseController {
             // Asserting it here instead of in a migration keeps existing installs and rebuilt databases covered
             // without touching LAST_DB_VERSION.
             com.dazewell.gram.personalreplies.PersonalRepliesStorage.ensureIndex(database);
+            // NagramX: starts listening now, as a reply announced before the first private chat opens can still be missing from the counts read for it
+            com.dazewell.gram.personalreplies.PersonalRepliesController.getInstance(currentAccount);
         } catch (Exception e) {
             FileLog.e(e);
             if (openTries < 3 && e.getMessage() != null && e.getMessage().contains("malformed")) {
