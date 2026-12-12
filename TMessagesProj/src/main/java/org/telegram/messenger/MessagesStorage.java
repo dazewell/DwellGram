@@ -17138,8 +17138,9 @@ public class MessagesStorage extends BaseController {
 
     // put messages in data base while load history
     public void putMessages(TLRPC.messages_Messages messages, long dialogId, int load_type, int max_id, boolean createDialog, int mode, long threadMessageId) {
-        if (mode == 0) {
-            // NagramX: replies in server history are never announced, so their private reply counts are raised here
+        if (mode == 0 && load_type != -2) {
+            // NagramX: replies in server history are never announced, so their private reply counts are raised here. -2 only updates
+            // messages already stored, so one that is not must not count
             com.dazewell.gram.personalreplies.PersonalRepliesController.onHistoryStored(currentAccount, dialogId, messages.messages);
         }
         storageQueue.postRunnable(() -> {
