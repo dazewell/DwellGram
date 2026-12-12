@@ -1959,7 +1959,7 @@ public class SharedConfig {
     }
 
     public static boolean isUsingCamera2(int currentAccount) {
-        // NagramX: the debug menu and Round Video must agree, including before the first local choice.
+        // NagramX: the debug menu and Video Messages must agree, including before the first local choice.
         return com.dazewell.gram.videonote.RoundVideoEncoding.camera2Enabled(currentAccount);
     }
 

@@ -1053,7 +1053,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 break;
             }
             case 24: {
-                presentFragment(new RoundVideoSettingsActivity());
+                // NagramX: share the same video message controls as N-Settings.
+                var settings = new com.dazewell.gram.videonote.VideoMessagesSettingsActivity();
+                settings.setCurrentAccount(currentAccount);
+                presentFragment(settings);
                 break;
             }
             case 26: {

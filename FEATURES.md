@@ -355,21 +355,21 @@ When camera mode is set to Ask, the camera choice popup has an External Micropho
 
 ### Infinite video message <!-- #infinite-video -->
 
-*Infinite Recording* stitches 60-second round video message segments end to end instead of stopping at the usual cap. Toggle it from the camera overlay while recording — off by default, and unavailable during slow mode, paid messages, secret chats, or view-once. N-Settings → Chat → Camera → *Infinite Recording cap* sets how long it can run before it stops itself: 10 (default), 15, 20, 30, 60 minutes, or Unlimited.
+*Infinite Recording* stitches 60-second round video message segments end to end instead of stopping at the usual cap. Toggle it from the camera overlay while recording — off by default, and unavailable during slow mode, paid messages, secret chats, or view-once. N-Settings → Chat → Camera → Video Messages → *Infinite Recording cap* sets how long it can run before it stops itself: 10 (default), 15, 20, 30, 60 minutes, or Unlimited.
 
 ### Spoiler video messages <!-- #spoiler-video-messages -->
 
-A Spoiler button sits beside flash in the round video recorder, and in the Video Memo pill. Turn it on while recording or in the preview, and the take goes out as a square video hidden until tapped. Every new recording starts with it off, and it can't be combined with Infinite Recording or view-once. N-Settings → Chat → Camera → *Spoiler video messages*, on by default.
+A Spoiler button sits beside flash in the round video recorder, and in the Video Memo pill. Turn it on while recording or in the preview, and the take goes out as a square video hidden until tapped. Every new recording starts with it off, and it can't be combined with Infinite Recording or view-once. N-Settings → Chat → Camera → Video Messages → *Show spoiler button*, on by default.
 
 ### Warning before a round video message hits its limit <!-- #video-limit-warning -->
 
-Round video recordings warn you before they end. Configured via N-Settings → Chat → Camera, you get a light warning buzz 5 seconds before the cutoff, and a medium cutoff buzz when it actually lands.
+Round video recordings warn you before they end. Configured via N-Settings → Chat → Camera → Video Messages, you get a light warning buzz 5 seconds before the cutoff, and a medium cutoff buzz when it actually lands.
 
-### Round video settings <!-- #round-video-unify -->
+### Video Messages settings <!-- #round-video-unify -->
 
 ### Smoother video message zoom <!-- #video-zoom -->
 
-The round video camera has zoom stops under the circle, with the selected stop inset inside the strip. Tap one to jump, or hold and slide to fine-tune on a ruler. The flip button sits above the view-once button. Turn on N-Settings → Chat → Camera → Round Video → *Use Camera2* (off by default) to use supported rear lenses.
+The round video camera has zoom stops under the circle, with the selected stop inset inside the strip. Tap one to jump, or hold and slide to fine-tune on a ruler. The flip button sits above the view-once button. Turn on N-Settings → Chat → Camera → Video Messages → *Use Camera2* (off by default) to use supported rear lenses.
 
 ### Front flash brightness for video messages <!-- #front-flash-brightness -->
 
@@ -391,7 +391,7 @@ The camera flip, zoom, flash and infinite recording controls in the video messag
 
 ### Video message gestures <!-- #video-hold-send -->
 
-While a round video records hands-free or waits paused in its preview, tap it to pause or resume, or hold it until it buzzes and let go to send. Slide off to back out. While recording, swipe up or down to zoom and left or right to flip cameras. The hint above it shrinks after a few sends. N-Settings → Chat → Camera → *Video Message Gestures*, on by default.
+Tap a hands-free video message to pause or resume. Hold until it buzzes and release to send, or slide off to cancel. Swipe vertically to zoom or horizontally to switch cameras. N-Settings → Chat → Camera → Video Messages → *Recording gestures*, on by default.
 
 ### Compact video message recording <!-- #compact-video-recording --> <!-- #compact-video-resize --> <!-- #compact-video-position -->
 

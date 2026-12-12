@@ -10,7 +10,7 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.dazewell.gram.videonote.RoundVideoEncoding;
+import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.utils.settings.SharedSettings;
@@ -45,10 +45,14 @@ public class RoundVideoSettingsActivity extends BaseFragment {
     private static final int ROW_COMPOSITION_HEADER = 7;
     private static final int ROW_COMPOSITION = 8;
     private static final int ROW_COMPOSITION_INFO = 9;
-    // NagramX: the shared recorder has a fixed frame rate and no v2 composition mode.
-    private static final int[] ROWS = {ROW_GENERAL_HEADER, ROW_ENABLED, ROW_OUTPUT_RESOLUTION,
-            ROW_CAMERA_RESOLUTION, ROW_BITRATE, ROW_GENERAL_INFO};
-    private static final int[] BITRATES = RoundVideoEncoding.bitrates();
+    private static final int ROW_COUNT = BuildConfig.DEBUG ? 10 : 7;
+
+    private static final int[] BITRATES = {
+            750_000,
+            1_000_000,
+            1_200_000,
+            2_000_000
+    };
 
     private RecyclerListView listView;
     private ListAdapter adapter;
@@ -81,7 +85,7 @@ public class RoundVideoSettingsActivity extends BaseFragment {
         listView.setLayoutManager(new LinearLayoutManager(context));
         listView.setVerticalScrollBarEnabled(false);
         listView.setAdapter(adapter = new ListAdapter(context));
-        listView.setOnItemClickListener((view, position) -> onRowClicked(ROWS[position]));
+        listView.setOnItemClickListener((view, position) -> onRowClicked(position));
         frameLayout.addView(listView, LayoutHelper.createFrame(
                 LayoutHelper.MATCH_PARENT,
                 LayoutHelper.MATCH_PARENT
@@ -102,7 +106,7 @@ public class RoundVideoSettingsActivity extends BaseFragment {
 
     private void onRowClicked(int position) {
         if (position == ROW_ENABLED) {
-            org.telegram.messenger.SharedConfig.toggleUseCamera2(currentAccount);
+            SharedSettings.roundVideoCamera2Enabled.set(!InstantCameraViewBase.isCamera2Enabled(currentAccount));
             adapter.notifyDataSetChanged();
             return;
         }
@@ -139,7 +143,7 @@ public class RoundVideoSettingsActivity extends BaseFragment {
             );
         } else if (position == ROW_BITRATE) {
             CharSequence[] labels = new CharSequence[BITRATES.length];
-            for (int i = 0; i < BITRATES.length; i++) {
+            for (int i = 0; i < (BITRATES.length - (BuildConfig.DEBUG ? 0 : 1)); i++) {
                 labels[i] = formatBitrate(BITRATES[i]);
             }
             showChoice(
@@ -195,14 +199,12 @@ public class RoundVideoSettingsActivity extends BaseFragment {
 
         @Override
         public int getItemCount() {
-            return ROWS.length;
+            return ROW_COUNT;
         }
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
-            int index = holder.getAdapterPosition();
-            if (index == RecyclerView.NO_POSITION) return false;
-            int position = ROWS[index];
+            int position = holder.getAdapterPosition();
             if (position == ROW_ENABLED) {
                 return true;
             }
@@ -239,8 +241,7 @@ public class RoundVideoSettingsActivity extends BaseFragment {
         }
 
         @Override
-        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int index) {
-            int position = ROWS[index];
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             boolean enabled = InstantCameraViewBase.isCamera2Enabled(currentAccount);
             if (holder.getItemViewType() == TYPE_HEADER) {
                 HeaderCell cell = (HeaderCell) holder.itemView;
@@ -269,13 +270,13 @@ public class RoundVideoSettingsActivity extends BaseFragment {
                 if (position == ROW_OUTPUT_RESOLUTION) {
                     cell.setTextAndValue(
                             LocaleController.getString(R.string.RoundVideoOutputResolution),
-                            RoundVideoEncoding.outputResolution().getSize() + "p",
+                            SharedSettings.roundVideoOutputResolution.get().getSize() + "p",
                             true
                     );
                 } else if (position == ROW_CAMERA_RESOLUTION) {
                     cell.setTextAndValue(
                             LocaleController.getString(R.string.RoundVideoCameraResolution),
-                            cameraResolutionLabel(RoundVideoEncoding.cameraResolution()),
+                            cameraResolutionLabel(SharedSettings.roundVideoCameraResolution.get()),
                             true
                     );
                 } else if (position == ROW_FRAME_RATE) {
@@ -287,21 +288,20 @@ public class RoundVideoSettingsActivity extends BaseFragment {
                 } else {
                     cell.setTextAndValue(
                             LocaleController.getString(R.string.RoundVideoBitrate),
-                            formatBitrate(RoundVideoEncoding.selectedBitrate()),
+                            formatBitrate(SharedSettings.roundVideoVideoBitrate.get()),
                             false
                     );
                 }
             } else {
                 TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                 cell.setText(position == ROW_GENERAL_INFO
-                        ? LocaleController.getString(R.string.VideoMessagesCamera2Notice)
+                        ? LocaleController.getString(R.string.RoundVideoGeneralInfo)
                         : LocaleController.getString(R.string.RoundVideoCompositionInfo));
             }
         }
 
         @Override
-        public int getItemViewType(int index) {
-            int position = ROWS[index];
+        public int getItemViewType(int position) {
             if (position == ROW_GENERAL_HEADER || position == ROW_COMPOSITION_HEADER) {
                 return TYPE_HEADER;
             }

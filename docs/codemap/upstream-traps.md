@@ -2349,8 +2349,10 @@ for the glass pill.
 Chats and story replies both use the same factory (`ChatActivity.java:12819`,
 `PeerStoriesView.java:7872`, `InstantCameraViewBase.java:73`). Camera2 now
 selects the API inside that recorder. The view freezes its settings at
-construction (`InstantCameraView.java:463-464`). Round Video lives under
-N-Settings → Chat → Camera (`NekoChatSettingsActivity.java:178-181`).
+construction (`InstantCameraView.java:463-464`). Video Messages lives under
+N-Settings → Chat → Camera (`NekoChatSettingsActivity.java:170-173`).
+Its rows keep the chat link prefix. `SettingsHelper.java:62-65` routes their
+keys to the child page so existing links and pins keep working.
 
 The shared choice takes precedence. When unset, the old debug override wins,
 then the old N-Settings opt-in or the account’s cached server preference

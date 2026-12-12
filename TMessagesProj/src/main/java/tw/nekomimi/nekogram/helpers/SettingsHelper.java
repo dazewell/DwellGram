@@ -18,6 +18,7 @@ import java.util.Map;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.settings.BaseNekoXSettingsActivity;
 import tw.nekomimi.nekogram.settings.NekoAboutActivity;
+import com.dazewell.gram.videonote.VideoMessagesSettingsActivity;
 import tw.nekomimi.nekogram.settings.NekoChatSettingsActivity;
 import tw.nekomimi.nekogram.settings.NekoEmojiSettingsActivity;
 import tw.nekomimi.nekogram.settings.NekoExperimentalSettingsActivity;
@@ -57,7 +58,11 @@ public class SettingsHelper {
                 case "chat":
                 case "chats":
                 case "c":
-                    fragment = nekox_fragment = new NekoChatSettingsActivity();
+                    // Keep chat links and pins for rows now grouped under Video Messages.
+                    if ("RoundVideoSettings".equals(row)) row = "VideoMessagesSettings";
+                    var video = TextUtils.isEmpty(row) || TextUtils.isDigitsOnly(row) ? null : new VideoMessagesSettingsActivity();
+                    fragment = nekox_fragment = video != null && video.getRowMapReverse().containsValue(row)
+                            ? video : new NekoChatSettingsActivity();
                     break;
                 case "experimental":
                 case "e":
@@ -126,6 +131,7 @@ public class SettingsHelper {
         fragments.add(new NekoGeneralSettingsActivity());
         fragments.add(new com.dazewell.gram.ui.InterfaceStyleActivity());
         fragments.add(new NekoChatSettingsActivity());
+        fragments.add(new VideoMessagesSettingsActivity());
         fragments.add(new NekoExperimentalSettingsActivity());
         fragments.add(new NekoTranslatorSettingsActivity());
         fragments.add(new com.dazewell.gram.shortcuts.LauncherShortcutsActivity());
