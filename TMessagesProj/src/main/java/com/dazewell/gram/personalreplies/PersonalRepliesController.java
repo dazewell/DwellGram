@@ -17,69 +17,46 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 
 import xyz.nextalone.nagram.NaConfig;
 
 /**
- * Keeps the locally derived reply counts for the private chat currently being
- * looked at, one instance per account.
+ * Keeps the locally derived reply counts for the private chats looked at
+ * lately, one instance per account.
  *
- * <p>Counts are pulled lazily: a cell asks for one, and an id nobody has
- * answered for yet goes into a pending set that gets resolved in a single
- * coalesced query. That way the work follows what is actually on screen, with
- * no page-load hooks and nothing scanning a whole chat.
+ * <p>A page of history read from the local database brings its counts along
+ * (see {@link #preload}), so its messages are first drawn with the right number.
+ * Everything else is pulled lazily: a cell asks for a count, and an id nobody
+ * has answered for yet goes into a pending set that gets resolved in a single
+ * coalesced query.
  *
- * <p>The cache only ever holds the last dialog asked about, so it stays small.
- * A reply to an id already in the cache bumps that one count in place; the
- * whole per-dialog cache is only ever dropped for a change no single bump can
- * repair (a delete, a history clear, or switching to a different dialog).
+ * <p>A shown count never drops to zero just to be read again. A reply to an id
+ * already in the cache bumps that one count in place; a change no single bump
+ * can repair (a delete, a history clear) only marks the counts stale, and the
+ * old value stays up until the new one is known.
+ *
+ * <p>Everything but the storage reads runs on the main thread.
  */
 public final class PersonalRepliesController implements NotificationCenter.NotificationCenterDelegate {
 
-    /** Guard against a very long scrollback filling the cache. */
-    private static final int CACHE_LIMIT = 3000;
+    /** Guard against a very long scrollback filling a dialog's cache. */
+    private static final int CACHE_LIMIT = 20000;
+    /** Chats kept at once. Two can be on screen together during a transition. */
+    private static final int DIALOG_LIMIT = 8;
+    /** Replies remembered per dialog for {@link DialogCounts#settle}. */
+    private static final int RECENT_LIMIT = 256;
+    /** A history page with more reply rows than this is left to the lazy path, so it can't hold up the chat. */
+    private static final int PRELOAD_ROW_LIMIT = 500;
 
     private static final PersonalRepliesController[] instances = new PersonalRepliesController[UserConfig.MAX_ACCOUNT_COUNT];
 
     private final int currentAccount;
-    private final SparseIntArray counts = new SparseIntArray();
-    private final SparseIntArray pending = new SparseIntArray();
-    /**
-     * Exact set of child ids already reflected in the matching entry of
-     * {@link #counts}, keyed by parent id: either applied directly by
-     * {@link #increment}, or folded in by {@link #runRequest} when a reply
-     * arrived while that parent's query was in flight. Checking exact
-     * membership rather than a highest-seen id is what lets two distinct
-     * replies be told apart from one reply announced twice, regardless of
-     * which order their ids arrive in: {@code messageReceivedByServer} posts
-     * twice for the same send, but two different outgoing replies can also
-     * acknowledge out of id order, and neither case can be answered by
-     * comparing against a maximum.
-     */
-    private final SparseArray<ArrayList<Integer>> appliedChildIds = new SparseArray<>();
-    /** Ids of the query currently on the storage queue, or null when nothing is outstanding. */
-    private ArrayList<Integer> inFlightIds;
-    /**
-     * Exact child ids of replies that landed for a parent in
-     * {@link #inFlightIds} while its query was still running, reconciled in
-     * {@link #runRequest} against the exact set of child ids that query
-     * itself scanned - not against a maximum, and not by discarding the
-     * query's result outright. Either of those breaks depending on which
-     * side of a race wins: a producer can enqueue the write for one of these
-     * ids before or after the query actually runs on the storage queue
-     * (confirmed on {@code TL_updateShortMessage}, which posts the UI
-     * notification before queuing its own write), so there is no ordering
-     * this class can rely on to say whether the query already saw a given
-     * id. Set membership sidesteps the question entirely: an id the query's
-     * own result already contains is not added again, and one it does not
-     * contain is - correct regardless of which thread got there first, and
-     * every completed query commits a value instead of ever being thrown
-     * away, so a run of replies to one busy parent can't stall its count
-     * indefinitely.
-     */
-    private final SparseArray<ArrayList<Integer>> inFlightChildIds = new SparseArray<>();
-    private long cachedDialogId;
-    private boolean requestScheduled;
+    /** Most recently used last. */
+    private final ArrayList<DialogCounts> dialogs = new ArrayList<>();
+    /** Bumped by every invalidate, so a preload that read the database before it can tell. */
+    private volatile int invalidations;
 
     private PersonalRepliesController(int account) {
         currentAccount = account;
@@ -135,7 +112,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         if (!isEligibleDialog(account, dialogId)) {
             return 0;
         }
-        return getInstance(account).count(dialogId, message.getId());
+        return getInstance(account).dialog(dialogId).count(message.getId());
     }
 
     /**
@@ -150,7 +127,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         if (!isEligibleDialog(account, dialogId)) {
             return false;
         }
-        return getInstance(account).count(dialogId, message.getId()) > 0
+        return getInstance(account).dialog(dialogId).count(message.getId()) > 0
                 || PersonalRepliesStorage.isReplyInDialog(message.messageOwner, dialogId);
     }
 
@@ -193,207 +170,234 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         return Math.min(total, PersonalRepliesStorage.THREAD_LIMIT);
     }
 
-    private int count(long dialogId, int messageId) {
-        if (dialogId != cachedDialogId) {
-            cachedDialogId = dialogId;
-            counts.clear();
-            pending.clear();
-            appliedChildIds.clear();
-            inFlightIds = null;
-            inFlightChildIds.clear();
+    private DialogCounts find(long dialogId) {
+        for (int i = dialogs.size() - 1; i >= 0; i--) {
+            if (dialogs.get(i).dialogId == dialogId) {
+                return dialogs.get(i);
+            }
         }
-        int index = counts.indexOfKey(messageId);
-        if (index >= 0) {
-            return counts.valueAt(index);
+        return null;
+    }
+
+    private DialogCounts dialog(long dialogId) {
+        DialogCounts dialog = find(dialogId);
+        if (dialog == null) {
+            dialog = new DialogCounts(dialogId);
+            if (dialogs.size() >= DIALOG_LIMIT) {
+                dialogs.remove(0).inFlightIds = null;
+            }
+            dialogs.add(dialog);
+        } else if (dialogs.get(dialogs.size() - 1) != dialog) {
+            dialogs.remove(dialog);
+            dialogs.add(dialog);
         }
-        if (pending.indexOfKey(messageId) < 0) {
-            pending.put(messageId, 1);
-            scheduleRequest();
-        }
-        return 0;
+        return dialog;
     }
 
     /**
-     * Bumps one cached count in place instead of clearing the whole dialog's
-     * cache, so a new reply landing doesn't blank every visible glyph while it
-     * is re-derived. Only ever touches an id already answered for: an absent
-     * id is left for the ordinary lazy-load path in {@link #count} to pick up.
+     * Counts the replies to a page of history as it's read, on the storage queue,
+     * so the counts reach the main thread ahead of the messages themselves.
      */
-    private void increment(long dialogId, int parentId, int childId) {
-        if (dialogId != cachedDialogId || parentId <= 0 || childId <= 0) {
+    public static void preload(int account, long dialogId, ArrayList<TLRPC.Message> messages) {
+        if (messages.isEmpty() || !isEligibleDialog(account, dialogId)) {
             return;
         }
-        if (inFlightIds != null && inFlightIds.contains(parentId)) {
-            // the query for this parent is already on the storage queue and may or may not
-            // already reflect this exact reply, depending on which side of the race won (see
-            // runRequest and inFlightChildIds); record the exact id here rather than guess, so
-            // its completion can tell "the query already had this one" apart from "genuinely
-            // missed it" by set membership instead of by ordering
-            ArrayList<Integer> arrived = inFlightChildIds.get(parentId);
-            if (arrived == null) {
-                arrived = new ArrayList<>();
-                inFlightChildIds.put(parentId, arrived);
+        ArrayList<Integer> ids = new ArrayList<>(messages.size());
+        for (int i = 0, size = messages.size(); i < size; i++) {
+            if (messages.get(i).id > 0) {
+                ids.add(messages.get(i).id);
             }
-            if (arrived.size() < PersonalRepliesStorage.THREAD_LIMIT && !arrived.contains(childId)) {
-                arrived.add(childId);
+        }
+        PersonalRepliesController controller = getInstance(account);
+        int invalidations = controller.invalidations;
+        SparseIntArray found = new SparseIntArray();
+        SparseArray<ArrayList<Integer>> foundChildIds = new SparseArray<>();
+        if (!PersonalRepliesStorage.countReplies(account, dialogId, ids, found, foundChildIds, PRELOAD_ROW_LIMIT)) {
+            return;
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            if (invalidations == controller.invalidations) {
+                controller.dialog(dialogId).settle(ids, found, foundChildIds);
             }
-            return;
-        }
-        int index = counts.indexOfKey(parentId);
-        if (index < 0) {
-            return;
-        }
-        int current = counts.valueAt(index);
-        if (current >= PersonalRepliesStorage.THREAD_LIMIT) {
-            // already clamped for display; nothing left to apply, and once a parent's count can
-            // never rise again there is no point remembering any more ids against it - otherwise
-            // an active thread that outlives THREAD_LIMIT would grow appliedChildIds forever
-            return;
-        }
-        ArrayList<Integer> applied = appliedChildIds.get(parentId);
-        if (applied != null && applied.contains(childId)) {
-            // this exact reply already bumped the cached value once; this is what keeps
-            // messageReceivedByServer's double post per send (see didReceivedNotification) from
-            // counting the same reply twice, and does so regardless of what other child ids have
-            // or haven't been applied since, unlike a highest-seen-id comparison
-            return;
-        }
-        if (applied == null) {
-            applied = new ArrayList<>();
-            appliedChildIds.put(parentId, applied);
-        }
-        applied.add(childId);
-        counts.put(parentId, current + 1);
-        NotificationCenter.getInstance(currentAccount)
-                .postNotificationName(NotificationCenter.personalRepliesCountsUpdated, dialogId);
-    }
-
-    private void scheduleRequest() {
-        // a query already on the storage queue owns inFlightIds/inFlightChildIds until its
-        // continuation runs; starting a second one here would let it clobber both, dropping
-        // whatever the first query's in-flight replies were tracking (see runRequest's retrigger
-        // below)
-        if (requestScheduled || inFlightIds != null) {
-            return;
-        }
-        requestScheduled = true;
-        // let the rest of the pass queue its ids before going to disk, so one
-        // screenful of cells costs one query rather than one query per cell
-        AndroidUtilities.runOnUIThread(this::runRequest);
-    }
-
-    private void runRequest() {
-        requestScheduled = false;
-        if (pending.size() == 0) {
-            return;
-        }
-        final long dialogId = cachedDialogId;
-        final ArrayList<Integer> ids = new ArrayList<>(pending.size());
-        for (int i = 0; i < pending.size(); i++) {
-            ids.add(pending.keyAt(i));
-        }
-        pending.clear();
-        inFlightIds = ids;
-        inFlightChildIds.clear();
-        MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable(() -> {
-            SparseIntArray found = new SparseIntArray();
-            SparseArray<ArrayList<Integer>> foundChildIds = new SparseArray<>();
-            PersonalRepliesStorage.countReplies(currentAccount, dialogId, ids, found, foundChildIds);
-            AndroidUtilities.runOnUIThread(() -> {
-                // a dialog switch or an invalidate() supersedes an outstanding query by nulling
-                // inFlightIds without waiting for it (see count() and invalidate()), so a newer
-                // request, or nothing at all, can already own this state by the time this runs; a
-                // stale completion must not touch state that belongs to whatever superseded it -
-                // including inFlightChildIds, which a newer request may already be populating
-                if (inFlightIds != ids) {
-                    return;
-                }
-                inFlightIds = null;
-                if (dialogId == cachedDialogId) {
-                    if (counts.size() > CACHE_LIMIT) {
-                        counts.clear();
-                        appliedChildIds.clear();
-                    }
-                    boolean changed = false;
-                    for (int i = 0; i < ids.size(); i++) {
-                        int id = ids.get(i);
-                        int value = found.get(id, 0);
-                        ArrayList<Integer> queried = foundChildIds.get(id);
-                        ArrayList<Integer> arrived = inFlightChildIds.get(id);
-                        if (arrived != null) {
-                            for (int j = 0, size = arrived.size(); j < size; j++) {
-                                int childId = arrived.get(j);
-                                // an id the query's own result already scanned must not be added
-                                // a second time; one it doesn't contain genuinely wasn't seen and
-                                // is added - membership decides this, not which side of the
-                                // storage queue the write actually landed on relative to the query
-                                if (queried == null || !queried.contains(childId)) {
-                                    value++;
-                                }
-                            }
-                        }
-                        value = Math.min(PersonalRepliesStorage.THREAD_LIMIT, value);
-                        if (value < PersonalRepliesStorage.THREAD_LIMIT) {
-                            // seed appliedChildIds with every id this value is actually built
-                            // from - both what the query itself counted and whatever arrived
-                            // during its flight - so a later duplicate announcement for any of
-                            // them (not just the ones that happened to arrive while this query
-                            // was outstanding) lands on increment()'s ordinary cached-path check
-                            // instead of bumping the same reply twice; skipped once the value is
-                            // already capped, since increment() blocks on the cap before ever
-                            // consulting this set
-                            ArrayList<Integer> applied = appliedChildIds.get(id);
-                            if (queried != null) {
-                                for (int k = 0, size = queried.size(); k < size; k++) {
-                                    int childId = queried.get(k);
-                                    if (applied == null) {
-                                        applied = new ArrayList<>();
-                                        appliedChildIds.put(id, applied);
-                                    }
-                                    if (!applied.contains(childId)) {
-                                        applied.add(childId);
-                                    }
-                                }
-                            }
-                            if (arrived != null) {
-                                for (int j = 0, size = arrived.size(); j < size; j++) {
-                                    int childId = arrived.get(j);
-                                    if (applied == null) {
-                                        applied = new ArrayList<>();
-                                        appliedChildIds.put(id, applied);
-                                    }
-                                    if (!applied.contains(childId)) {
-                                        applied.add(childId);
-                                    }
-                                }
-                            }
-                        }
-                        if (counts.get(id, -1) != value) {
-                            changed = true;
-                        }
-                        counts.put(id, value);
-                        // count() doesn't know an id is already in flight, so a rebind that
-                        // happened while this query was outstanding can have queued it right back
-                        // into pending even though it's the exact id this completion just settled;
-                        // drop it here or a redundant follow-up query for it would run next and
-                        // unconditionally overwrite the value just reconciled above with a stale one
-                        pending.delete(id);
-                    }
-                    if (changed) {
-                        NotificationCenter.getInstance(currentAccount)
-                                .postNotificationName(NotificationCenter.personalRepliesCountsUpdated, dialogId);
-                    }
-                }
-                inFlightChildIds.clear();
-                // anything still pending here is a genuinely new id: one requested for the first
-                // time while this query was outstanding, since every id this query resolved was
-                // just removed above. scheduleRequest bailed on it earlier (inFlightIds != null),
-                // so start its request now
-                if (pending.size() > 0) {
-                    scheduleRequest();
-                }
-            });
         });
+    }
+
+    /** The counts of one chat. */
+    private final class DialogCounts {
+
+        final long dialogId;
+        private final SparseIntArray counts = new SparseIntArray();
+        /** Ids in {@link #counts} whose value has to be read again, though it's still the one to show. */
+        private final SparseIntArray stale = new SparseIntArray();
+        private final SparseIntArray pending = new SparseIntArray();
+        /**
+         * Exact set of child ids already reflected in the matching entry of
+         * {@link #counts}, keyed by parent id. {@code messageReceivedByServer}
+         * posts twice for the same send, while two different outgoing replies can
+         * be acknowledged out of id order, so only exact membership tells one
+         * reply announced twice from two replies; a highest-seen id can't.
+         */
+        private final SparseArray<ArrayList<Integer>> appliedChildIds = new SparseArray<>();
+        /**
+         * The latest replies announced here, parent id in the high half and child
+         * id in the low one. A reply is announced before its database write is
+         * even queued (see {@code TL_updateShortMessage}), so a query can miss one
+         * whichever of the two came first. {@link #settle} adds those it didn't
+         * see, by membership and not by any assumed order.
+         */
+        private final LinkedHashSet<Long> recentReplies = new LinkedHashSet<>();
+        /** Ids of the query currently on the storage queue, or null when nothing is outstanding. */
+        ArrayList<Integer> inFlightIds;
+        private boolean requestScheduled;
+
+        DialogCounts(long dialogId) {
+            this.dialogId = dialogId;
+        }
+
+        int count(int messageId) {
+            int index = counts.indexOfKey(messageId);
+            if ((index < 0 || stale.indexOfKey(messageId) >= 0) && pending.indexOfKey(messageId) < 0
+                    && (inFlightIds == null || !inFlightIds.contains(messageId))) {
+                pending.put(messageId, 1);
+                scheduleRequest();
+            }
+            return index >= 0 ? counts.valueAt(index) : 0;
+        }
+
+        /**
+         * Bumps one cached count in place. An id not answered for yet is left for
+         * the query that will answer it, which picks the reply up from
+         * {@link #recentReplies} if it has to.
+         */
+        void increment(int parentId, int childId) {
+            if (parentId <= 0 || childId <= 0) {
+                return;
+            }
+            if (recentReplies.add((long) parentId << 32 | childId) && recentReplies.size() > RECENT_LIMIT) {
+                Iterator<Long> oldest = recentReplies.iterator();
+                oldest.next();
+                oldest.remove();
+            }
+            int index = counts.indexOfKey(parentId);
+            if (index < 0 || counts.valueAt(index) >= PersonalRepliesStorage.THREAD_LIMIT) {
+                // a capped count can't rise any more, so there is no point remembering ids against it
+                return;
+            }
+            ArrayList<Integer> applied = appliedChildIds.get(parentId);
+            if (applied == null) {
+                applied = new ArrayList<>();
+                appliedChildIds.put(parentId, applied);
+            } else if (applied.contains(childId)) {
+                return;
+            }
+            applied.add(childId);
+            counts.put(parentId, counts.valueAt(index) + 1);
+            notifyChanged();
+        }
+
+        private void scheduleRequest() {
+            // a query already on the storage queue starts the next one itself once it's done
+            if (requestScheduled || inFlightIds != null) {
+                return;
+            }
+            requestScheduled = true;
+            // let the rest of the pass queue its ids before going to disk, so one
+            // screenful of cells costs one query rather than one query per cell
+            AndroidUtilities.runOnUIThread(this::runRequest);
+        }
+
+        private void runRequest() {
+            requestScheduled = false;
+            if (pending.size() == 0 || inFlightIds != null) {
+                return;
+            }
+            final ArrayList<Integer> ids = new ArrayList<>(pending.size());
+            for (int i = 0; i < pending.size(); i++) {
+                ids.add(pending.keyAt(i));
+            }
+            pending.clear();
+            inFlightIds = ids;
+            MessagesStorage.getInstance(currentAccount).getStorageQueue().postRunnable(() -> {
+                SparseIntArray found = new SparseIntArray();
+                SparseArray<ArrayList<Integer>> foundChildIds = new SparseArray<>();
+                PersonalRepliesStorage.countReplies(currentAccount, dialogId, ids, found, foundChildIds, PersonalRepliesStorage.CANDIDATE_LIMIT);
+                AndroidUtilities.runOnUIThread(() -> {
+                    // an invalidate or an eviction supersedes an outstanding query by dropping
+                    // inFlightIds without waiting for it, so a late result has to check it's still wanted
+                    if (inFlightIds != ids) {
+                        return;
+                    }
+                    settle(ids, found, foundChildIds);
+                    inFlightIds = null;
+                    if (pending.size() > 0) {
+                        scheduleRequest();
+                    }
+                });
+            });
+        }
+
+        /**
+         * Takes over what a query found for {@code ids}, plus any reply announced
+         * here that it didn't see yet. Only reports a change a cell can be showing.
+         */
+        private void settle(ArrayList<Integer> ids, SparseIntArray found, SparseArray<ArrayList<Integer>> foundChildIds) {
+            for (long reply : recentReplies) {
+                int parentId = (int) (reply >> 32);
+                int childId = (int) reply;
+                ArrayList<Integer> children = foundChildIds.get(parentId);
+                if (children == null) {
+                    children = new ArrayList<>();
+                    foundChildIds.put(parentId, children);
+                }
+                if (!children.contains(childId)) {
+                    children.add(childId);
+                    found.put(parentId, found.get(parentId) + 1);
+                }
+            }
+            if (counts.size() > CACHE_LIMIT) {
+                counts.clear();
+                stale.clear();
+                appliedChildIds.clear();
+            }
+            boolean changed = false;
+            for (int i = 0; i < ids.size(); i++) {
+                int id = ids.get(i);
+                int value = Math.min(PersonalRepliesStorage.THREAD_LIMIT, found.get(id));
+                // a cell that asked before the answer was known shows 0; an id nobody asked about isn't on screen
+                boolean asked = counts.indexOfKey(id) >= 0 || pending.indexOfKey(id) >= 0 || inFlightIds != null && inFlightIds.contains(id);
+                changed |= asked && counts.get(id) != value;
+                counts.put(id, value);
+                stale.delete(id);
+                pending.delete(id);
+                ArrayList<Integer> children = foundChildIds.get(id);
+                if (children != null && value < PersonalRepliesStorage.THREAD_LIMIT) {
+                    appliedChildIds.put(id, children);
+                } else {
+                    appliedChildIds.remove(id);
+                }
+            }
+            if (changed) {
+                notifyChanged();
+            }
+        }
+
+        /** Has every count read again on its next use, showing the old one until then. */
+        void invalidate() {
+            // an outstanding query may have read the database before the change, so it can't be let in
+            inFlightIds = null;
+            pending.clear();
+            recentReplies.clear();
+            for (int i = 0; i < counts.size(); i++) {
+                stale.put(counts.keyAt(i), 1);
+            }
+            // gets the visible cells to ask again
+            notifyChanged();
+        }
+
+        private void notifyChanged() {
+            NotificationCenter.getInstance(currentAccount)
+                    .postNotificationName(NotificationCenter.personalRepliesCountsUpdated, dialogId);
+        }
     }
 
     /**
@@ -432,26 +436,14 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         });
     }
 
-    /** Drops what we know so the next bind re-reads it. */
-    public void invalidate(long dialogId) {
-        if (cachedDialogId == 0 || dialogId != 0 && dialogId != cachedDialogId) {
-            return;
+    /** Marks what we know as outdated, for one dialog or, with 0, for all of them. */
+    private void invalidate(long dialogId) {
+        invalidations++;
+        for (DialogCounts dialog : new ArrayList<>(dialogs)) {
+            if (dialogId == 0 || dialogId == dialog.dialogId) {
+                dialog.invalidate();
+            }
         }
-        // a query can still be outstanding even when counts/pending are both empty (every id
-        // could be in flight); left alone, its result would land after this clear and repopulate
-        // pre-delete/pre-clear data (see runRequest's identity check), so it has to be superseded
-        // here rather than allowed to complete on its own
-        boolean hadOutstandingQuery = inFlightIds != null;
-        inFlightIds = null;
-        inFlightChildIds.clear();
-        if (counts.size() == 0 && pending.size() == 0 && !hadOutstandingQuery) {
-            return;
-        }
-        counts.clear();
-        pending.clear();
-        appliedChildIds.clear();
-        NotificationCenter.getInstance(currentAccount)
-                .postNotificationName(NotificationCenter.personalRepliesCountsUpdated, cachedDialogId);
     }
 
     @Override
@@ -470,7 +462,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
                 return;
             }
             // the payload names neither the message's dialog nor its parent, so there is nothing
-            // to increment against; drop the whole cache and let it refill
+            // to increment against; have everything read again
             invalidate(0);
         } else if (id == NotificationCenter.messageReceivedByServer) {
             onMessageAcked((Long) args[3], (TLRPC.Message) args[2], (Boolean) args[6]);
@@ -493,7 +485,8 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
      * here would produce a value the SQL-backed query can never reproduce.
      */
     private void onNewMessages(long dialogId, ArrayList<MessageObject> messages, boolean scheduled, int mode) {
-        if (scheduled || mode != 0 || messages == null || dialogId != cachedDialogId) {
+        DialogCounts dialog = find(dialogId);
+        if (scheduled || mode != 0 || messages == null || dialog == null) {
             return;
         }
         for (int i = 0, size = messages.size(); i < size; i++) {
@@ -505,7 +498,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
             if (PersonalRepliesStorage.isReplyInDialog(owner, dialogId)) {
                 // exact per-parent membership tracking in increment() doesn't care what order
                 // same-parent replies in this batch arrive in, unlike a highest-seen-id watermark
-                increment(dialogId, owner.reply_to.reply_to_msg_id, message.getId());
+                dialog.increment(owner.reply_to.reply_to_msg_id, message.getId());
             }
         }
     }
@@ -519,8 +512,8 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
      * the dialog in its fourth argument (see e.g. the send-completion
      * callbacks in {@code SendMessagesHelper}), so unlike {@code
      * messagesDeleted} there is always somewhere to increment against; a
-     * channel or secret-chat dialog id simply never matches
-     * {@link #cachedDialogId}, which only private chats ever populate.
+     * channel or secret-chat dialog id simply never has an entry in
+     * {@link #dialogs}, which only private chats ever populate.
      *
      * <p>Ordinary sends post this notification twice for the same message
      * (once right after the send call returns, again after the local database
@@ -528,7 +521,7 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
      * {@code TL_updateMessageID} update, handled in {@code
      * MessagesController#processUpdates}) posts it with a {@code null}
      * message object since it only has raw ids there, not the full message.
-     * Neither needs special-casing here: {@link #increment}'s own exact
+     * Neither needs special-casing here: {@link DialogCounts#increment}'s own exact
      * per-parent membership check absorbs the repeat post - and, unlike a
      * highest-seen-id comparison, also handles two distinct outgoing replies
      * to the same parent acknowledging out of id order - and a {@code null}
@@ -538,8 +531,9 @@ public final class PersonalRepliesController implements NotificationCenter.Notif
         if (scheduled || message == null || message.ayuDeleted || message.id <= 0 || MessageObject.isEphemeral(message)) {
             return;
         }
-        if (PersonalRepliesStorage.isReplyInDialog(message, dialogId)) {
-            increment(dialogId, message.reply_to.reply_to_msg_id, message.id);
+        DialogCounts dialog = find(dialogId);
+        if (dialog != null && PersonalRepliesStorage.isReplyInDialog(message, dialogId)) {
+            dialog.increment(message.reply_to.reply_to_msg_id, message.id);
         }
     }
 }

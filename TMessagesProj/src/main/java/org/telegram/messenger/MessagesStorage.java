@@ -10985,6 +10985,10 @@ public class MessagesStorage extends BaseController {
             };
         } else {*/
         int finalMessagesCount = scheduled ? res.messages.size() : messagesCount;
+        if (mode == 0) {
+            // NagramX: posts the reply counts of this page ahead of the page itself, so private chats draw them from the first frame
+            com.dazewell.gram.personalreplies.PersonalRepliesController.preload(currentAccount, dialogId, res.messages);
+        }
         return () -> getMessagesController().processLoadedMessages(res, finalMessagesCount, dialogId, mergeDialogId, countQueryFinal, maxIdOverrideFinal, offset_date, true, classGuid, minUnreadIdFinal, lastMessageIdFinal, countUnreadFinal, maxUnreadDateFinal, load_type, isEndFinal, mode, threadMessageId, loadIndex, queryFromServerFinal, mentionsUnreadFinal, processMessages, isTopic, loaderLogger);
         //}
     }

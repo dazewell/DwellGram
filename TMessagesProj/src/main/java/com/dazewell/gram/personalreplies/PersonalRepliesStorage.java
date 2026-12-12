@@ -38,7 +38,7 @@ public final class PersonalRepliesStorage {
     private static final String INDEX_NAME = "nax_thread_reply_idx_messages_v2";
 
     /** Ceiling on rows examined for one page of counts. */
-    private static final int CANDIDATE_LIMIT = 4000;
+    static final int CANDIDATE_LIMIT = 4000;
 
     /**
      * Ceiling on the direct replies counted for one message, and on the
@@ -98,21 +98,23 @@ public final class PersonalRepliesStorage {
      * highest-seen id can't answer that - only membership in the actual set
      * this pass scanned can.
      */
-    static void countReplies(int account, long dialogId, ArrayList<Integer> parentIds, SparseIntArray counts,
-                              SparseArray<ArrayList<Integer>> childIdsOut) {
+    static boolean countReplies(int account, long dialogId, ArrayList<Integer> parentIds, SparseIntArray counts,
+                              SparseArray<ArrayList<Integer>> childIdsOut, int rowLimit) {
         if (parentIds == null || parentIds.isEmpty()) {
-            return;
+            return false;
         }
         SQLiteDatabase database = MessagesStorage.getInstance(account).getDatabase();
         if (database == null) {
-            return;
+            return false;
         }
+        int rows = 0;
         SQLiteCursor cursor = null;
         try {
             cursor = database.queryFinalized(String.format(Locale.US,
                     "SELECT thread_reply_id, data, mid FROM messages_v2 WHERE uid = %d AND thread_reply_id IN (%s) ORDER BY thread_reply_id, mid LIMIT %d",
-                    dialogId, TextUtils.join(",", parentIds), CANDIDATE_LIMIT));
+                    dialogId, TextUtils.join(",", parentIds), rowLimit));
             while (cursor.next()) {
+                rows++;
                 int parentId = cursor.intValue(0);
                 if (parentId == 0) {
                     continue;
@@ -148,11 +150,13 @@ public final class PersonalRepliesStorage {
             }
         } catch (Throwable t) {
             FileLog.e(t);
+            return false;
         } finally {
             if (cursor != null) {
                 cursor.dispose();
             }
         }
+        return rows < rowLimit;
     }
 
     /** Columns every thread query reads, in the order {@link #readRow} expects them. */
