@@ -213,6 +213,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private Paint timerPaint;
     private Paint timerPaint2;
     public boolean isMonoForumTopicDialog;
+    public long monoForumDialogId; // NagramX: such a row's currentDialogId is the topic's peer, album counts are kept by the chat
     public boolean isSavedDialog;
     public boolean isSavedDialogCell;
     public DialogCellTags tags;
@@ -3536,7 +3537,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 drawPin = false;
             }
             if (forumTopic != null) {
-                unreadCount = com.dazewell.gram.albumcount.AlbumUnreadCounter.topicCount(currentAccount, currentDialogId, forumTopic); // NagramX
+                unreadCount = com.dazewell.gram.albumcount.AlbumUnreadCounter.topicCount(currentAccount, isMonoForumTopicDialog ? monoForumDialogId : currentDialogId, forumTopic); // NagramX
                 mentionCount = forumTopic.unread_mentions_count;
                 reactionMentionCount = forumTopic.unread_reactions_count;
                 pollVotesMentionCount = forumTopic.unread_poll_votes_count;

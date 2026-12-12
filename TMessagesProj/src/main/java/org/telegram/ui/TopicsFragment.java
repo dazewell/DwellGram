@@ -3044,6 +3044,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                     MessageObject messageObject = new MessageObject(currentAccount, tlMessage, false, false);
                     if (getMessagesController().isMonoForum(-chatId)) {
                         dialogCell.isMonoForumTopicDialog = true;
+                        dialogCell.monoForumDialogId = -chatId; // NagramX
                         dialogCell.drawAvatar = true;
                         dialogCell.forumTopic = topic;
 
