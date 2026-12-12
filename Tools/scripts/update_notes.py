@@ -189,16 +189,19 @@ def build_notes(changes: list, limit: int = MAX_LENGTH, summary: str = "") -> st
         if summary:
             return summary
 
-    # Over the limit: old bullets, then the prose from the last section up, then the rest.
-    with_text, shown = len(sections), len(bullets)
+    # Over the limit: old bullets, then the prose from the last section up, then the
+    # other bullets, then whole sections.
+    kept, with_text, shown = len(sections), len(sections), len(bullets)
     while True:
-        notes = render(sections, with_text, bullets[len(bullets) - shown:], len(bullets) - shown)
-        if visible_length(notes) <= limit or not (with_text or shown):
+        notes = render(sections[:kept], with_text, bullets[len(bullets) - shown:], len(bullets) - shown)
+        if visible_length(notes) <= limit or not (kept or shown):
             return notes
         if with_text and shown <= KEEP_BULLETS:
             with_text -= 1
-        else:
+        elif shown:
             shown -= 1
+        else:
+            kept -= 1
 
 
 def render(sections: list, with_text: int, bullets: list, hidden: int) -> str:

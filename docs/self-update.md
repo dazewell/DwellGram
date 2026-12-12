@@ -46,7 +46,8 @@ the model mostly describes the newest PR. They also stand in when there is no
 usable summary.
 
 Changes tagged only with internal tags (`#infra`, `#docs`, `#ci`…) are left out.
-If the notes can't be built or posted, the offer shows the APK caption instead.
+Each notes post starts with "What's new in this build"; pruning knows its own posts
+by that line. If the notes can't be built, or posted within a minute, the offer shows the APK caption instead.
 A phone that skipped builds sees the notes of the newest one only. Preview them
 from a full clone:
 

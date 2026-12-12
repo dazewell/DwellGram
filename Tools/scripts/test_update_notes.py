@@ -76,6 +76,13 @@ class UpdateNotesTests(unittest.TestCase):
         self.assertIn("…and ", notes)
         self.assertIn("A tab for <i>News</i>.", notes)
 
+    def test_headings_alone_stay_under_the_limit(self):
+        many = parse_features("".join(
+            f"### Feature {n} with a descriptive name here <!-- #f-{n} -->\n\nText.\n" for n in range(120)))
+        notes = build_notes([Change("t", [f"f-{n}" for n in range(120)], OLD, many)])
+        self.assertLessEqual(visible_length(notes), 4000)
+        self.assertIn("Feature 0 ", notes)
+
     def test_titles_lose_tag_and_pr_number(self):
         self.assertEqual(clean_title("round the age #seen-at (#723)\n\nbody"), "Round the age")
         self.assertEqual(clean_title("Merge pull request #7 from a/b\n\nadd x"), "Add x")

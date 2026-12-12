@@ -2,7 +2,7 @@ import json
 import os
 import re
 import contextlib
-from asyncio import sleep
+from asyncio import sleep, wait_for
 import html
 from pathlib import Path
 from sys import argv
@@ -12,6 +12,8 @@ from pyrogram import Client
 from pyrogram.enums import ParseMode
 from pyrogram.errors import FloodPremiumWait, FloodWait
 from pyrogram.types import InputMediaDocument
+
+from update_notes import visible_length
 
 api_id = os.environ.get("APP_ID")
 api_hash = os.environ.get("APP_HASH")
@@ -60,6 +62,13 @@ MAX_FLOOD_WAIT = 900
 # posts are deleted after each publish. Anything else in the channel, such as
 # the emoji catalog's posts, is never touched.
 KEEP_UPDATES = 3
+
+# First line of every notes post. It marks the post as ours for pruning, and keeps text
+# from FEATURES.md or the AI from ever reading as an update post, which starts with a tag.
+NOTES_HEADING = "What's new in this build"
+
+# The notes are optional, so a flood wait on them must not hold back the update itself.
+NOTES_SEND_TIMEOUT = 60
 
 def find_apk(artifact_path: Path, abi: str) -> Path | None:
     return next((apk for apk in sorted(artifact_path.rglob("*.apk")) if abi in apk.name), None)
@@ -339,10 +348,14 @@ def get_update_notes() -> str | None:
         notes = Path(path).read_text(encoding="utf-8").strip()
     except (OSError, UnicodeDecodeError):
         return None
-    # The app finds update posts by hashtag, so the notes must not carry one.
-    if any(f"#{tag}" in notes for tag in UPDATE_TAGS.values()):
+    if not notes:
         return None
-    return notes if 0 < tg_len(notes) <= 4096 else None
+    notes = f"<b>{NOTES_HEADING}</b>\n\n{notes}"
+    # The app finds update posts by hashtag, so the text Telegram will show must not carry one.
+    shown = html.unescape(re.sub(r"<[^>]+>", "", notes))
+    if any(f"#{tag}".lower() in shown.lower() for tag in UPDATE_TAGS.values()):
+        return None
+    return notes if visible_length(notes) <= 4096 else None
 
 async def send_update_notes(client: "Client", chat_id: int) -> int | None:
     notes = get_update_notes()
@@ -350,10 +363,11 @@ async def send_update_notes(client: "Client", chat_id: int) -> int | None:
         print("::warning::no update notes; the offer will show the APK caption.", flush=True)
         return None
     try:
-        posted = await client.send_message(chat_id, notes, parse_mode=ParseMode.HTML)
+        posted = await wait_for(
+            client.send_message(chat_id, notes, parse_mode=ParseMode.HTML), NOTES_SEND_TIMEOUT)
         return posted.id
     except Exception as e:
-        print(f"::warning::update notes not posted, using the APK caption: {e}", flush=True)
+        print(f"::warning::update notes not posted, using the APK caption: {e!r}", flush=True)
         return None
 
 async def publish_update(client: "Client", sent, caption: str = "") -> None:
@@ -417,11 +431,15 @@ def is_apk_post(message) -> bool:
     name = getattr(getattr(message, "document", None), "file_name", None) or ""
     return name.endswith(".apk")
 
+def is_notes_post(message) -> bool:
+    return (getattr(message, "text", None) or "").startswith(NOTES_HEADING + "\n")
+
 def find_prunable(messages, keep: int = KEEP_UPDATES) -> list[int]:
     # Every package must still have `keep` builds left; the cutoff is the oldest
     # message any kept update post points at, so a kept build never loses its
-    # APK or changelog. Only APK posts, this script's update posts and the notes
-    # they point at are returned, all below the cutoff.
+    # APK or changelog. Only APK posts, this script's update posts and its notes posts
+    # below the cutoff are returned. A notes post is told by its own heading, not by who
+    # points at it, so nobody else's message goes and one left by a failed run does.
     posts = {}
     for m in messages:
         parsed = parse_update_post(getattr(m, "text", None) or "")
@@ -434,15 +452,12 @@ def find_prunable(messages, keep: int = KEEP_UPDATES) -> list[int]:
         entries.sort(reverse=True)
         oldest_kept = min(min(refs + [mid]) for mid, refs in entries[:keep])
         cutoff = oldest_kept if cutoff is None else min(cutoff, oldest_kept)
-    # A notes post has no mark of its own. It is ours if a doomed update post points at it
-    # and it is a text message, never a file.
-    notes = {refs[-1] for entries in posts.values() for mid, refs in entries if mid < cutoff}
     return sorted(
         m.id for m in messages
         if m.id < cutoff and (
             is_apk_post(m)
             or parse_update_post(getattr(m, "text", None) or "")
-            or (m.id in notes and getattr(m, "text", None))
+            or is_notes_post(m)
         )
     )
 
