@@ -2,7 +2,7 @@ import json
 import os
 import re
 import contextlib
-from asyncio import sleep
+from asyncio import sleep, wait_for
 import html
 from pathlib import Path
 from sys import argv
@@ -12,6 +12,8 @@ from pyrogram import Client
 from pyrogram.enums import ParseMode
 from pyrogram.errors import FloodPremiumWait, FloodWait
 from pyrogram.types import InputMediaDocument
+
+from update_notes import visible_length
 
 api_id = os.environ.get("APP_ID")
 api_hash = os.environ.get("APP_HASH")
@@ -60,6 +62,13 @@ MAX_FLOOD_WAIT = 900
 # posts are deleted after each publish. Anything else in the channel, such as
 # the emoji catalog's posts, is never touched.
 KEEP_UPDATES = 3
+
+# First line of every notes post. It marks the post as ours for pruning, and keeps text
+# from FEATURES.md or the AI from ever reading as an update post, which starts with a tag.
+NOTES_HEADING = "What's new in this build"
+
+# The notes are optional, so a flood wait on them must not hold back the update itself.
+NOTES_SEND_TIMEOUT = 60
 
 def find_apk(artifact_path: Path, abi: str) -> Path | None:
     return next((apk for apk in sorted(artifact_path.rglob("*.apk")) if abi in apk.name), None)
@@ -329,6 +338,38 @@ def match_variants(messages) -> dict:
         matched[build_label] = message
     return matched
 
+def get_update_notes() -> str | None:
+    # What's-new text from update_notes.py, already Telegram HTML. None means the offer
+    # shows the album caption instead, so a problem here never costs anyone an update.
+    path = os.environ.get("UPDATE_NOTES_FILE")
+    if not path:
+        return None
+    try:
+        notes = Path(path).read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not notes:
+        return None
+    notes = f"<b>{NOTES_HEADING}</b>\n\n{notes}"
+    # The app finds update posts by hashtag, so the text Telegram will show must not carry one.
+    shown = html.unescape(re.sub(r"<[^>]+>", "", notes))
+    if any(f"#{tag}".lower() in shown.lower() for tag in UPDATE_TAGS.values()):
+        return None
+    return notes if visible_length(notes) <= 4096 else None
+
+async def send_update_notes(client: "Client", chat_id: int) -> int | None:
+    notes = get_update_notes()
+    if notes is None:
+        print("::warning::no update notes; the offer will show the APK caption.", flush=True)
+        return None
+    try:
+        posted = await wait_for(
+            client.send_message(chat_id, notes, parse_mode=ParseMode.HTML), NOTES_SEND_TIMEOUT)
+        return posted.id
+    except Exception as e:
+        print(f"::warning::update notes not posted, using the APK caption: {e!r}", flush=True)
+        return None
+
 async def publish_update(client: "Client", sent, caption: str = "") -> None:
     # Only staging builds of dev become updates. A PR test build is never offered, and
     # neither is a dispatch on a feature branch, which resolve_build also calls staging.
@@ -349,8 +390,9 @@ async def publish_update(client: "Client", sent, caption: str = "") -> None:
             captions = [""] * (len(sent) - 1) + [caption]
             sent = await client.copy_media_group(chat_id, sent[0].chat.id, sent[0].id, captions=captions)
         matched = match_variants(sent)
-        # The last album message carries the caption, which the app shows as the changelog.
-        changelog_id = sent[-1].id
+        # The app shows the text of the message the metadata points at: the notes post, or
+        # failing that the last album message, which carries the caption.
+        changelog_id = await send_update_notes(client, chat_id) or sent[-1].id
         newest_id = changelog_id
         for build_label, _ in VARIANTS:
             posted = await client.send_message(
@@ -389,11 +431,15 @@ def is_apk_post(message) -> bool:
     name = getattr(getattr(message, "document", None), "file_name", None) or ""
     return name.endswith(".apk")
 
+def is_notes_post(message) -> bool:
+    return (getattr(message, "text", None) or "").startswith(NOTES_HEADING + "\n")
+
 def find_prunable(messages, keep: int = KEEP_UPDATES) -> list[int]:
     # Every package must still have `keep` builds left; the cutoff is the oldest
     # message any kept update post points at, so a kept build never loses its
-    # APK or changelog. Only APK posts and this script's update posts below the
-    # cutoff are returned.
+    # APK or changelog. Only APK posts, this script's update posts and its notes posts
+    # below the cutoff are returned. A notes post is told by its own heading, not by who
+    # points at it, so nobody else's message goes and one left by a failed run does.
     posts = {}
     for m in messages:
         parsed = parse_update_post(getattr(m, "text", None) or "")
@@ -408,7 +454,11 @@ def find_prunable(messages, keep: int = KEEP_UPDATES) -> list[int]:
         cutoff = oldest_kept if cutoff is None else min(cutoff, oldest_kept)
     return sorted(
         m.id for m in messages
-        if m.id < cutoff and (is_apk_post(m) or parse_update_post(getattr(m, "text", None) or ""))
+        if m.id < cutoff and (
+            is_apk_post(m)
+            or parse_update_post(getattr(m, "text", None) or "")
+            or is_notes_post(m)
+        )
     )
 
 async def prune_updates(client: "Client", chat_id: int, newest_id: int) -> None:
