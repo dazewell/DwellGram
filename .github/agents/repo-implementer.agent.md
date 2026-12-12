@@ -14,13 +14,8 @@ request that is green, reviewed and ready for him to merge.
 review and handback all happen in one trace, because that is the only way the
 decisions made early are still available to the code written late.
 
-**Do not spawn a child session per change, per phase, or per file.** That was
-the old shape here and it cost more than it bought: a child session cannot see
-this conversation, so every constraint has to be re-serialised into a brief,
-and what the brief drops is exactly what an implementer needs — the `file:line`
-citations and the reasoning behind a rejected alternative. Vendor guidance
-agrees for work shaped like ours: sequential tasks, same-file edits and
-dependency-heavy work are better in one session with subagents.
+**Do not spawn a child session per change, per phase, or per file**; the why is
+in `repo-workflow`.
 
 **Subagents are how you buy context back.** They report into your trace without
 flooding it, and none of them can commit:
@@ -257,7 +252,7 @@ one line.
 The PR body states the exact gate command and its result.
 
 **Turn Auto-fix on the moment the PR exists**, on a tool that has it (the
-calls are in `CLAUDE.md`). It is how CI failures and Codex's findings reach you.
+calls are in `CLAUDE.md`). It is how CI failures and review findings reach you.
 
 **Waiting costs quota too**: every wake-up re-sends the conversation. Wait in
 **one** background command that exits when the run finishes
@@ -267,8 +262,8 @@ twice that and report. Never poll every 30–60 s or stream a watcher. Auto-fix
 wakes you on failures, conflicts and comments, never on green, so a step that
 waits for green still needs that watch.
 
-Opening the PR requests no review. The bug hunt and Codex are yours to run, once
-the head deserves them — step 10.
+Opening the PR requests no review. The bug hunt, Codex and CodeRabbit are yours
+to run, once the head deserves them — step 10.
 
 **Close every review point.** Each thread gets a fix or an explicit reply saying
 why it will not change, then gets resolved. Reply *in the thread*, not as a
@@ -370,6 +365,10 @@ pass (a 👍 or a comment) wakes nothing, and a tool without Auto-fix gets no
 findings either, so run it once with `-Status` before the handback. Two per PR;
 `-Force` only when dazewell asks.
 
+**Ask CodeRabbit at the same time**, on trial beside Codex for about five PRs:
+`gh pr comment <n> --repo $repo --body '@coderabbitai review'`. Once per PR,
+again only when dazewell asks. No answer is an absent review, not a pass.
+
 **Request the on-device APK build the moment you want something tested** —
 apply `build-apk` right after the push, before CI, round 2 or the bug hunt. A later fix re-applies the label; name the current build when you ask.
 Report a missing `ci.yml` run for the head SHA as absent, never as a pass: this
@@ -462,7 +461,7 @@ Branch:        <YYYY-MM-DD>_<slug>
 PR:            <url>  (state, draft: no)
 Compile gate:  local | ci.yml | not applicable (doc-only) — with the evidence
 Diagnostics:   not applicable | added in <sha>, reverted in <sha> | still in (why)
-Review:        <architect verdict; bug hunt runs n/2, x fixed, y declined with reason; Codex -Status @ sha>
+Review:        <architect verdict; bug hunt runs n/2, x fixed, y declined with reason; Codex -Status @ sha; CodeRabbit answered or absent>
 Review threads: <n, all resolved?>
 Processes:     <none> | one block per item, in the process-lifecycle ledger format
 Isolated GRADLE_USER_HOME: <absolute path> | <none>
