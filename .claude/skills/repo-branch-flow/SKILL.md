@@ -48,10 +48,10 @@ Locally this is mostly automatic once `core.hooksPath` is set:
 `.githooks/pre-push` refuses to push one. For a name up front:
 
 ```powershell
-.\.github\scripts\new-branch-name.ps1 -Slug video-cc     # -> 2026-08-05_video-cc
+.\.github\scripts\new-branch-name.ps1 -Slug video-cc
 ```
 
-Wrong name already created? Rename before review history accumulates:
+Wrong name? Rename before review history accumulates:
 
 ```powershell
 git branch -m <old-name> <YYYY-MM-DD>_<slug>
@@ -59,8 +59,7 @@ git push origin :<old-name>                              # drop the old remote r
 git push origin -u <YYYY-MM-DD>_<slug>
 ```
 
-Deleting/re-pushing a branch ref is not history rewrite. Retarget/reopen any
-PR. Do not rebase/catch up feature branches; resolve sync conflicts in
+Retarget/reopen any PR. Do not rebase/catch up feature branches; resolve sync conflicts in
 `dev`.
 
 ## Commit tags
