@@ -203,13 +203,9 @@ Report trigger/ref. A workflow that never ran is not a pass.
 Apply `build-apk` the moment something needs testing on device, right after the
 push, without waiting for CI or review; re-apply it after a later fix.
 
-The bug hunt runs once round 2 has cleared and `ci.yml` is green on the head:
-`invoke-bug-hunt.ps1 -PullRequest <n>`. **Two per branch**, the second only
-after fixing an Important+ finding; `no-code` on doc-only PRs. Codex
-(`request-codex-review.ps1`) follows it, or replaces it if Claude can't
-run; two per PR,
-findings via Auto-fix. The scripts enforce budgets. CodeRabbit is on trial beside
-Codex: one `@coderabbitai review` comment per PR, unscripted.
+CodeRabbit is the outside review, requested once round 2 has cleared and
+`ci.yml` is green on the head. The bug hunt and Codex are fallbacks for when it
+gives none. Commands and budgets are in the implementer's step 10.
 
 Close every review point: fix or reply why not,
 resolve, verify none remain.

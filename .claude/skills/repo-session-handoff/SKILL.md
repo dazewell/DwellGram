@@ -140,9 +140,9 @@ the next session inherits has nobody attached to it. Reply to each open thread
 with the fix or why it will not be changed — a finding you are deliberately
 leaving is a fine reply, and belongs in the half-done list too — and resolve
 it. Verify none are left, per the `reviewThreads` query in
-`repo-session-pickup`. **Do not run the bug hunt just to hand off** — an
+`repo-session-pickup`. **Do not request a review just to hand off** — an
 unfinished head is not one worth reviewing; record in the handoff how many of
-its two runs the branch has used, and each open bug-hunt finding with its
+the bug hunt's two runs the branch has used, and each open bug-hunt finding with its
 disposition, since those live in no thread.
 
 **Stop every process you started, and say so in the handoff.** This is the one

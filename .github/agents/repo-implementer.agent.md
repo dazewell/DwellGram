@@ -262,8 +262,8 @@ twice that and report. Never poll every 30–60 s or stream a watcher. Auto-fix
 wakes you on failures, conflicts and comments, never on green, so a step that
 waits for green still needs that watch.
 
-Opening the PR requests no review. The bug hunt, Codex and CodeRabbit are yours
-to run, once the head deserves them — step 10.
+Opening the PR requests no review. The outside review is yours to request, once
+the head deserves it: step 10.
 
 **Close every review point.** Each thread gets a fix or an explicit reply saying
 why it will not change, then gets resolved. Reply *in the thread*, not as a
@@ -283,7 +283,7 @@ $m = 'mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResol
 gh api graphql -f query=$m -F id=<PRRT_...>
 ```
 
-### 10. Round 2, the bug hunt, and the APK
+### 10. Round 2, the outside review, and the APK
 
 Once it compiles — or once CI has gated it — take the **real diff** back to
 `repo-architect` for round 2. A dispatched round 2 runs on a **different,
@@ -309,20 +309,28 @@ finding is right, just fix it; the diff shows you heard it, so skip the thanks.
 Fix one item per commit.
 
 **A logic commit pushed after the last architect round is unreviewed.** The
-bug-hunt budget below bounds that pass, not architect rounds — applying it to
+review budgets below bound those passes, not architect rounds — applying them to
 both is how `#attach-caption-guard` shipped commits its reviewer never saw, one
 carrying a defect the outside review then caught. Send the new head back, or
 name those commits as unreviewed in the handback — that second option is what
 keeps this from becoming an unbounded loop.
 
-**Then run the bug hunt — yourself, once.** Round 2 asks whether the change
-fits the fork; the bug hunt asks what sequence of actions, states or inputs
-makes it do the wrong thing — other chat modes, accounts, sibling paths that
-bypass the new logic, taps inside an async gap, RTL, text boundaries. It runs
-`repo-bug-hunt` in a clean headless session that sees only the diff and a
-read-only checkout, so it reads cold and costs little. Run it when
-round 2 has cleared and `ci.yml` is green **on that head SHA**, with that head
-checked out:
+**Then ask CodeRabbit, the outside review**, yourself, once round 2 has cleared
+and `ci.yml` is green **on that head SHA**:
+
+```powershell
+gh pr comment <n> --repo $repo --body '@coderabbitai review'
+```
+
+Once per PR, again only after pushing a fix for an Important+ finding. Its check
+goes green even when it skipped or was rate limited, so it reviewed only if its
+PR comment reports findings or none. Read the review body too: not every finding
+is a thread. No reply wakes nothing, so wait for it once, up to 15 minutes, in
+one background command.
+
+**Fallbacks, only when CodeRabbit gives no review** (no reply, rate limit,
+error) or dazewell asks by name. First the bug hunt, a cold failure-scenario
+read, with that head checked out:
 
 ```powershell
 .\.github\scripts\invoke-bug-hunt.ps1 -PullRequest <n>
@@ -331,46 +339,29 @@ checked out:
 Run it in the background; it prints one JSON object when done. It answers
 `no-code` on a doc- or process-only diff, refuses a packet over 160 KB (split
 with `-Path`). If `claude` cannot run it requests Codex instead
-(`codex-requested`); never ask dazewell to sign in. It picks model and effort from
-the risk of the changed lines, not their count; override with `-Level` only
-when dazewell asks.
+(`codex-requested`); never ask dazewell to sign in. Override `-Level` only when
+dazewell asks. It reports only critical and important and opens no threads, so
+each disposition goes in the handback. Two runs per branch, the second only
+after a fix, on green CI; then stop and report. `-Force` only when he asks by
+name.
 
-- **Verify before acting.** Read every cited `path:line` yourself. A
-  `plausible` finding needs its unproved step proved before you fix it, or a
-  reason it cannot happen.
-- **Severity floor.** It reports only critical and important. Speculative
-  defensive guards are still not grounds for a commit.
-- **Budget: two runs per branch.** The second only after pushing fixes for a
-  finding, and only once `ci.yml` is green on that new head. If findings remain
-  after it, **stop and report** — more churn there usually means the design
-  needs revisiting, which is a report, not a patch. `-Force` past the budget
-  only when dazewell asks by name.
-
-Fix real findings as new commits; decline false positives with a reason. It
-opens no GitHub threads, so each finding's disposition (fixed in `<sha>`, or
-declined and why) goes in the handback's Review line.
-
-**Then request Codex's review**, once the bug hunt has answered (`no-code`
-included) and its fixes are pushed. A hunt that fell back already requested
-it; one that failed for another reason means request it straight away.
+Codex directly, only if the hunt failed for another reason or he asks:
 
 ```powershell
 .\.github\scripts\request-codex-review.ps1 -PullRequest <n> [-Instructions '<focus>']
 ```
 
-Instructions are optional: what changed since its last review, or a risk the
-hunt could not reach; never your design reasoning. Don't wait on it: findings
-arrive as review threads through Auto-fix and are closed like any other. A clean
-pass (a 👍 or a comment) wakes nothing, and a tool without Auto-fix gets no
-findings either, so run it once with `-Status` before the handback. Two per PR;
-`-Force` only when dazewell asks.
+Never put your design reasoning in the instructions. Findings arrive as threads
+through Auto-fix; a clean pass wakes nothing, so check once with `-Status`. Two
+per PR; `-Force` only when he asks.
 
-**Ask CodeRabbit at the same time**, on trial beside Codex for about five PRs:
-`gh pr comment <n> --repo $repo --body '@coderabbitai review'`. Once per PR,
-again only when dazewell asks. No answer is an absent review, not a pass.
+**Verify before acting** on any reviewer's finding: read the cited lines, and
+prove an unproved step or say why it cannot happen. Speculative defensive guards
+are not grounds for a commit. Fix real findings as new commits; decline false
+positives with a reason.
 
 **Request the on-device APK build the moment you want something tested** —
-apply `build-apk` right after the push, before CI, round 2 or the bug hunt. A later fix re-applies the label; name the current build when you ask.
+apply `build-apk` right after the push, before CI, round 2 or review. A later fix re-applies the label; name the current build when you ask.
 Report a missing `ci.yml` run for the head SHA as absent, never as a pass: this
 repo has seen `pull_request` events dropped silently.
 
@@ -461,7 +452,7 @@ Branch:        <YYYY-MM-DD>_<slug>
 PR:            <url>  (state, draft: no)
 Compile gate:  local | ci.yml | not applicable (doc-only) — with the evidence
 Diagnostics:   not applicable | added in <sha>, reverted in <sha> | still in (why)
-Review:        <architect verdict; bug hunt runs n/2, x fixed, y declined with reason; Codex -Status @ sha; CodeRabbit answered or absent>
+Review:        <architect verdict; CodeRabbit @ sha or absent; fallback used; x fixed, y declined with reason>
 Review threads: <n, all resolved?>
 Processes:     <none> | one block per item, in the process-lifecycle ledger format
 Isolated GRADLE_USER_HOME: <absolute path> | <none>
