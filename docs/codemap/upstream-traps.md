@@ -3497,4 +3497,8 @@ what a recycled cell last had: the number floated in from the left edge. The pin
 `dialogs.inbox_max` is written in between, at `MessagesStorage.java:7859`, so also require `mid > inbox_max`. A read on
 this phone doesn't have the gap: `processPendingRead()` updates the rows first.
 
+Topics need the same care for another reason. History loaded from the server for a thread is marked unread whether it was
+read or not (`MessagesController.java:10397`), and `messages_topics` stores it that way, so there also require
+`mid > topics.max_read_id`.
+
 *(Established 2026-12-12, `#album-unread-count`.)*
