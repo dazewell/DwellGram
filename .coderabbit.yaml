@@ -2,6 +2,8 @@
 # Trial beside Codex. It reads AGENTS.md and CLAUDE.md by itself.
 reviews:
   profile: chill
+  # no "review skipped" notice on every new PR, which wakes Auto-fix for nothing
+  review_status: false
   # would rewrite the PR body, which only set-pr-body.ps1 writes
   high_level_summary: false
   in_progress_fortune: false
