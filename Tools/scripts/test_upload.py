@@ -7,6 +7,7 @@ import sys
 import tempfile
 import types
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -287,7 +288,45 @@ class SelfUpdateTests(unittest.TestCase):
                 messages.append(post(at + 3 + i, text=upload.get_update_metadata(
                     tag, "1", 1, 1, at + i, at + 2)))
         self.assertEqual(upload.find_prunable(messages),
-                         [3, 5, 10, 11, 12, 13, 14, 20, 21, 22, 23, 24])
+                         [3, 5, 10, 11, 12, 13, 14, 20, 21, 22, 23, 24, 30, 31, 32, 33, 34])
+
+    def test_prune_spares_other_apks_and_the_build_the_app_offers(self):
+        def build(at, timestamp):
+            apk = types.SimpleNamespace(file_name="a.apk")
+            return [types.SimpleNamespace(id=at, text=None, document=apk)] + [
+                types.SimpleNamespace(id=at + 1 + i, document=None, text=upload.get_update_metadata(
+                    tag, "1", 1, timestamp, at, at)) for i, tag in enumerate(upload.UPDATE_TAGS.values())]
+
+        test_apk = types.SimpleNamespace(id=15, text=None, document=types.SimpleNamespace(file_name="test.apk"))
+        in_order = build(10, 100) + [test_apk] + build(20, 200) + build(30, 300)
+        self.assertEqual(upload.find_prunable(in_order), [10, 11, 12])
+        # The newest build posted first; two older ones landed after it.
+        self.assertEqual(upload.find_prunable(build(10, 300) + build(20, 100) + build(30, 200)), [])
+
+    def test_prune_skips_posts_telegram_will_not_delete(self):
+        now = 1_783_300_000
+        messages = []
+        for build, hours in enumerate((72, 49, 46, 20, 5, 1)):
+            at = 10 * (build + 1)
+            date = datetime.fromtimestamp(now - hours * 3600)  # naive local, as pyrogram has it
+            messages.append(types.SimpleNamespace(
+                id=at, text=None, date=date, document=types.SimpleNamespace(file_name="a.apk")))
+            for i, tag in enumerate(upload.UPDATE_TAGS.values()):
+                messages.append(types.SimpleNamespace(
+                    id=at + 1 + i, document=None, date=date,
+                    text=upload.get_update_metadata(tag, "1", 1, 1, at, at)))
+        deleted = []
+
+        class FakeClient:
+            async def get_messages(self, chat_id, ids):
+                return [m for m in messages if m.id in ids]
+
+            async def delete_messages(self, chat_id, ids):
+                deleted.extend(ids)
+
+        with mock.patch.object(upload.time, "time", return_value=now):
+            asyncio.run(upload.prune_updates(FakeClient(), -100, 62))
+        self.assertEqual(deleted, [30, 31, 32, 40, 41, 42])
 
     def test_test_builds_publish_nothing(self):
         upload.build_type = "test"
