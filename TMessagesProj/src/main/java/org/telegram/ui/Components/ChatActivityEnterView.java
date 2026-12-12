@@ -5944,9 +5944,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (!composerToolbarEnabled) {
             return LayoutHelper.createFrame(width, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT);
         }
-        int endGravity = LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT;
+        // NagramX (#composer-rtl-fix): right in every locale, as stock. The manifest's supportsRtl="false" keeps the
+        // field and the tools row left to right, so a column mirrored by the locale lands on top of them.
         return LayoutHelper.createFrame(width == DEFAULT_HEIGHT ? composerPrimarySize() : width,
-                composerPrimarySize(), Gravity.BOTTOM | endGravity, 0, 0, 0, getPrimaryColumnBottomMargin());
+                composerPrimarySize(), Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 0, getPrimaryColumnBottomMargin());
     }
 
     // NagramX (#composer-send-inline): the reply/edit panel's close control is a square centred on the send column's

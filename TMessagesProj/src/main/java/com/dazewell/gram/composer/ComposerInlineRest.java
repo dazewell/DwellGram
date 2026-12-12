@@ -11,7 +11,6 @@ import androidx.annotation.Nullable;
 import com.dazewell.gram.ui.ComposerToolbarLayout;
 import com.dazewell.gram.helpers.InterfaceStyleController;
 
-import org.telegram.messenger.LocaleController;
 import org.telegram.ui.Components.ChatActivityEnterView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
@@ -29,6 +28,9 @@ import me.vkryl.android.animator.FactorAnimator;
  * Nothing here runs a clock of its own. The flip changes the field's margins, the enter view's height animation
  * eases the island to its new height, and every offset below is that animation's remaining share, so the field,
  * the tools inset and the island top cannot drift apart.
+ * <p>
+ * Start is left and end is right in every locale. The manifest's supportsRtl="false" resolves every view left to right,
+ * so nothing here may mirror by LocaleController.isRTL: the buttons and the field would stay where they are.
  */
 public final class ComposerInlineRest {
 
@@ -138,11 +140,7 @@ public final class ComposerInlineRest {
         boolean moved = false;
         final int column = review || rest.fieldStopsAtColumn() ? enterView.getComposerPrimaryEndInset() : 0;
         if (column > 0) {
-            if (LocaleController.isRTL) {
-                open[0] = Math.round(open[0] + Math.max(0, enterView.getLeft() + column + gap - open[0]) * shown);
-            } else {
-                open[1] = Math.round(open[1] - Math.max(0, open[1] - (enterView.getRight() - column - gap)) * shown);
-            }
+            open[1] = Math.round(open[1] - Math.max(0, open[1] - (enterView.getRight() - column - gap)) * shown);
             moved = true;
         }
         if (review || rest.progress >= 1f || rest.crowded) {
@@ -150,15 +148,8 @@ public final class ComposerInlineRest {
         }
         final float t = 1f - (1f - rest.progress) * shown;
         final int restStart = rest.restFieldStart();
-        final int restEnd = rest.restFieldEnd();
-        final int restLeft, restRight;
-        if (LocaleController.isRTL) {
-            restLeft = enterView.getLeft() + restEnd + gap;
-            restRight = restStart > 0 ? enterView.getRight() - restStart - gap : open[1];
-        } else {
-            restLeft = restStart > 0 ? enterView.getLeft() + restStart + gap : open[0];
-            restRight = enterView.getRight() - restEnd - gap;
-        }
+        final int restLeft = restStart > 0 ? enterView.getLeft() + restStart + gap : open[0];
+        final int restRight = enterView.getRight() - rest.restFieldEnd() - gap;
         if (restRight - restLeft <= 2 * pad) {
             return moved;
         }
@@ -251,8 +242,7 @@ public final class ComposerInlineRest {
      * on the tools row's end, where the capsules below it end.
      */
     public float columnOffsetX() {
-        final float x = (columnScale() - 1f) * dp(columnSizeDp) / 2f;
-        return LocaleController.isRTL ? x : -x;
+        return (1f - columnScale()) * dp(columnSizeDp) / 2f;
     }
 
     /** The column's drawn width from the row's end, in px, for a laid-out end inset of {@code laidOutPx}. */
@@ -354,11 +344,7 @@ public final class ComposerInlineRest {
     }
 
     public float fieldOffsetX() {
-        if (!morphing) {
-            return 0;
-        }
-        final float x = startDelta * remaining;
-        return LocaleController.isRTL ? -x : x;
+        return morphing ? startDelta * remaining : 0;
     }
 
     public float fieldOffsetY() {

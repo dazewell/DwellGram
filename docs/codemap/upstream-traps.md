@@ -3451,3 +3451,18 @@ A blocked request needs a fake answer its caller treats as done. `reportFeedEven
 so a silently dropped batch would go out once Ghost is off. It is answered `boolTrue` (`AyuGhostUtils.java:287`).
 
 *(Established 2026-12-08, `#ghost-feed-fix`.)*
+
+## `setLayoutDirection(RTL)` does nothing in this app
+
+The manifest declares `android:supportsRtl="false"` (`AndroidManifest.xml:120`), and `View.resolveLayoutDirection()`
+only reads the requested direction when the app supports RTL. So `getLayoutDirection()` is always LTR, start margins and
+`Gravity.START` are always left, and a horizontal `LinearLayout` never reverses, even in Arabic or Hebrew. Upstream
+mirrors by hand, with `LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT`, and leaves the composer unmirrored.
+
+Pick one for a whole surface. The composer mixed them: the send column and the field's painted background mirrored by
+`LocaleController.isRTL` while the buttons and text stayed left to right, so in an RTL locale the background ran off
+the far edge and the mic sat on the hint (issue #720). The composer is now left to right throughout
+(`ChatActivityEnterView.java:5947-5950`, `ComposerInlineRest.java:32-33`). An LTR phone shows none of this; test with an
+RTL app language.
+
+*(Established 2026-12-11, `#composer-rtl-fix`.)*
