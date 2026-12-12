@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
 from update_notes import (  # noqa: E402
-    NOTHING_TO_SAY, Change, build_notes, clean_title, parse_features, to_html, visible_length)
+    NOTHING_TO_SAY, Change, build_notes, clean_summary, clean_title, parse_features, to_html, visible_length)
 
 OLD = parse_features("""# Features
 ## Chats
@@ -79,6 +79,24 @@ class UpdateNotesTests(unittest.TestCase):
     def test_titles_lose_tag_and_pr_number(self):
         self.assertEqual(clean_title("round the age #seen-at (#723)\n\nbody"), "Round the age")
         self.assertEqual(clean_title("Merge pull request #7 from a/b\n\nadd x"), "Add x")
+
+    def test_summary_replaces_titles_only_without_feature_text(self):
+        summary = "<b>🐛 Fixes</b>\n• Fixed the <i>thing</i>"
+        fix = Change("Fix a", ["x-fix"], OLD, OLD)
+        self.assertEqual(build_notes([fix], summary=summary), summary)
+        with_feature = build_notes([fix, Change("t", ["news"], OLD, ADDED)], summary=summary)
+        self.assertIn("• Fix a", with_feature)
+        self.assertNotIn("thing", with_feature)
+        self.assertEqual(build_notes([Change("t", ["infra"], OLD, OLD)], summary=summary), NOTHING_TO_SAY)
+
+    def test_unusable_summary_leaves_the_titles(self):
+        for summary in ("", "Sorry, I can't help with that.", "• " + "x" * 4001):
+            with self.subTest(summary=summary[:20]):
+                self.assertIn("• Fix a", build_notes([Change("Fix a", ["x-fix"], OLD, OLD)], summary=summary))
+
+    def test_summary_markup_is_made_safe(self):
+        self.assertEqual(clean_summary('<b>F</b><br>• <a href="http://x">a</a> 2 &lt; 3'), "<b>F</b>\n• a 2 &lt; 3")
+        self.assertEqual(clean_summary("<b>F\n• <i>a</b></i>"), "F\n• a")
 
     def test_markdown(self):
         self.assertEqual(to_html("**b** *i* `a*b*` [t](http://x) 2 < 3"),

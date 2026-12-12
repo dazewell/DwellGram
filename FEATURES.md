@@ -518,7 +518,7 @@ Long-press a downloaded set under N-Settings → Chat → Emoji sets to delete i
 
 ### Self-update from staging builds <!-- #self-update --> <!-- #update-interval -->
 
-The app offers each new staging build itself, saying what's new: the entry from this list for a new feature, only what's new or reworded for a changed one, and one line per fix. Tap the version at the bottom of Settings for *Check for Updates*, *Update Channel* and *Check Interval*, 3 hours by default. Off by default; set *Update Channel* to Staging.
+The app offers each new staging build itself, saying what's new: the entry from this list for a new feature, only what's new or reworded for a changed one, and a short summary of fixes. Tap the version at the bottom of Settings for *Check for Updates*, *Update Channel* and *Check Interval*, 3 hours by default. Off by default; set *Update Channel* to Staging.
 
 <!-- Retired entries, plus sync-reconciliation and superseded feature slugs that have no catalog entry of their own.
      The behaviour still ships; it is documented in README instead of here.

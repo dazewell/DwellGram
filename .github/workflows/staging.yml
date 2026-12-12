@@ -472,6 +472,9 @@ jobs:
             echo "::warning::AI summary empty (HTTP $HTTP_CODE): $ERROR_MSG"
           fi
 
+          # The bare summary, for the update notes.
+          write_output summary "$SUMMARY"
+
           if [ -n "$LAST_SHA" ] && [ "$LAST_SHA" != "$HEAD_SHA" ]; then
             DIFF_URL="https://github.com/$REPO/compare/$LAST_SHA...$HEAD_SHA"
           else
@@ -492,6 +495,7 @@ jobs:
         timeout-minutes: 2
         env:
           LAST_SHA: ${{ steps.prepare.outputs.last_sha }}
+          AI_SUMMARY: ${{ steps.prepare.outputs.summary }}
           HEAD_SHA: ${{ github.sha }}
         run: |
           # Commits only; git fetches the few FEATURES.md versions it needs later. Without

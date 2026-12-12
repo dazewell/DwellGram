@@ -2,11 +2,14 @@
 
 Turns the changes landed between two dev commits into Telegram HTML: the FEATURES.md
 entry of a new feature, only the added or reworded sentences of an extended one, and a one-line
-title for a change its entry doesn't mention. See docs/self-update.md.
+title for a change its entry doesn't mention. A build with no FEATURES.md text at all
+shows the AI summary from staging.yml, if there is one. See docs/self-update.md.
 
 Usage: update_notes.py <base sha, may be empty> <head sha>
+The AI summary, if any, comes in the AI_SUMMARY environment variable.
 """
 import html
+import os
 import re
 import subprocess
 import sys
@@ -117,8 +120,26 @@ def visible_length(text: str) -> int:
     return len(plain.encode("utf-16-le")) // 2
 
 
-def build_notes(changes: list, limit: int = MAX_LENGTH) -> str:
-    """`changes` run oldest to newest."""
+def clean_summary(summary: str) -> str:
+    """The model's HTML cut down to simple formatting, or "" if it isn't the list we asked for."""
+    text = re.sub(r"<br\s*/?>", "\n", summary.replace("\\n", "\n"))
+    text = re.sub(r"<(?!/?(?:b|i|u|s|code)>)/?[a-zA-Z][^>]*>", "", text)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    still_open = []
+    for closing, tag in re.findall(r"<(/?)(b|i|u|s|code)>", text):
+        if not closing:
+            still_open.append(tag)
+        elif not still_open or still_open.pop() != tag:
+            still_open = ["broken"]
+            break
+    if still_open:
+        text = re.sub(r"</?(?:b|i|u|s|code)>", "", text)
+    return text if "•" in text and visible_length(text) <= MAX_LENGTH else ""
+
+
+def build_notes(changes: list, limit: int = MAX_LENGTH, summary: str = "") -> str:
+    """`changes` run oldest to newest. `summary` covers all of them at once, so it can only
+    replace the bullets as a whole, and only when no feature text would repeat it."""
     described, bullets = [], []
     for change in changes:
         if change.slugs and set(change.slugs) <= INTERNAL_TAGS:
@@ -160,6 +181,11 @@ def build_notes(changes: list, limit: int = MAX_LENGTH) -> str:
                 is_new = old is None or not old.prose
                 sections.append((is_new, to_html(entry.title), to_html(text)))
         sections.sort(key=lambda s: not s[0])
+
+    if bullets and not sections:
+        summary = clean_summary(summary)
+        if summary:
+            return summary
 
     # Over the limit: old bullets, then the prose from the last section up, then the rest.
     with_text, shown = len(sections), len(bullets)
@@ -216,4 +242,4 @@ def load_changes(base: str, head: str) -> list:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-    print(build_notes(load_changes(sys.argv[1], sys.argv[2])))
+    print(build_notes(load_changes(sys.argv[1], sys.argv[2]), summary=os.environ.get("AI_SUMMARY", "")))

@@ -40,6 +40,10 @@ landed since the last successful `dev` build:
 - anything else: the PR title, after the feature's name when a `#slug` has an
   entry. So PR titles should read well to a user.
 
+A build where no `FEATURES.md` text changed shows the AI summary from the APK
+caption instead, since it covers the whole build at once. The PR titles stand in
+when there is no usable summary.
+
 Changes tagged only with internal tags (`#infra`, `#docs`, `#ci`…) are left out.
 If the notes can't be built or posted, the offer shows the APK caption instead.
 A phone that skipped builds sees the notes of the newest one only. Preview them
