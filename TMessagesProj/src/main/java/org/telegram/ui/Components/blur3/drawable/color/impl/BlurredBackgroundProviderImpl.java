@@ -19,9 +19,14 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider
 
 public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider mainTabs(Theme.ResourcesProvider resourcesProvider) {
+        return mainTabs(UserConfig.selectedAccount, resourcesProvider);
+    }
+
+    // NagramX: Glass navigation shares the composer's strength and account/theme blur gate.
+    public static BlurredBackgroundProvider mainTabs(int currentAccount, Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
-                final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
+                final float alpha = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(currentAccount, r) ? xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha() : 1f;
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTabs, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
@@ -54,14 +59,10 @@ public class BlurredBackgroundProviderImpl {
             .build();
     }
 
-    // NagramX (#interface-style): gated overload for the attach sheet tab bar, the Statistics tabs
-    // and MediaActivity's stories tabs. mainTabs() takes no account for checkBlurEnabled, so gating it in place would mean
-    // threading one through its only other callers (MainTabsActivity, MainTabsPreviewCell), which
-    // already branch on isMaterialDesign3() themselves and use mainTabs() as their own
-    // glass-off side.
+    // NagramX: sheet tabs keep their own geometry but share the main navigation's material and blur gate.
     public static BlurredBackgroundProvider sheetTabsBottomNavigation(int currentAccount, Theme.ResourcesProvider resourcesProvider) {
         if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
-            return mainTabs(resourcesProvider);
+            return mainTabs(currentAccount, resourcesProvider);
         }
         return mainTabsBottomNavigation(currentAccount, resourcesProvider);
     }
@@ -144,7 +145,8 @@ public class BlurredBackgroundProviderImpl {
                     }
                     return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_actionBarDefault, r), 255);
                 }
-                final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
+                // NagramX: folders and search must stop frosting with blur off, just like the composer.
+                final float alpha = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(currentAccount, r) ? xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha() : 1f;
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTopPanel, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
@@ -328,7 +330,7 @@ public class BlurredBackgroundProviderImpl {
                         return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, r), 255);
                     }
 
-                    final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
+                    final float alpha = xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha(); // NagramX: a composer in either style.
                     final int colorBg = Theme.getColor(Theme.key_chat_messagePanelBackground, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
@@ -418,7 +420,7 @@ public class BlurredBackgroundProviderImpl {
                             Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), 255);
                     }
 
-                    final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
+                    final float alpha = xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha(); // NagramX: Glass headers share the composer's strength.
                     final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
                     return Theme.multAlpha(colorBg, alpha);
                 })
@@ -510,7 +512,7 @@ public class BlurredBackgroundProviderImpl {
                             Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), 255);
                 }
 
-                final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f;
+                final float alpha = xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha(); // NagramX: the tag strip is part of the header.
                 final int colorBg = Theme.getColor(Theme.key_chat_topPanelBackground, r);
                 return Theme.multAlpha(colorBg, alpha);
             })
