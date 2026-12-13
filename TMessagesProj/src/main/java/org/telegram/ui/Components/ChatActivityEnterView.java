@@ -9601,7 +9601,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                             return false;
                         }
                     }
-                    if (inputContentInfo.getDescription().hasMimeType("image/gif") || SendMessagesHelper.shouldSendWebPAsSticker(null, inputContentInfo.getContentUri())) {
+                    // NagramX: send() always posts a new message, so while editing everything goes through editPhoto
+                    if (editingMessageObject == null && (inputContentInfo.getDescription().hasMimeType("image/gif") || SendMessagesHelper.shouldSendWebPAsSticker(null, inputContentInfo.getContentUri()))) {
                         if (isInScheduleMode()) {
                             AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> send(inputContentInfo, notify, scheduleDate, scheduleRepeatPeriod), resourcesProvider);
                         } else {
@@ -9758,6 +9759,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (clipData != null) {
                     if (clipData.getItemCount() == 1 && clipData.getDescription().hasMimeType("image/*") && !isEditingBusinessLink()) {
                         editPhoto(clipData.getItemAt(0).getUri(), clipData.getDescription().getMimeType(0));
+                        // NagramX: the text paste below would replace the selected part of the edited text with nothing
+                        if (editingMessageObject != null && clipData.getItemAt(0).getUri() != null) {
+                            isPaste = false;
+                            return true;
+                        }
                     }
                 }
             }
@@ -9784,7 +9790,15 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         private void editPhoto(Uri uri, String mime) {
             boolean isVideo = mime.contains("video");
-            final File file = AndroidUtilities.generatePicturePath(parentFragment != null && parentFragment.isSecretChat(), MimeTypeMap.getSingleton().getExtensionFromMimeType(mime));
+            // NagramX: taken now, the edit can end or move to another message while the file is copied
+            final MessageObject editTarget = editingMessageObject;
+            if (editTarget != null && !com.dazewell.gram.composer.EditPasteMedia.canAttach(editTarget)) {
+                if (parentFragment != null) {
+                    BulletinFactory.of(parentFragment).createErrorBulletin(getString(R.string.UnsupportedAttachment), resourcesProvider).show();
+                }
+                return;
+            }
+            final File file = AndroidUtilities.generatePicturePath(parentFragment != null && parentFragment.isSecretChat(), editTarget != null ? com.dazewell.gram.composer.EditPasteMedia.extension(editTarget, mime) : MimeTypeMap.getSingleton().getExtensionFromMimeType(mime));
             Utilities.globalQueue.postRunnable(() -> {
                 try {
                     InputStream in = getContext().getContentResolver().openInputStream(uri);
@@ -9798,10 +9812,15 @@ public class ChatActivityEnterView extends FrameLayout implements
                     in.close();
                     fos.close();
                     MediaController.PhotoEntry photoEntry = new MediaController.PhotoEntry(0, -1, 0, file.getAbsolutePath(), 0, isVideo, 0, 0, 0);
+                    // NagramX: sendMedia knows no live photos, it would attach the embedded clip instead of the picture
+                    if (editTarget != null && photoEntry.isLivePhoto()) {
+                        photoEntry.isLivePhoto = false;
+                        photoEntry.isVideo = false;
+                    }
                     ArrayList<Object> entries = new ArrayList<>();
                     entries.add(photoEntry);
                     AndroidUtilities.runOnUIThread(() -> {
-                        openPhotoViewerForEdit(entries, file);
+                        openPhotoViewerForEdit(entries, file, editTarget);
                     });
                 } catch (Throwable e) {
                     e.printStackTrace();
@@ -9809,8 +9828,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             });
         }
 
-        private void openPhotoViewerForEdit(ArrayList<Object> entries, File sourceFile) {
+        private void openPhotoViewerForEdit(ArrayList<Object> entries, File sourceFile, MessageObject editTarget) {
             if (parentFragment == null || parentFragment.getParentActivity() == null) {
+                return;
+            }
+            if (editingMessageObject != editTarget) {
+                sourceFile.delete();
                 return;
             }
             MediaController.PhotoEntry photoEntry = (MediaController.PhotoEntry) entries.get(0);
@@ -9819,17 +9842,67 @@ public class ChatActivityEnterView extends FrameLayout implements
                 AndroidUtilities.runOnUIThread(new Runnable() {
                     @Override
                     public void run() {
-                        openPhotoViewerForEdit(entries, sourceFile);
+                        openPhotoViewerForEdit(entries, sourceFile, editTarget);
                     }
                 }, 100);
                 return;
             }
 
+            if (editTarget != null) {
+                // NagramX: start from the edited photo's own spoiler, so replacing a hidden photo can't uncover it by accident
+                photoEntry.hasSpoiler = com.dazewell.gram.composer.EditPasteMedia.hasSpoiler(editTarget);
+            }
+            if (editTarget != null && getFieldText() != null) {
+                // NagramX: a copy, entity parsing changes the text it is given and this one is still in the field
+                photoEntry.caption = new SpannableStringBuilder(getFieldText());
+            }
             PhotoViewer.getInstance().setParentActivity(parentFragment, resourcesProvider);
             PhotoViewer.getInstance().openPhotoForSelect(entries, 0, 2, false, new PhotoViewer.EmptyPhotoViewerProvider() {
                 boolean sending;
+
+                // NagramX: while editing, the photo and its caption go into the edited message
+                @Override
+                public boolean isEditingMessage() {
+                    return editTarget != null;
+                }
+
+                @Override
+                public boolean isEditingMessageResend() {
+                    return editTarget != null && editTarget.needResendWhenEdit();
+                }
+
+                @Override
+                public boolean allowSendingSubmenu() {
+                    return editTarget == null || !sourceFile.getName().endsWith(".gif"); // a gif goes out as a file, and that route drops the spoiler
+                }
+
+                @Override
+                public boolean onlyMediaOptionsInSendMenu() {
+                    return editTarget != null;
+                }
+
+                @Override
+                public void onApplyCaption(CharSequence caption) {
+                    if (editTarget != null && editingMessageObject == editTarget) {
+                        setFieldText(caption, true);
+                    }
+                }
+
                 @Override
                 public void sendButtonPressed(int index, VideoEditedInfo videoEditedInfo, boolean notify, int scheduleDate, int scheduleRepeatPeriod, boolean forceDocument) {
+                    if (editTarget != null) {
+                        if (editingMessageObject == editTarget && parentFragment != null) {
+                            sending = true;
+                            if (photoEntry.entities == null && photoEntry.caption != null) {
+                                // NagramX: the viewer only does this once the caption is touched, and the edit keeps raw markdown otherwise
+                                CharSequence[] caption = new CharSequence[]{photoEntry.caption};
+                                photoEntry.entities = MediaDataController.getInstance(currentAccount).getEntities(caption, supportsSendingNewEntities());
+                                photoEntry.caption = caption[0];
+                            }
+                            parentFragment.sendMedia(photoEntry, videoEditedInfo, notify, 0, 0, forceDocument, 0);
+                        }
+                        return;
+                    }
                     if (replyingQuote != null && parentFragment != null && replyingQuote.outdated) {
                         parentFragment.showQuoteMessageUpdate();
                         return;

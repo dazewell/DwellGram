@@ -3132,6 +3132,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             return false;
         }
 
+        // NagramX: an edit can't be scheduled, silenced or turned into a file, so its send menu keeps only the spoiler and caption items
+        default boolean onlyMediaOptionsInSendMenu() {
+            return false;
+        }
+
         default void onPollAttachReplace() {
 
         }
@@ -7750,7 +7755,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
                 return;
             }
-            if (parentChatActivity != null && parentChatActivity.isInScheduleMode() && !parentChatActivity.isEditingMessageMedia()) {
+            // NagramX: a photo pasted into an edited message has no attach sheet, so the provider reports the edit
+            if (parentChatActivity != null && parentChatActivity.isInScheduleMode() && !parentChatActivity.isEditingMessageMedia() && !(placeProvider != null && placeProvider.isEditingMessage())) {
                 showScheduleDatePickerDialog();
             } else {
                 sendPressed(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0);
@@ -7760,7 +7766,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             if (placeProvider != null && !placeProvider.allowSendingSubmenu()) return false;
             if (sendPhotoType == SELECT_TYPE_STICKER) return false;
             final boolean isStoryViewer = parentFragment != null && parentFragment.getLastStoryViewer() != null;
-            if (parentChatActivity != null && parentChatActivity.isInScheduleMode()) return false;
+            final boolean onlyMediaOptions = placeProvider != null && placeProvider.onlyMediaOptionsInSendMenu(); // NagramX: see the provider method
+            if (parentChatActivity != null && parentChatActivity.isInScheduleMode() && !onlyMediaOptions) return false;
             if (parentChatActivity == null && !isStoryViewer && placeProvider == null) return false;
             if (captionEdit.isCaptionOverLimit()) return false;
             final TLRPC.User user;
@@ -7807,9 +7814,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
             }
 
-            final boolean showSendAsFile = !canEdit && !captionEdit.hasTimer() && (placeProvider == null || placeProvider.canSendAsFile()) && !hasVideoEditsLostAsDocument();
-            final boolean showSchedule = !canEdit && canScheduleMessage && !hasTtl;
-            final boolean showSoundToggle = !(canEdit && canReplace) && !userIsSelf;
+            final boolean showSendAsFile = !onlyMediaOptions && !canEdit && !captionEdit.hasTimer() && (placeProvider == null || placeProvider.canSendAsFile()) && !hasVideoEditsLostAsDocument();
+            final boolean showSchedule = !onlyMediaOptions && !canEdit && canScheduleMessage && !hasTtl;
+            final boolean showSoundToggle = !onlyMediaOptions && !(canEdit && canReplace) && !userIsSelf;
             final boolean showCaptionTranslate = captionEdit != null && captionEdit.getText().length() > 0 && (!canEdit || canReplace);
             final boolean showSpoiler = canSpoiler && (!canEdit || canReplace);
             final boolean multipleSelected = placeProvider != null &&  placeProvider.getSelectedCount() > 1;
@@ -8409,6 +8416,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (captionEdit == null) return;
 
         String origin = captionEdit.getText().toString();
+        final PhotoViewerProvider requestedBy = placeProvider;
         Translator.translate(target, origin, provider, new Translator.Companion.TranslateCallBack() {
 
             final AtomicBoolean cancel = new AtomicBoolean();
@@ -8424,8 +8432,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             @Override
             public void onSuccess(@NotNull String translation) {
                 status.dismiss();
+                // NagramX: the request can't be stopped, so a cancelled or late result must not land on another photo
+                if (cancel.get() || placeProvider != requestedBy) return;
                 captionEdit.setText(translation);
                 setCaption(captionEdit.getText());
+                // NagramX: a pasted edit takes its caption from the entry, which a translation doesn't reach by itself
+                if (placeProvider != null && placeProvider.onlyMediaOptionsInSendMenu()) applyCaption();
             }
 
             @Override
@@ -15049,7 +15061,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 (parentChatActivity != null && !parentChatActivity.isSecretChat() && !parentChatActivity.isInScheduleMode() && user != null && !user.bot && !UserObject.isUserSelf(user) && !parentChatActivity.isEditingMessageMedia())
                 || (parentChatActivity == null && placeProvider != null && placeProvider.canSetTimer())
             );
-            if (placeProvider != null && placeProvider.getEditingMessageObject() != null) {
+            if (placeProvider != null && (placeProvider.getEditingMessageObject() != null || placeProvider.isEditingMessage())) { // NagramX: an edit can't set a self-destruct timer
                 allowTimeItem = false;
             }
             if (entry instanceof TLRPC.BotInlineResult) {

@@ -176,6 +176,10 @@ Cut, Copy, and Paste are available as composer toolbar buttons, added through th
 
 Select text in the message field and paste a URL, from the Paste menu, the toolbar Paste button, Ctrl+V or your keyboard's clipboard, and the selection becomes a link to it instead of being replaced. Only URLs starting with http://, https:// or tg:// count. Always on.
 
+### Paste a photo into a message you're editing <!-- #edit-paste-photo -->
+
+Paste an image while editing a message, drop it on the field or insert it from your keyboard, and it goes into that message instead of being sent separately. The photo editor opens with your text as the caption; hold Send there to hide the photo with a spoiler. Always on.
+
 ### Composer toolbar size <!-- #composer-scale --> <!-- #composer-spacing -->
 
 The toolbar row can be scaled from 75% to 125% in 5% steps. Its buttons sit packed close together without shrinking.
