@@ -41093,7 +41093,13 @@ public class ChatActivity extends BaseFragment implements
             }, instantCameraView != null && instantCameraView.isCompactSession() && scheduleDate == 0 ? 0 : 3000); // NagramX (#compact-video-recording): a compact one fades out at once, no fly-to-message; a scheduled send already closes itself
         }
         fillEditingMediaWithCaption(photoEntry.caption, photoEntry.entities);
-        AlertsCreator.ensurePaidMessageConfirmation(currentAccount, getDialogId(), 1, payStars -> {
+        // NagramX: a plain edit is free, so it counts as 0 paid messages and runs right here. A resend can wait for
+        // the Stars prompt, and by then the edit may be over or on another message.
+        final MessageObject editTarget = editingMessageObject;
+        AlertsCreator.ensurePaidMessageConfirmation(currentAccount, getDialogId(), editTarget != null && !editTarget.needResendWhenEdit() ? 0 : 1, payStars -> {
+            if (editTarget != null && editingMessageObject != editTarget) {
+                return;
+            }
             if (editingMessageObject != null && editingMessageObject.needResendWhenEdit()) {
                 MessageSuggestionParams params = messageSuggestionParams != null ?
                     messageSuggestionParams : MessageSuggestionParams.of(editingMessageObject.messageOwner.suggested_post);
