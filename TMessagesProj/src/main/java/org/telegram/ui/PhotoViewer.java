@@ -8416,6 +8416,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (captionEdit == null) return;
 
         String origin = captionEdit.getText().toString();
+        final PhotoViewerProvider requestedBy = placeProvider;
         Translator.translate(target, origin, provider, new Translator.Companion.TranslateCallBack() {
 
             final AtomicBoolean cancel = new AtomicBoolean();
@@ -8431,6 +8432,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             @Override
             public void onSuccess(@NotNull String translation) {
                 status.dismiss();
+                // NagramX: the request can't be stopped, so a cancelled or late result must not land on another photo
+                if (cancel.get() || placeProvider != requestedBy) return;
                 captionEdit.setText(translation);
                 setCaption(captionEdit.getText());
                 // NagramX: a pasted edit takes its caption from the entry, which a translation doesn't reach by itself
