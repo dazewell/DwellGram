@@ -9760,7 +9760,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (clipData.getItemCount() == 1 && clipData.getDescription().hasMimeType("image/*") && !isEditingBusinessLink()) {
                         editPhoto(clipData.getItemAt(0).getUri(), clipData.getDescription().getMimeType(0));
                         // NagramX: the text paste below would replace the selected part of the edited text with nothing
-                        if (editingMessageObject != null) {
+                        if (editingMessageObject != null && clipData.getItemAt(0).getUri() != null) {
                             isPaste = false;
                             return true;
                         }
