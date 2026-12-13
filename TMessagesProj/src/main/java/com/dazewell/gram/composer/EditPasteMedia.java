@@ -15,6 +15,14 @@ public final class EditPasteMedia {
     }
 
     /**
+     * Replacing a hidden photo keeps it hidden. Reads the flag itself, since MessageObject.hasMediaSpoilers()
+     * says false when spoilers are set to show directly.
+     */
+    public static boolean hasSpoiler(MessageObject message) {
+        return message.messageOwner != null && message.messageOwner.media != null && message.messageOwner.media.spoiler;
+    }
+
+    /**
      * The send path picks photo or document by file extension. A .webp would be attached as a file, and so
      * would a .gif, which a photo album rejects. Decoding goes by content, so .jpg makes both a photo.
      */

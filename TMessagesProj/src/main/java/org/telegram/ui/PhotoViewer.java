@@ -3132,6 +3132,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             return false;
         }
 
+        // NagramX: an edit can't be scheduled, silenced or turned into a file, so its send menu keeps only the spoiler and caption items
+        default boolean onlyMediaOptionsInSendMenu() {
+            return false;
+        }
+
         default void onPollAttachReplace() {
 
         }
@@ -7761,7 +7766,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             if (placeProvider != null && !placeProvider.allowSendingSubmenu()) return false;
             if (sendPhotoType == SELECT_TYPE_STICKER) return false;
             final boolean isStoryViewer = parentFragment != null && parentFragment.getLastStoryViewer() != null;
-            if (parentChatActivity != null && parentChatActivity.isInScheduleMode()) return false;
+            final boolean onlyMediaOptions = placeProvider != null && placeProvider.onlyMediaOptionsInSendMenu(); // NagramX: see the provider method
+            if (parentChatActivity != null && parentChatActivity.isInScheduleMode() && !onlyMediaOptions) return false;
             if (parentChatActivity == null && !isStoryViewer && placeProvider == null) return false;
             if (captionEdit.isCaptionOverLimit()) return false;
             final TLRPC.User user;
@@ -7808,9 +7814,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
             }
 
-            final boolean showSendAsFile = !canEdit && !captionEdit.hasTimer() && (placeProvider == null || placeProvider.canSendAsFile()) && !hasVideoEditsLostAsDocument();
-            final boolean showSchedule = !canEdit && canScheduleMessage && !hasTtl;
-            final boolean showSoundToggle = !(canEdit && canReplace) && !userIsSelf;
+            final boolean showSendAsFile = !onlyMediaOptions && !canEdit && !captionEdit.hasTimer() && (placeProvider == null || placeProvider.canSendAsFile()) && !hasVideoEditsLostAsDocument();
+            final boolean showSchedule = !onlyMediaOptions && !canEdit && canScheduleMessage && !hasTtl;
+            final boolean showSoundToggle = !onlyMediaOptions && !(canEdit && canReplace) && !userIsSelf;
             final boolean showCaptionTranslate = captionEdit != null && captionEdit.getText().length() > 0 && (!canEdit || canReplace);
             final boolean showSpoiler = canSpoiler && (!canEdit || canReplace);
             final boolean multipleSelected = placeProvider != null &&  placeProvider.getSelectedCount() > 1;

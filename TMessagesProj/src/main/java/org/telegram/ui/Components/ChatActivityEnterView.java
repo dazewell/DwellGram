@@ -9848,6 +9848,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 return;
             }
 
+            if (editTarget != null) {
+                photoEntry.hasSpoiler = com.dazewell.gram.composer.EditPasteMedia.hasSpoiler(editTarget);
+            }
             if (editTarget != null && getFieldText() != null) {
                 // NagramX: a copy, entity parsing changes the text it is given and this one is still in the field
                 photoEntry.caption = new SpannableStringBuilder(getFieldText());
@@ -9869,7 +9872,12 @@ public class ChatActivityEnterView extends FrameLayout implements
 
                 @Override
                 public boolean allowSendingSubmenu() {
-                    return editTarget == null;
+                    return editTarget == null || !sourceFile.getName().endsWith(".gif"); // a gif is sent as a file, which takes no spoiler
+                }
+
+                @Override
+                public boolean onlyMediaOptionsInSendMenu() {
+                    return editTarget != null;
                 }
 
                 @Override
