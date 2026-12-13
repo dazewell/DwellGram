@@ -7750,7 +7750,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
                 return;
             }
-            if (parentChatActivity != null && parentChatActivity.isInScheduleMode() && !parentChatActivity.isEditingMessageMedia()) {
+            // NagramX: a photo pasted into an edited message has no attach sheet, so the provider reports the edit
+            if (parentChatActivity != null && parentChatActivity.isInScheduleMode() && !parentChatActivity.isEditingMessageMedia() && !(placeProvider != null && placeProvider.isEditingMessage())) {
                 showScheduleDatePickerDialog();
             } else {
                 sendPressed(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0);
@@ -15049,7 +15050,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 (parentChatActivity != null && !parentChatActivity.isSecretChat() && !parentChatActivity.isInScheduleMode() && user != null && !user.bot && !UserObject.isUserSelf(user) && !parentChatActivity.isEditingMessageMedia())
                 || (parentChatActivity == null && placeProvider != null && placeProvider.canSetTimer())
             );
-            if (placeProvider != null && placeProvider.getEditingMessageObject() != null) {
+            if (placeProvider != null && (placeProvider.getEditingMessageObject() != null || placeProvider.isEditingMessage())) { // NagramX: an edit can't set a self-destruct timer
                 allowTimeItem = false;
             }
             if (entry instanceof TLRPC.BotInlineResult) {
