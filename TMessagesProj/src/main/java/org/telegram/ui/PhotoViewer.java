@@ -8433,6 +8433,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 status.dismiss();
                 captionEdit.setText(translation);
                 setCaption(captionEdit.getText());
+                // NagramX: a pasted edit takes its caption from the entry, which a translation doesn't reach by itself
+                if (placeProvider != null && placeProvider.onlyMediaOptionsInSendMenu()) applyCaption();
             }
 
             @Override
