@@ -9849,7 +9849,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
 
             if (editTarget != null && getFieldText() != null) {
-                // NagramX: a copy, the field is cleared before the edit reads its caption
+                // NagramX: a copy, entity parsing changes the text it is given and this one is still in the field
                 photoEntry.caption = new SpannableStringBuilder(getFieldText());
             }
             PhotoViewer.getInstance().setParentActivity(parentFragment, resourcesProvider);
