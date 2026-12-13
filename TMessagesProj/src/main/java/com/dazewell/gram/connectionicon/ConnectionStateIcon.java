@@ -9,7 +9,6 @@ import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.ViewParent;
 
 import androidx.annotation.NonNull;
@@ -22,6 +21,7 @@ import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedTextView;
 
+import java.lang.ref.WeakReference;
 import java.util.WeakHashMap;
 
 import xyz.nextalone.nagram.NaConfig;
@@ -41,11 +41,14 @@ public final class ConnectionStateIcon extends Drawable {
 
     private static final long FADE_MS = 250;
     private static final long PULSE_MS = 1600;
-    private static final WeakHashMap<View, ConnectionStateIcon> icons = new WeakHashMap<>();
+    // Values are weak too: the icon holds its host, so a strong value would pin every key forever.
+    // The host's overlay is what keeps the icon alive.
+    private static final WeakHashMap<View, WeakReference<ConnectionStateIcon>> icons = new WeakHashMap<>();
 
     private final View host;
     private final Anchor anchor;
     private final boolean avatarBadge;
+    private final Theme.ResourcesProvider resourcesProvider;
     private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private int state;
@@ -55,10 +58,11 @@ public final class ConnectionStateIcon extends Drawable {
     private long fadeStart;
     private int lastColor;
 
-    private ConnectionStateIcon(View host, Anchor anchor, boolean avatarBadge) {
+    private ConnectionStateIcon(View host, Anchor anchor, boolean avatarBadge, Theme.ResourcesProvider resourcesProvider) {
         this.host = host;
         this.anchor = anchor;
         this.avatarBadge = avatarBadge;
+        this.resourcesProvider = resourcesProvider;
     }
 
     public static boolean isEnabled() {
@@ -70,28 +74,28 @@ public final class ConnectionStateIcon extends Drawable {
      * the caller must drop the overlay text and keep its real title.
      */
     public static boolean interceptOverlay(View host, Anchor anchor, int titleId) {
-        return intercept(host, anchor, stateForTitle(titleId), false);
+        return intercept(host, anchor, stateForTitle(titleId), false, null);
     }
 
     /**
      * For a chat header: shows {@code connectionState} as a badge on the avatar {@code anchor}
      * yields. Returns false, so the caller shows the state as text, when no avatar is showing.
      */
-    public static boolean interceptAvatar(View host, Anchor avatar, int connectionState) {
+    public static boolean interceptAvatar(View host, Anchor avatar, int connectionState, Theme.ResourcesProvider resourcesProvider) {
         View a = avatar.get();
         if (a == null || a.getVisibility() != View.VISIBLE) {
-            ConnectionStateIcon existing = icons.get(host);
+            ConnectionStateIcon existing = find(host);
             if (existing != null) {
                 existing.setState(0);
             }
             return false;
         }
-        return intercept(host, avatar, connectionState, true);
+        return intercept(host, avatar, connectionState, true, resourcesProvider);
     }
 
-    private static boolean intercept(View host, Anchor anchor, int connectionState, boolean avatarBadge) {
+    private static boolean intercept(View host, Anchor anchor, int connectionState, boolean avatarBadge, Theme.ResourcesProvider resourcesProvider) {
         boolean enabled = isEnabled();
-        ConnectionStateIcon existing = icons.get(host);
+        ConnectionStateIcon existing = find(host);
         if (!enabled || iconFor(connectionState) == 0) {
             if (existing != null) {
                 existing.setState(0);
@@ -99,16 +103,17 @@ public final class ConnectionStateIcon extends Drawable {
             return enabled;
         }
         if (existing == null) {
-            existing = new ConnectionStateIcon(host, anchor, avatarBadge);
-            icons.put(host, existing);
-            if (host instanceof ViewGroup) {
-                ((ViewGroup) host).getOverlay().add(existing);
-            } else {
-                host.getOverlay().add(existing);
-            }
+            existing = new ConnectionStateIcon(host, anchor, avatarBadge, resourcesProvider);
+            icons.put(host, new WeakReference<>(existing));
+            host.getOverlay().add(existing);
         }
         existing.setState(connectionState);
         return true;
+    }
+
+    private static ConnectionStateIcon find(View host) {
+        WeakReference<ConnectionStateIcon> ref = icons.get(host);
+        return ref != null ? ref.get() : null;
     }
 
     private static int stateForTitle(int titleId) {
@@ -203,17 +208,17 @@ public final class ConnectionStateIcon extends Drawable {
             int r = AndroidUtilities.dp(8);
             float cx = x + text.getWidth() - r * 0.5f;
             float cy = y + r * 0.5f;
-            badgePaint.setColor(Theme.getColor(Theme.key_actionBarDefault));
+            badgePaint.setColor(Theme.getColor(Theme.key_actionBarDefault, resourcesProvider));
             badgePaint.setAlpha((int) (255 * alpha * fade));
             canvas.drawCircle(cx, cy, r, badgePaint);
-            int color = Theme.getColor(Theme.key_actionBarDefaultTitle);
+            int color = Theme.getColor(Theme.key_actionBarDefaultTitle, resourcesProvider);
             if (color != lastColor) {
                 icon.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
                 lastColor = color;
             }
             int size = AndroidUtilities.dp(12);
             drawIcon(canvas, now, alpha * fade, (int) (cx - size / 2f), (int) (cy - size / 2f), size);
-            invalidateSelf();
+            host.invalidate();
             return;
         }
 
@@ -249,7 +254,8 @@ public final class ConnectionStateIcon extends Drawable {
         }
         drawIcon(canvas, now, alpha * fade, (int) x + left, (int) y + top, size);
         // Pulse and fade both run off the clock, so keep frames coming while anything is drawn.
-        invalidateSelf();
+        // The overlay draws inside the host's own draw(), so invalidating the host redraws us.
+        host.invalidate();
     }
 
     private void drawIcon(Canvas canvas, long now, float alpha, int l, int t, int size) {
@@ -258,15 +264,6 @@ public final class ConnectionStateIcon extends Drawable {
         icon.setAlpha((int) (255 * alpha * pulse));
         icon.setBounds(l, t, l + size, t + size);
         icon.draw(canvas);
-    }
-
-    @Override
-    public void invalidateSelf() {
-        // The overlay invalidates only this drawable's bounds; keep them covering the host.
-        if (getBounds().width() != host.getWidth() || getBounds().height() != host.getHeight()) {
-            setBounds(0, 0, host.getWidth(), host.getHeight());
-        }
-        super.invalidateSelf();
     }
 
     @Override
