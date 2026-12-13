@@ -1974,6 +1974,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (!allowOverlayTitle || parentFragment.parentLayout == null) {
             return;
         }
+        // NagramX: with icon-only connection states the real title stays; the state is drawn as an icon after it.
+        if (com.dazewell.gram.connectionicon.ConnectionStateIcon.interceptOverlay(this, this::getTitleTextView, titleId)) {
+            title = null;
+            titleId = 0;
+            action = null;
+        }
         overlayTitleToSet[0] = title;
         overlayTitleToSet[1] = titleId;
         overlayTitleToSet[2] = action;

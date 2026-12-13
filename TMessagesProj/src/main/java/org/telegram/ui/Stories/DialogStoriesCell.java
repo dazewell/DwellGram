@@ -1291,6 +1291,11 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
     EllipsizeSpanAnimator ellipsizeSpanAnimator = new EllipsizeSpanAnimator(this);
 
     public void setTitleOverlayText(String titleOverlayText, int textId) {
+        // NagramX: the collapsed stories header stands in for the list title, so it gets the same icon-only state.
+        if (com.dazewell.gram.connectionicon.ConnectionStateIcon.interceptOverlay(this, () -> titleView, textId)) {
+            titleOverlayText = null;
+            textId = 0;
+        }
         final CharSequence subtitleToSet;
         if (textId == R.string.ConnectingToProxyWithDots) {
             subtitleToSet = AndroidUtilities.replaceArrows(getString(R.string.TitleSetupProxy), true, dp(8f / 3f), dp(2));

@@ -185,6 +185,8 @@
     <string name="UseEditedIcon">Show Icon Instead of \"edited\"</string>
     <string name="SilentMessageByDefault">Send without Sound</string>
     <string name="FolderNameAsTitle">Use Folder Name as Title</string>
+    <string name="IconConnectionStates">Connection Status as Icon</string>
+    <string name="IconConnectionStatesNotice">Waiting for network, Connecting and Updating show as a small pulsing icon instead of replacing the chat list title or a chat\'s status line.</string>
     <string name="SaveDeletedMessageForBotUser">Save Bot Messages</string>
     <string name="TranslatorKeepMarkdown">Keep Markdown</string>
     <string name="TranslatorOptions">Options</string>

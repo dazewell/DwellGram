@@ -1,0 +1,284 @@
+package com.dazewell.gram.connectionicon;
+
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
+
+import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.R;
+import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.ui.ActionBar.SimpleTextView;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.AnimatedTextView;
+
+import java.util.WeakHashMap;
+
+import xyz.nextalone.nagram.NaConfig;
+
+/**
+ * Icon-only connection states: instead of swapping a header's title (chat list) or status line
+ * (chat) for "Connecting…", "Updating…" and friends, keep the text and draw a small pulsing icon:
+ * raised after the title in the chat list, as a badge on the avatar's top corner in a chat.
+ * Drawn in the host's overlay, so it takes no layout space and needs no slot on the title view,
+ * whose right drawables are already taken by status, verified and mute icons. Main thread only.
+ */
+public final class ConnectionStateIcon extends Drawable {
+
+    public interface Anchor {
+        View get();
+    }
+
+    private static final long FADE_MS = 250;
+    private static final long PULSE_MS = 1600;
+    private static final WeakHashMap<View, ConnectionStateIcon> icons = new WeakHashMap<>();
+
+    private final View host;
+    private final Anchor anchor;
+    private final boolean avatarBadge;
+    private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private int state;
+    private Drawable icon;
+    private boolean shown;
+    private float fadeFrom;
+    private long fadeStart;
+    private int lastColor;
+
+    private ConnectionStateIcon(View host, Anchor anchor, boolean avatarBadge) {
+        this.host = host;
+        this.anchor = anchor;
+        this.avatarBadge = avatarBadge;
+    }
+
+    public static boolean isEnabled() {
+        return NaConfig.INSTANCE.getIconConnectionStates().Bool();
+    }
+
+    /**
+     * For a title overlay keyed by its string id (ActionBar, stories header). Returns true when
+     * the caller must drop the overlay text and keep its real title.
+     */
+    public static boolean interceptOverlay(View host, Anchor anchor, int titleId) {
+        return intercept(host, anchor, stateForTitle(titleId), false);
+    }
+
+    /**
+     * For a chat header: shows {@code connectionState} as a badge on the avatar {@code anchor}
+     * yields. Returns false, so the caller shows the state as text, when no avatar is showing.
+     */
+    public static boolean interceptAvatar(View host, Anchor avatar, int connectionState) {
+        View a = avatar.get();
+        if (a == null || a.getVisibility() != View.VISIBLE) {
+            ConnectionStateIcon existing = icons.get(host);
+            if (existing != null) {
+                existing.setState(0);
+            }
+            return false;
+        }
+        return intercept(host, avatar, connectionState, true);
+    }
+
+    private static boolean intercept(View host, Anchor anchor, int connectionState, boolean avatarBadge) {
+        boolean enabled = isEnabled();
+        ConnectionStateIcon existing = icons.get(host);
+        if (!enabled || iconFor(connectionState) == 0) {
+            if (existing != null) {
+                existing.setState(0);
+            }
+            return enabled;
+        }
+        if (existing == null) {
+            existing = new ConnectionStateIcon(host, anchor, avatarBadge);
+            icons.put(host, existing);
+            if (host instanceof ViewGroup) {
+                ((ViewGroup) host).getOverlay().add(existing);
+            } else {
+                host.getOverlay().add(existing);
+            }
+        }
+        existing.setState(connectionState);
+        return true;
+    }
+
+    private static int stateForTitle(int titleId) {
+        if (titleId == R.string.WaitingForNetwork) {
+            return ConnectionsManager.ConnectionStateWaitingForNetwork;
+        } else if (titleId == R.string.Updating) {
+            return ConnectionsManager.ConnectionStateUpdating;
+        } else if (titleId == R.string.ConnectingToProxyWithDots || titleId == R.string.ConnectingToProxy) {
+            return ConnectionsManager.ConnectionStateConnectingToProxy;
+        } else if (titleId == R.string.Connecting) {
+            return ConnectionsManager.ConnectionStateConnecting;
+        }
+        return 0;
+    }
+
+    private static int iconFor(int state) {
+        switch (state) {
+            case ConnectionsManager.ConnectionStateWaitingForNetwork:
+                return R.drawable.baseline_sync_problem_24;
+            case ConnectionsManager.ConnectionStateConnecting:
+                return R.drawable.baseline_sync_24;
+            case ConnectionsManager.ConnectionStateConnectingToProxy:
+                return R.drawable.proxy_on_solar;
+            case ConnectionsManager.ConnectionStateUpdating:
+                return R.drawable.cloud_sync;
+            default:
+                return 0;
+        }
+    }
+
+    private void setState(int newState) {
+        int res = iconFor(newState);
+        if (newState == state && (res != 0) == shown) {
+            return;
+        }
+        float current = fade(SystemClock.elapsedRealtime());
+        state = newState;
+        if (res != 0) {
+            Drawable d = ContextCompat.getDrawable(host.getContext(), res);
+            if (d != null) {
+                icon = d.mutate();
+                lastColor = 0;
+            }
+        }
+        boolean show = res != 0 && icon != null;
+        if (show != shown) {
+            fadeFrom = current;
+            fadeStart = SystemClock.elapsedRealtime();
+            shown = show;
+        }
+        host.invalidate();
+    }
+
+    private float fade(long now) {
+        if (fadeStart == 0) {
+            return shown ? 1f : 0f;
+        }
+        float t = Math.min(1f, (now - fadeStart) / (float) FADE_MS);
+        return fadeFrom + ((shown ? 1f : 0f) - fadeFrom) * t;
+    }
+
+    @Override
+    public void draw(@NonNull Canvas canvas) {
+        long now = SystemClock.elapsedRealtime();
+        float fade = fade(now);
+        if (icon == null || fade <= 0f) {
+            return;
+        }
+        View text = anchor.get();
+        // A hidden anchor needs no frames: showing it again invalidates the host, which redraws us.
+        if (text == null || text.getVisibility() != View.VISIBLE || text.getWidth() == 0) {
+            return;
+        }
+        float alpha = text.getAlpha();
+        float x = 0, y = 0;
+        View v = text;
+        while (v != null && v != host) {
+            x += v.getX();
+            y += v.getY();
+            ViewParent p = v.getParent();
+            v = p instanceof View ? (View) p : null;
+            if (v != null && v != host) {
+                alpha *= v.getAlpha();
+            }
+        }
+        if (v != host || alpha <= 0f) {
+            return;
+        }
+
+        if (avatarBadge) {
+            // Ring in the bar's own colour so the badge reads as cut into the avatar's corner.
+            int r = AndroidUtilities.dp(8);
+            float cx = x + text.getWidth() - r * 0.5f;
+            float cy = y + r * 0.5f;
+            badgePaint.setColor(Theme.getColor(Theme.key_actionBarDefault));
+            badgePaint.setAlpha((int) (255 * alpha * fade));
+            canvas.drawCircle(cx, cy, r, badgePaint);
+            int color = Theme.getColor(Theme.key_actionBarDefaultTitle);
+            if (color != lastColor) {
+                icon.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+                lastColor = color;
+            }
+            int size = AndroidUtilities.dp(12);
+            drawIcon(canvas, now, alpha * fade, (int) (cx - size / 2f), (int) (cy - size / 2f), size);
+            invalidateSelf();
+            return;
+        }
+
+        int textEnd;
+        int textHeight;
+        int color;
+        if (text instanceof SimpleTextView) {
+            SimpleTextView s = (SimpleTextView) text;
+            textEnd = s.getTextStartX() - (int) s.getX() + s.getTextWidth() + s.getRightDrawableWidth();
+            Drawable right2 = s.getRightDrawable2();
+            if (right2 != null) {
+                textEnd += AndroidUtilities.dp(4) + right2.getIntrinsicWidth();
+            }
+            textHeight = s.getTextHeight();
+            color = s.getTextColor();
+        } else if (text instanceof AnimatedTextView) {
+            AnimatedTextView a = (AnimatedTextView) text;
+            textEnd = a.getPaddingLeft() + (int) Math.ceil(a.getDrawable().getCurrentWidth());
+            textHeight = a.getTextHeight();
+            color = a.getTextColor();
+        } else {
+            return;
+        }
+
+        // Superscript: just past the title's end, raised to its cap line.
+        int size = AndroidUtilities.dp(12);
+        int left = textEnd + AndroidUtilities.dp(2);
+        left = Math.max(0, Math.min(left, text.getWidth() - size));
+        int top = (text.getHeight() - textHeight) / 2 - AndroidUtilities.dp(2);
+        if (color != lastColor) {
+            icon.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+            lastColor = color;
+        }
+        drawIcon(canvas, now, alpha * fade, (int) x + left, (int) y + top, size);
+        // Pulse and fade both run off the clock, so keep frames coming while anything is drawn.
+        invalidateSelf();
+    }
+
+    private void drawIcon(Canvas canvas, long now, float alpha, int l, int t, int size) {
+        float phase = (now % PULSE_MS) / (float) PULSE_MS;
+        float pulse = 0.4f + 0.6f * (0.5f + 0.5f * (float) Math.cos(phase * 2 * Math.PI));
+        icon.setAlpha((int) (255 * alpha * pulse));
+        icon.setBounds(l, t, l + size, t + size);
+        icon.draw(canvas);
+    }
+
+    @Override
+    public void invalidateSelf() {
+        // The overlay invalidates only this drawable's bounds; keep them covering the host.
+        if (getBounds().width() != host.getWidth() || getBounds().height() != host.getHeight()) {
+            setBounds(0, 0, host.getWidth(), host.getHeight());
+        }
+        super.invalidateSelf();
+    }
+
+    @Override
+    public void setAlpha(int alpha) {
+    }
+
+    @Override
+    public void setColorFilter(ColorFilter colorFilter) {
+    }
+
+    @Override
+    public int getOpacity() {
+        return PixelFormat.TRANSLUCENT;
+    }
+}
