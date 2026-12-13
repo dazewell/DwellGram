@@ -53047,6 +53047,12 @@ public class ChatActivity extends BaseFragment implements
                         icons.add(R.drawable.menu_reply);
                     }
                 }
+                // NagramX: expired view-once media renders as a service row, and this private-chat branch never offered Unpin, so a pinned one was stuck
+                if (allowUnpin) {
+                    items.add(LocaleController.getString(R.string.UnpinMessage));
+                    options.add(OPTION_UNPIN);
+                    icons.add(R.drawable.msg_unpin);
+                }
             }
 
             if (selectedObject != null && selectedObject.messageOwner != null) {
