@@ -4235,18 +4235,40 @@ public class ChatActivity extends BaseFragment implements
             }
             SpannableStringBuilder builder = new SpannableStringBuilder(editField.getText());
             // Cite lands at the caret (#cite), not always at the end. A range selection inserts after
-            // it rather than replacing it; no caret yet (-1) or a stale one falls back to the end.
-            int pos = editField.getSelectionEnd();
+            // it rather than replacing it, whichever way it was dragged; no caret yet (-1) or a stale
+            // one falls back to the end.
+            int pos = Math.max(editField.getSelectionStart(), editField.getSelectionEnd());
             if (pos < 0 || pos > builder.length()) {
                 pos = builder.length();
             }
-            // A caret inside an existing quote would nest the citation in it, so move past that quote.
-            QuoteSpan[] hostQuotes = builder.getSpans(pos, pos, QuoteSpan.class);
-            for (int i = 0; i < hostQuotes.length; i++) {
-                int qStart = builder.getSpanStart(hostQuotes[i]);
-                int qEnd = builder.getSpanEnd(hostQuotes[i]);
-                if (qStart < pos && pos < qEnd) {
-                    pos = qEnd;
+            // A caret inside a quote, link, mention or code block would put the citation inside it,
+            // so move past that block. Repeat, since its end can sit inside another one.
+            boolean moved = true;
+            while (moved) {
+                moved = false;
+                Object[] hosts = builder.getSpans(pos, pos, Object.class);
+                for (int i = 0; i < hosts.length; i++) {
+                    if (!(hosts[i] instanceof QuoteSpan || hosts[i] instanceof URLSpan || hosts[i] instanceof CodeHighlighting.Span)) {
+                        continue;
+                    }
+                    int hStart = builder.getSpanStart(hosts[i]);
+                    int hEnd = builder.getSpanEnd(hosts[i]);
+                    if (hStart < pos && pos < hEnd) {
+                        pos = hEnd;
+                        moved = true;
+                    }
+                }
+            }
+            // Inserting inside a bold/italic/... run would stretch it over the citation, so split
+            // each run that crosses the caret into two, the way removeStyle splits one.
+            TextStyleSpan[] runs = builder.getSpans(pos, pos, TextStyleSpan.class);
+            for (int i = 0; i < runs.length; i++) {
+                int rStart = builder.getSpanStart(runs[i]);
+                int rEnd = builder.getSpanEnd(runs[i]);
+                if (rStart < pos && pos < rEnd) {
+                    builder.removeSpan(runs[i]);
+                    builder.setSpan(new TextStyleSpan(new TextStyleSpan.TextStyleRun(runs[i].getTextStyleRun())), rStart, pos, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    builder.setSpan(new TextStyleSpan(new TextStyleSpan.TextStyleRun(runs[i].getTextStyleRun())), pos, rEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
             }
             // Leave a blank line between the citation and text before it, so it reads as a separate
