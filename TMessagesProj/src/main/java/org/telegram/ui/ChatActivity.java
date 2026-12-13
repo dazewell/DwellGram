@@ -4234,28 +4234,58 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             SpannableStringBuilder builder = new SpannableStringBuilder(editField.getText());
-            // Leave a blank line before a citation appended after existing text, so it reads as
-            // a separate block rather than butting up against whatever was already typed. Top up
-            // however many trailing \n are already there instead of always adding two, or a lone
-            // trailing \n (e.g. the user just pressed Enter) would end up with a double gap.
-            int len = builder.length();
-            if (len > 0) {
+            // Cite lands at the caret (#cite), not always at the end. A range selection inserts after
+            // it rather than replacing it; no caret yet (-1) or a stale one falls back to the end.
+            int pos = editField.getSelectionEnd();
+            if (pos < 0 || pos > builder.length()) {
+                pos = builder.length();
+            }
+            // A caret inside an existing quote would nest the citation in it, so move past that quote.
+            QuoteSpan[] hostQuotes = builder.getSpans(pos, pos, QuoteSpan.class);
+            for (int i = 0; i < hostQuotes.length; i++) {
+                int qStart = builder.getSpanStart(hostQuotes[i]);
+                int qEnd = builder.getSpanEnd(hostQuotes[i]);
+                if (qStart < pos && pos < qEnd) {
+                    pos = qEnd;
+                }
+            }
+            // Leave a blank line between the citation and text before it, so it reads as a separate
+            // block rather than butting up against whatever was already typed. Top up however many
+            // \n already precede the caret instead of always adding two, or a lone \n (e.g. the user
+            // just pressed Enter) would end up with a double gap.
+            if (pos > 0) {
                 int trailingNewlines = 0;
-                while (trailingNewlines < 2 && trailingNewlines < len && builder.charAt(len - 1 - trailingNewlines) == '\n') {
+                while (trailingNewlines < 2 && trailingNewlines < pos && builder.charAt(pos - 1 - trailingNewlines) == '\n') {
                     trailingNewlines++;
                 }
                 for (int i = trailingNewlines; i < 2; i++) {
-                    builder.append('\n');
+                    builder.insert(pos++, "\n");
                 }
             }
-            int start = builder.length();
-            builder.append(cite);
-            // putQuoteToEditable always leaves a trailing \n after the quote, so typed text lands outside it.
-            QuoteSpan.putQuoteToEditable(builder, start, builder.length(), false);
+            int start = pos;
+            builder.insert(pos, cite);
+            int end = start + cite.length();
+            // With text after the caret, leave the same blank line below the citation, and topped up
+            // the same way. The caret then sits on that blank line, ready for the answer.
+            if (end < builder.length()) {
+                int leadingNewlines = 0;
+                while (leadingNewlines < 2 && end + leadingNewlines < builder.length() && builder.charAt(end + leadingNewlines) == '\n') {
+                    leadingNewlines++;
+                }
+                for (int i = leadingNewlines; i < 2; i++) {
+                    builder.insert(end, "\n");
+                }
+            }
+            // putQuoteToEditable always leaves a trailing \n after the quote, so typed text lands outside it,
+            // and returns the offset just past that \n.
+            int caret = QuoteSpan.putQuoteToEditable(builder, start, end, false);
             if (chatActivity.actionBar != null && chatActivity.actionBar.isActionModeShowed()) {
                 chatActivity.clearSelectionMode();
             }
             enterView.setFieldText(builder);
+            if (caret >= 0 && caret <= editField.length()) {
+                editField.setSelection(caret);
+            }
             enterView.openKeyboard();
         }
 
