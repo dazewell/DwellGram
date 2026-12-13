@@ -3808,6 +3808,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
     private int sendEditRichMessageRequest(final TLRPC.TL_messages_editMessage req, final MessageObject messageObject, final BaseFragment fragment, final boolean onlyCheckbox) {
         final int reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
+            // NagramX: temporary NAX_SMOKE_edit-multi-photo probe, comes out before the feature
+            com.dazewell.gram.editmultiphoto.EditRichProbe.onResult(currentAccount, messageObject, req, response, error);
             if (error == null) {
                 if (onlyCheckbox && messageObject != null) {
                     messageObject.richCheckboxEcho = true;

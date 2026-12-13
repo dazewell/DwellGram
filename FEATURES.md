@@ -180,6 +180,8 @@ Select text in the message field and paste a URL, from the Paste menu, the toolb
 
 Paste an image while editing a message, drop it on the field or insert it from your keyboard, and it goes into that message instead of being sent separately. The photo editor opens with your text as the caption; hold Send there to hide the photo with a spoiler. Always on.
 
+### Add several photos to a message you're editing <!-- #edit-multi-photo -->
+
 ### Composer toolbar size <!-- #composer-scale --> <!-- #composer-spacing -->
 
 The toolbar row can be scaled from 75% to 125% in 5% steps. Its buttons sit packed close together without shrinking.

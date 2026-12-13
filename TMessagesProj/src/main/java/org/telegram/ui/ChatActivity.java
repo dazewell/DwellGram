@@ -37762,6 +37762,8 @@ public class ChatActivity extends BaseFragment implements
             );
             return;
         }
+        // NagramX: temporary NAX_SMOKE_edit-multi-photo probe, comes out before the feature
+        if (com.dazewell.gram.editmultiphoto.EditRichProbe.open(this, messageObject)) return;
 
         mentionContainer.getAdapter().setNeedBotContext(false);
         chatActivityEnterView.setVisibility(View.VISIBLE);
