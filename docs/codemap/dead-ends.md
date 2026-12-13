@@ -1169,3 +1169,22 @@ process's lines over its 300-line quota (`LOG_FLOWCTRL … DROPPED`) and the def
 only shows with `adb logcat -G 16M` and a fresh process.
 
 *(Established 2026-12-08, `#maps-fix`, device logs on 13.4.4, PR 707.)*
+
+## "Several photos can be added to a message while editing it"
+
+Not for an account without Premium, so the feature was dropped before design.
+
+- **An edit has one media slot.** `TL_messages_editMessage` takes a single `InputMedia` (`TLRPC.java:55063`). An album is
+  separate messages grouped together, and no request was found that adds an existing message to one.
+- **A rich message is the only way found to hold several photos in one message.** The same request has a `rich_message`
+  field (`TLRPC.java:55069`), and `RichEditor.setEditing` (`RichEditor.java:147`) already sends it through
+  `SendMessagesHelper.editRichMessage` (`SendMessagesHelper.java:3754`). Posting one is gated by `rich_message_posting`,
+  which defaults to `premium` (`AppGlobalConfig.java:178`, `MessagesController.java:22385`). Without it the editor
+  won't send photos (`RichEditor.java:1915`) and falls back to a plain message (`RichEditor.java:1998`).
+
+**Still unknown:** whether the server accepts `rich_message` in an edit of a message sent as plain text or as one photo.
+A probe was built but never got an answer, because the test account has no Premium. PR 738, closed unmerged, has it
+(`EditRichProbe`); start there with a Premium account. `editRichMessage` writes the new content into the local message
+before the server answers (`SendMessagesHelper.java:3785`), and a refusal doesn't put the old content back (`:3798`).
+
+*(Established 2026-12-12, PR 738.)*
