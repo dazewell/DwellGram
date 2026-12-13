@@ -24,12 +24,12 @@ public final class EditPasteMedia {
 
     /**
      * The send path picks photo or document by file extension. A .webp would be attached as a file, and so
-     * would a .gif, which a photo album rejects. Decoding goes by content, so .jpg makes both a photo.
+     * would a .gif, which a photo album rejects and which loses the spoiler of a hidden photo. Decoding goes by content, so .jpg makes both a photo.
      */
     public static String extension(MessageObject message, String mime) {
         if (mime.contains("video")) {
             return "mp4";
         }
-        return "image/gif".equals(mime) && !message.hasValidGroupId() ? "gif" : "jpg";
+        return "image/gif".equals(mime) && !message.hasValidGroupId() && !hasSpoiler(message) ? "gif" : "jpg";
     }
 }

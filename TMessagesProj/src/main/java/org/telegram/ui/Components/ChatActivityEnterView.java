@@ -9872,7 +9872,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
                 @Override
                 public boolean allowSendingSubmenu() {
-                    return editTarget == null || !sourceFile.getName().endsWith(".gif"); // a gif is sent as a file, which takes no spoiler
+                    return editTarget == null || !sourceFile.getName().endsWith(".gif"); // a gif goes out as a file, and that route drops the spoiler
                 }
 
                 @Override
