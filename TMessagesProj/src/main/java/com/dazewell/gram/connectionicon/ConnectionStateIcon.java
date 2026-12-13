@@ -15,6 +15,7 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.ActionBar.SimpleTextView;
@@ -49,6 +50,7 @@ public final class ConnectionStateIcon extends Drawable {
     private final Anchor anchor;
     private final boolean avatarBadge;
     private final Theme.ResourcesProvider resourcesProvider;
+    private Anchor avoid;
     private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private int state;
@@ -80,8 +82,10 @@ public final class ConnectionStateIcon extends Drawable {
     /**
      * For a chat header: shows {@code connectionState} as a badge on the avatar {@code anchor}
      * yields. Returns false, so the caller shows the state as text, when no avatar is showing.
+     * While the view {@code avoid} yields is visible (the auto-delete timer on the avatar's top
+     * right), the badge moves to the top left.
      */
-    public static boolean interceptAvatar(View host, Anchor avatar, int connectionState, Theme.ResourcesProvider resourcesProvider) {
+    public static boolean interceptAvatar(View host, Anchor avatar, Anchor avoid, int connectionState, Theme.ResourcesProvider resourcesProvider) {
         View a = avatar.get();
         if (a == null || a.getVisibility() != View.VISIBLE) {
             ConnectionStateIcon existing = find(host);
@@ -90,7 +94,36 @@ public final class ConnectionStateIcon extends Drawable {
             }
             return false;
         }
-        return intercept(host, avatar, connectionState, true, resourcesProvider);
+        boolean intercepted = intercept(host, avatar, connectionState, true, resourcesProvider);
+        ConnectionStateIcon icon = find(host);
+        if (icon != null) {
+            icon.avoid = avoid;
+        }
+        return intercepted;
+    }
+
+    /** Adds the state an icon on {@code host} stands for to an accessibility description. */
+    public static void appendDescription(View host, StringBuilder sb) {
+        ConnectionStateIcon icon = find(host);
+        int res = icon != null && icon.shown ? descriptionFor(icon.state) : 0;
+        if (res != 0) {
+            sb.append(", ").append(LocaleController.getString(res));
+        }
+    }
+
+    private static int descriptionFor(int state) {
+        switch (state) {
+            case ConnectionsManager.ConnectionStateWaitingForNetwork:
+                return R.string.WaitingForNetwork;
+            case ConnectionsManager.ConnectionStateConnecting:
+                return R.string.Connecting;
+            case ConnectionsManager.ConnectionStateConnectingToProxy:
+                return R.string.ConnectingToProxy;
+            case ConnectionsManager.ConnectionStateUpdating:
+                return R.string.Updating;
+            default:
+                return 0;
+        }
     }
 
     private static boolean intercept(View host, Anchor anchor, int connectionState, boolean avatarBadge, Theme.ResourcesProvider resourcesProvider) {
@@ -196,6 +229,9 @@ public final class ConnectionStateIcon extends Drawable {
             ViewParent p = v.getParent();
             v = p instanceof View ? (View) p : null;
             if (v != null && v != host) {
+                if (v.getVisibility() != View.VISIBLE) {
+                    return;
+                }
                 alpha *= v.getAlpha();
             }
         }
@@ -206,7 +242,9 @@ public final class ConnectionStateIcon extends Drawable {
         if (avatarBadge) {
             // Ring in the bar's own colour so the badge reads as cut into the avatar's corner.
             int r = AndroidUtilities.dp(8);
-            float cx = x + text.getWidth() - r * 0.5f;
+            View avoidView = avoid != null ? avoid.get() : null;
+            boolean left = avoidView != null && avoidView.getVisibility() == View.VISIBLE;
+            float cx = left ? x + r * 0.5f : x + text.getWidth() - r * 0.5f;
             float cy = y + r * 0.5f;
             badgePaint.setColor(Theme.getColor(Theme.key_actionBarDefault, resourcesProvider));
             badgePaint.setAlpha((int) (255 * alpha * fade));

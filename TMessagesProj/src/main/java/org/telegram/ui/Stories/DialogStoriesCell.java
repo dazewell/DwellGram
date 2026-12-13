@@ -1292,7 +1292,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
 
     public void setTitleOverlayText(String titleOverlayText, int textId) {
         // NagramX: the collapsed stories header stands in for the list title, so it gets the same icon-only state.
-        if (com.dazewell.gram.connectionicon.ConnectionStateIcon.interceptOverlay(this, () -> titleView, textId)) {
+        if (com.dazewell.gram.connectionicon.ConnectionStateIcon.interceptOverlay(this, () -> titleView.getVisibility() == VISIBLE ? titleView : telegramLogoView.getDrawingTitleView(), textId)) {
             titleOverlayText = null;
             textId = 0;
         }

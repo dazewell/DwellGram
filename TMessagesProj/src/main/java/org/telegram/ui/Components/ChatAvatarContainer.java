@@ -1983,7 +1983,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             title = getString(R.string.ConnectingToProxy);
         }
         // NagramX: with icon-only connection states the status line stays and the avatar carries a badge; no avatar falls back to text.
-        if (com.dazewell.gram.connectionicon.ConnectionStateIcon.interceptAvatar(this, () -> avatarImageView, currentConnectionState, resourcesProvider)) {
+        if (com.dazewell.gram.connectionicon.ConnectionStateIcon.interceptAvatar(this, () -> avatarImageView, () -> timeItem, currentConnectionState, resourcesProvider)) {
             title = null;
         }
         if (title == null) {
@@ -2055,6 +2055,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         } else if (animatedSubtitleTextView != null) {
             sb.append(animatedSubtitleTextView.getText());
         }
+        // NagramX: an icon-only connection state still reaches TalkBack.
+        com.dazewell.gram.connectionicon.ConnectionStateIcon.appendDescription(this, sb);
         info.setContentDescription(sb);
         if (info.isClickable()) {
             info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, getString(R.string.OpenProfile)));
