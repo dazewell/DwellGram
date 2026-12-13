@@ -9849,6 +9849,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
 
             if (editTarget != null) {
+                // NagramX: start from the edited photo's own spoiler, so replacing a hidden photo can't uncover it by accident
                 photoEntry.hasSpoiler = com.dazewell.gram.composer.EditPasteMedia.hasSpoiler(editTarget);
             }
             if (editTarget != null && getFieldText() != null) {

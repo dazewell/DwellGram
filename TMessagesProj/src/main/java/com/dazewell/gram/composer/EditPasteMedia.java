@@ -30,6 +30,9 @@ public final class EditPasteMedia {
         if (mime.contains("video")) {
             return "mp4";
         }
+        if ("image/png".equals(mime)) {
+            return "png"; // a very long image goes out as a file after all, and its type comes from the name
+        }
         return "image/gif".equals(mime) && !message.hasValidGroupId() && !hasSpoiler(message) ? "gif" : "jpg";
     }
 }
