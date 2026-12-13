@@ -9812,6 +9812,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                     in.close();
                     fos.close();
                     MediaController.PhotoEntry photoEntry = new MediaController.PhotoEntry(0, -1, 0, file.getAbsolutePath(), 0, isVideo, 0, 0, 0);
+                    // NagramX: sendMedia knows no live photos, it would attach the embedded clip instead of the picture
+                    if (editTarget != null && photoEntry.isLivePhoto()) {
+                        photoEntry.isLivePhoto = false;
+                        photoEntry.isVideo = false;
+                    }
                     ArrayList<Object> entries = new ArrayList<>();
                     entries.add(photoEntry);
                     AndroidUtilities.runOnUIThread(() -> {
