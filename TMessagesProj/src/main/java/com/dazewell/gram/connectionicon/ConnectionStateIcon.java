@@ -1,7 +1,9 @@
 package com.dazewell.gram.connectionicon;
 
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorFilter;
+import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -51,7 +53,10 @@ public final class ConnectionStateIcon extends Drawable {
     private final boolean avatarBadge;
     private final Theme.ResourcesProvider resourcesProvider;
     private Drawable ring;
-    private int ringColor;
+    private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    {
+        ringPaint.setStyle(Paint.Style.STROKE);
+    }
 
     private int state;
     private Drawable icon;
@@ -170,8 +175,14 @@ public final class ConnectionStateIcon extends Drawable {
         if (fade <= 0f) {
             return;
         }
-        float r = AndroidUtilities.dpf2(12f) * TIMER_SCALE * fade;
-        canvas.drawCircle(avatar.getX() + badgeCenterX(avatar), avatar.getY() + badgeCenterY() - AndroidUtilities.dpf2(0.33f), r, Theme.PAINT_CLEAR);
+        // Centred on the ring itself, so the gap around it is even all the way round.
+        float dx = 0, dy = 0;
+        if (icon.ring != null) {
+            dx = (icon.ring.getIntrinsicWidth() / 2f - AndroidUtilities.dpf2(10.5f)) * TIMER_SCALE;
+            dy = (icon.ring.getIntrinsicHeight() / 2f - AndroidUtilities.dpf2(10.5f)) * TIMER_SCALE;
+        }
+        float r = (AndroidUtilities.dpf2(9.5f) + AndroidUtilities.dpf2(2f)) * TIMER_SCALE * fade;
+        canvas.drawCircle(avatar.getX() + badgeCenterX(avatar) - dx, avatar.getY() + badgeCenterY() + dy, r, Theme.PAINT_CLEAR);
     }
 
     private static ConnectionStateIcon find(View host) {
@@ -270,36 +281,39 @@ public final class ConnectionStateIcon extends Drawable {
         }
 
         if (avatarBadge) {
-            // Styled as the auto-delete timer's twin: the same ring, size and colours, on the
+            // Styled as the auto-delete timer's twin: its ring's size and colours, on the
             // mirrored corner, with ChatAvatarContainer cutting the avatar out beneath it.
-            float cx = x + badgeCenterX(text);
-            float cy = y + badgeCenterY();
-            float scale = TIMER_SCALE;
-            canvas.save();
-            canvas.scale(scale, scale, cx, cy);
             int color = Theme.getColor(Theme.key_actionBarDefaultTitle, resourcesProvider);
             if (ring == null) {
                 Drawable d = ContextCompat.getDrawable(host.getContext(), R.drawable.msg_autodelete_badge2);
                 ring = d != null ? d.mutate() : null;
-                ringColor = 0;
             }
-            if (ring != null) {
-                if (color != ringColor) {
-                    ring.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
-                    ringColor = color;
-                }
-                int l = (int) (cx - AndroidUtilities.dp(10.5f));
-                int t = (int) (cy - AndroidUtilities.dp(10.5f));
-                ring.setBounds(l, t, l + ring.getIntrinsicWidth(), t + ring.getIntrinsicHeight());
-                ring.setAlpha((int) (255 * alpha * fade));
-                ring.draw(canvas);
+            if (ring == null) {
+                return;
             }
+            // TimerDrawable draws the ring from (centre - 10.5dp) at its intrinsic size, so its
+            // ring sits (size / 2 - 10.5dp) right of and below the item's centre. Mirror the
+            // ring's own centre, not the item's, or the pair ends up lopsided.
+            float scale = TIMER_SCALE;
+            float dx = (ring.getIntrinsicWidth() / 2f - AndroidUtilities.dpf2(10.5f)) * scale;
+            float dy = (ring.getIntrinsicHeight() / 2f - AndroidUtilities.dpf2(10.5f)) * scale;
+            float cx = x + badgeCenterX(text) - dx;
+            float cy = y + badgeCenterY() + dy;
+            canvas.save();
+            canvas.scale(scale, scale, cx, cy);
+            // A closed ring the timer ring's size: the timer's half-dashed ring stands for a
+            // countdown, which a connection state isn't. The asset above only gives the geometry.
+            float stroke = AndroidUtilities.dpf2(1.5f);
+            ringPaint.setStrokeWidth(stroke);
+            ringPaint.setColor(color);
+            ringPaint.setAlpha((int) (Color.alpha(color) * alpha * fade));
+            canvas.drawCircle(cx, cy, AndroidUtilities.dpf2(9.5f) - stroke / 2f, ringPaint);
             if (color != lastColor) {
                 icon.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
                 lastColor = color;
             }
-            int size = AndroidUtilities.dp(11);
-            drawIcon(canvas, now, alpha * fade, (int) (cx - size / 2f), (int) (cy - size / 2f), size);
+            int size = AndroidUtilities.dp(10);
+            drawIcon(canvas, now, alpha * fade, Math.round(cx - size / 2f), Math.round(cy - size / 2f), size);
             canvas.restore();
             host.invalidate();
             return;
