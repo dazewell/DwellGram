@@ -357,8 +357,12 @@ public final class VideoNoteShortcut {
                 return; // the lock already came down in between
             }
             ChatActivityEnterView enterView = chat.getChatActivityEnterView();
+            VideoMemoSignature.onMemoStarting(chat); // before the start: its camera-open state can fire from inside it
             boolean started = enterView != null && !chat.isFinished && chat.getParentActivity() != null
                     && enterView.startRoundVideoFromShortcut(front, !locked);
+            if (!started) {
+                VideoMemoSignature.onMemoFailed(chat);
+            }
             if (camera) {
                 CameraMemo.onStart(chat, started);
             }
@@ -663,6 +667,7 @@ public final class VideoNoteShortcut {
 
     /** End of ChatActivity's needStartRecordVideo delegate. */
     public static void onRecordVideoState(ChatActivity chat, int state) {
+        VideoMemoSignature.onRecordVideoState(chat, state); // locked or not
         if (!isSessionChat(chat)) {
             return;
         }
@@ -678,7 +683,8 @@ public final class VideoNoteShortcut {
     }
 
     /** ChatActivity.sendMedia, once the clip has been handed to SendMessagesHelper. Ends the memo on the launcher. */
-    public static void onMediaSent(ChatActivity chat) {
+    public static void onMediaSent(ChatActivity chat, org.telegram.messenger.VideoEditedInfo info, int scheduleDate) {
+        VideoMemoSignature.onMediaSent(chat, info, scheduleDate);
         if (phase == IDLE) {
             CameraMemo.onMediaSent(chat);
         }

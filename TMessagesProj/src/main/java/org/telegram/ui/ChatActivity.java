@@ -41112,7 +41112,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             afterMessageSend();
-            com.dazewell.gram.videonote.VideoNoteShortcut.onMediaSent(this); // NagramX: a video memo recorded under the lock locks only once its clip is queued
+            com.dazewell.gram.videonote.VideoNoteShortcut.onMediaSent(this, videoEditedInfo, scheduleDate); // NagramX: a video memo recorded under the lock locks only once its clip is queued, and its signature follows it
         }, stars);
     }
 

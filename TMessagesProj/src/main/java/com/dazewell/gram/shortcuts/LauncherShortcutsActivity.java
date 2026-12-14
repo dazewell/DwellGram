@@ -85,6 +85,7 @@ public class LauncherShortcutsActivity extends BaseNekoXSettingsActivity {
             getString(R.string.CameraInVideoMessagesRear),
             getString(R.string.VideoNoteShortcutCameraBoth)
     }, null));
+    private final AbstractConfigCell videoMemoSignatureRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getVideoMemoSignature(), getString(R.string.VideoMemoSignatureNotice)));
     private final AbstractConfigCell textMemoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTextMemoShortcut(), getString(R.string.TextMemoShortcutNotice)));
     private final AbstractConfigCell textMemoSignatureRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTextMemoSignature(), getString(R.string.TextMemoSignatureNotice)));
     private final AbstractConfigCell textMemoSignatureEditorRow = cellGroup.appendCell(new ConfigCellText("TextMemoSignatureEdit", () -> presentFragment(new com.dazewell.gram.videonote.TextMemoSignatureActivity())));

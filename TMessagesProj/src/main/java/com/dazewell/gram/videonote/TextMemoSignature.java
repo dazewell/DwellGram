@@ -187,6 +187,11 @@ public final class TextMemoSignature {
         }
         int offset = body[0].length() + 2;
         body[0] = body[0].toString() + "\n\n" + text;
+        return addEntities(account, offset, entities);
+    }
+
+    /** The signature's own entities moved to offset, mentions resolved for this account, added to entities (or a new list). */
+    ArrayList<TLRPC.MessageEntity> addEntities(int account, int offset, ArrayList<TLRPC.MessageEntity> entities) {
         if (entities == null) {
             entities = new ArrayList<>();
         }
