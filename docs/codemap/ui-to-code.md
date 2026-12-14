@@ -8,7 +8,7 @@ before relying on it — see the README.
 The chat-list factories need three sources: Glass, frosted, and static colour.
 The single-source factory constructor uses the capture even with blur off;
 the explicit factories now select static colour instead
-(`DialogsActivity.java:2867-2875`; `BlurredBackgroundDrawable.java:783-787`).
+(`DialogsActivity.java:2868-2876`; `BlurredBackgroundDrawable.java:783-787`).
 Glass navigation and folder/search panels use the account/theme blur gate and
 configured strength (`BlurredBackgroundProviderImpl.java:26-32,138-153`).
 The chat header, tag strip and gift-note composer also consume the strength
@@ -21,13 +21,14 @@ with a 12dp margin, in both Rounded and plain navigation.
 
 Chats uses its own capture pipeline, so it retains the parent capture callback
 itself and notifies navigation after source geometry is captured
-(`DialogsActivity.java:14714-14715,14750-14754,14767-14771`). The parent recording
+(`DialogsActivity.java:14715-14716,14751-14755,14768-14772`). The parent recording
 expands the available child source parts; without this notification, an initial
 recording with no parts can remain colour-only. The callback is cleared on both
-view clearing and fragment destruction (`DialogsActivity.java:3176-3184`).
+view clearing and fragment destruction (`DialogsActivity.java:3177-3185`).
 
 Strength maps to tint alpha in one place (`NaConfig.kt:1796-1803`): 0–50 is
-`1 - p/200` (50 = 0.75), above 50 it falls to 0.30 at 100. **Disproven:** an
+`1 - p/200` (50 = 0.75), above 50 it falls to 0.10 at 100. Without Liquid Glass, Chats records rows at 1/8 scale; its suppressor is
+scroll-aligned so a see-through panel does not shimmer while scrolling (`DialogsActivity.java:2856-2857`). **Disproven:** an
 "opaque" Material navigation at strength 50 is not a capture bug; a device probe
 showed fill alpha 191 with an eligible, attached GlassSourceRenderNode, and the
 40dp blur of mostly white rows reads as solid under a 75% tint.

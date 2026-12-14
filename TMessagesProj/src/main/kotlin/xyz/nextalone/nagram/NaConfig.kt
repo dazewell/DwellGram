@@ -1799,7 +1799,7 @@ object NaConfig {
         if (percent <= 50) {
             return 1f - percent / 200f
         }
-        return 0.75f - (percent - 50) / 50f * 0.45f
+        return 0.75f - (percent - 50) / 50f * 0.65f
     }
 
     @Volatile
