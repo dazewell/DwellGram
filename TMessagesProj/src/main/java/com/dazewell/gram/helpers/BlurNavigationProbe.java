@@ -22,9 +22,12 @@ public final class BlurNavigationProbe {
     private static final class Trace {
         int account, lines, sequence, parents, state, arm = 2;
         int downsample = -1, offsetX, offsetY, totalDy, scrollEvents;
+        int headerY = Integer.MIN_VALUE, listY, storiesY;
+        int idleCaptures, animationCaptures, lastFlags;
         boolean edges, path, pathKnown, captureLogged;
         String screen;
-        final Runnable end = () -> log("END post-idle-window parents=" + parents);
+        final Runnable end = () -> log("END post-idle-window parents=" + parents + " idleCaptures=" + idleCaptures
+                + " animationCaptures=" + animationCaptures + " lastFlags=" + lastFlags + " stretched=" + path);
 
         void log(String event) {
             if (lines++ < 160 || event.startsWith("END")) {
@@ -55,6 +58,8 @@ public final class BlurNavigationProbe {
                 trace.arm = 2;
                 trace.log("STATE event=" + state + " actual=" + trace.state + " scrollEvents=" + trace.scrollEvents + " totalDy=" + trace.totalDy);
                 if (trace.state == RecyclerView.SCROLL_STATE_IDLE) {
+                    trace.idleCaptures = 0;
+                    trace.animationCaptures = 0;
                     trace.log("IDLE parents=" + trace.parents);
                     view.postDelayed(trace.end, 3000);
                 }
@@ -87,8 +92,15 @@ public final class BlurNavigationProbe {
         }
         latestCapture.put(account, trace);
         trace.sequence++;
+        final boolean animating = list instanceof RecyclerListView && ((RecyclerListView) list).isAnimating();
+        trace.state = ((RecyclerListView) list).getScrollState();
+        trace.lastFlags = flags;
+        if (trace.state == RecyclerView.SCROLL_STATE_IDLE) {
+            trace.idleCaptures++;
+            if (animating) trace.animationCaptures++;
+        }
         trace.captureLogged = trace.arm > 0 || trace.edges != edges || trace.downsample != downsample
-                || trace.state == RecyclerView.SCROLL_STATE_IDLE && (trace.offsetX != offsetX || trace.offsetY != offsetY);
+                || trace.state == RecyclerView.SCROLL_STATE_IDLE && (trace.idleCaptures <= 12 || trace.offsetX != offsetX || trace.offsetY != offsetY);
         if (trace.arm > 0) trace.arm--;
         trace.edges = edges;
         trace.downsample = downsample;
@@ -96,7 +108,7 @@ public final class BlurNavigationProbe {
         trace.offsetY = offsetY;
         if (trace.captureLogged) {
             trace.log("CAPTURE edges=" + edges + " downsample=" + downsample + " offset=" + offsetX + "," + offsetY
-                    + " flags=" + flags + " state=" + trace.state + " scrollEvents=" + trace.scrollEvents + " totalDy=" + trace.totalDy);
+                    + " flags=" + flags + " state=" + trace.state + " animating=" + animating + " scrollEvents=" + trace.scrollEvents + " totalDy=" + trace.totalDy);
         }
     }
 
@@ -108,9 +120,9 @@ public final class BlurNavigationProbe {
         trace.path = stretched;
     }
 
-    public static void captured(int account) {
+    public static void captureInvalidated(int account, boolean aggregateRerecorded) {
         Trace trace = latestCapture.get(account);
-        if (trace != null && trace.captureLogged) trace.log("CHILD_CAPTURED");
+        if (trace != null && trace.captureLogged) trace.log("CHILD_INVALIDATION_DONE aggregateRerecorded=" + aggregateRerecorded);
     }
 
     public static void parentRecorded(int account) {
@@ -120,11 +132,27 @@ public final class BlurNavigationProbe {
         if (trace.captureLogged) trace.log("PARENT_RECORDED count=" + trace.parents);
     }
 
-    public static void avatarSnap(View list, float shown) {
+    public static void chatsMotion(View list, float headerY, float listY, float storiesY) {
         Trace trace = traces.get(list);
-        if (trace != null) {
-            trace.log("AVATAR_SNAP shown=" + shown);
+        if (trace == null) return;
+        final int header = Math.round(headerY), offset = Math.round(listY), stories = Math.round(storiesY);
+        if (trace.captureLogged || trace.state == RecyclerView.SCROLL_STATE_IDLE
+                && (trace.headerY != header || trace.listY != offset || trace.storiesY != stories)) {
+            trace.log("CHATS_MOTION header=" + header + " list=" + offset + " stories=" + stories);
+        }
+        trace.headerY = header;
+        trace.listY = offset;
+        trace.storiesY = stories;
+    }
+
+    public static void listMotion(View list, float offset) {
+        Trace trace = traces.get(list);
+        if (trace == null) return;
+        final int value = Math.round(offset);
+        if (trace.state == RecyclerView.SCROLL_STATE_IDLE && value != trace.listY) {
+            trace.log("LIST_MOTION_AFTER_IDLE offset=" + value);
             trace.arm = 2;
         }
+        trace.listY = value;
     }
 }

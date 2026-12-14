@@ -244,7 +244,6 @@ public class BaseFragmentSimpleGlass {
         this.contentView = contentView;
         this.clipView = listView;
         listView.setCaptureSectionsDecoratorAllowed(true);
-        com.dazewell.gram.helpers.BlurNavigationProbe.bind(currentAccount, listView, contentView); // NagramX: temporary scroll/edge trace.
         capture = (canvas, position) -> Blur3Utils.captureRelativeParent(listView, canvas, position, listView, contentView);
         glassEngine.addScrolledView(listView);
 
@@ -338,11 +337,7 @@ public class BaseFragmentSimpleGlass {
             glassCaptureSourceCanvas.setRootView(contentView);
             glassCaptureSourceCanvas.setAllowDownsample(!glassEngine.hasScrollEdges());
             glassCaptureSourceCanvas.setOffset(glassEngine.getScrollOffsetX(), glassEngine.getScrollOffsetY());
-            // NagramX: temporary trace correlates sampling changes with child and parent recording.
-            final GlassCaptureSourceCanvas.Source probeSource = glassCaptureSourceCanvas.getSource(GlassCaptureSourceCanvas.SourceIndex.FROSTED_GLASS);
-            com.dazewell.gram.helpers.BlurNavigationProbe.beforeCapture(currentAccount, clipView, glassEngine.hasScrollEdges(), probeSource.getDownsample(), probeSource.getDownsampleOffsetX(), probeSource.getDownsampleOffsetY(), flags);
             glassCaptureSourceCanvas.invalidate();
-            com.dazewell.gram.helpers.BlurNavigationProbe.captured(currentAccount); // NagramX: temporary capture completion marker.
         }
 
         if (onCaptured != null) {

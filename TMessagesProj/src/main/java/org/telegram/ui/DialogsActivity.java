@@ -1851,6 +1851,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         public void setViewsOffset(float viewOffset) {
+            com.dazewell.gram.helpers.BlurNavigationProbe.listMotion(this, viewOffset); // NagramX: temporary post-idle pull/spring trace.
             DialogsActivity.viewOffset = viewOffset;
             int n = getChildCount();
             for (int i = 0; i < n; i++) {
@@ -4270,6 +4271,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             viewPage.addView(viewPage.progressView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
             viewPage.listView = new DialogsRecyclerView(context, viewPage);
+            com.dazewell.gram.helpers.BlurNavigationProbe.bind(currentAccount, viewPage.listView, contentView); // NagramX: temporary Chats scroll/edge trace.
             glassEngine.addScrolledView(viewPage.listView);
             viewPage.scroller = new RecyclerListViewScroller(viewPage.listView);
             viewPage.listView.setAllowStopHeaveOperations(true);
@@ -14722,7 +14724,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             scrollableViewNoiseSuppressor.setupRenderNodes(iBlur3Positions, hasBottomBlur ? 2 : 1);
         }
-        scrollableViewNoiseSuppressor.invalidateResultRenderNodes(iBlur3Capture, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
+        // NagramX: temporary trace of the Chats capture pipeline, without changing its rendering.
+        final DialogsRecyclerView probeList = viewPages != null && viewPages.length > 0 && viewPages[0] != null ? viewPages[0].listView : null;
+        com.dazewell.gram.helpers.BlurNavigationProbe.beforeCapture(currentAccount, probeList, glassEngine.hasScrollEdges(), scrollableViewNoiseSuppressor.getDownsample(DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS), glassEngine.getScrollOffsetX(), glassEngine.getScrollOffsetY(), flags);
+        com.dazewell.gram.helpers.BlurNavigationProbe.chatsMotion(probeList, scrollYOffset, probeList != null ? probeList.getViewOffset() : 0, storiesOverscroll);
+        final boolean probeAggregateRerecorded = scrollableViewNoiseSuppressor.invalidateResultRenderNodes(iBlur3Capture, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
+        com.dazewell.gram.helpers.BlurNavigationProbe.captureInvalidated(currentAccount, probeAggregateRerecorded); // NagramX: false still allows retained child nodes to update.
     }
 
     private int calculateListViewPaddingBottom() {

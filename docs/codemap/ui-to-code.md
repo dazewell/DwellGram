@@ -8,7 +8,7 @@ before relying on it — see the README.
 The chat-list factories need three sources: Glass, frosted, and static colour.
 The single-source factory constructor uses the capture even with blur off;
 the explicit factories now select static colour instead
-(`DialogsActivity.java:2850-2859`; `BlurredBackgroundDrawable.java:783-787`).
+(`DialogsActivity.java:2851-2860`; `BlurredBackgroundDrawable.java:783-787`).
 Glass navigation and folder/search panels use the account/theme blur gate and
 configured strength (`BlurredBackgroundProviderImpl.java:26-32,138-153`).
 The chat header, tag strip and gift-note composer also consume the strength

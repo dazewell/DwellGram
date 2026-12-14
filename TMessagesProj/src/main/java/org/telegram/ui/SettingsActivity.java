@@ -725,7 +725,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (avatarGooey == null || searchItem != null && searchItem.isSearchFieldVisible2() || avatarHideShown <= 0 || avatarHideShown >= 1) {
             return;
         }
-        com.dazewell.gram.helpers.BlurNavigationProbe.avatarSnap(listView, avatarHideShown); // NagramX: temporary post-idle scroll trace.
         if (avatarHideShown >= 0.5f) {
             listView.smoothScrollBy(0, (int) -(avatarShownY - avatarListY), CubicBezierInterpolator.EASE_OUT_QUINT);
         } else {
