@@ -13602,7 +13602,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     public int getRestingFieldHeight() {
         if (messageEditText == null) return dp(DEFAULT_HEIGHT);
         final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
-        final int line = messageEditText.getPaddingTop() + messageEditText.getPaddingBottom() + messageEditText.getLineHeight();
+        int line = messageEditText.getPaddingTop() + messageEditText.getPaddingBottom() + messageEditText.getLineHeight();
+        if (messageEditText.getMinimumHeight() > dp(DEFAULT_HEIGHT)) line = Math.max(line, messageEditText.getMinimumHeight()); // NagramX (#composer-send-inline): a bigger Send beside the field grows the row through this floor
         return Math.max(dp(DEFAULT_HEIGHT), line + lp.topMargin + lp.bottomMargin);
     }
 

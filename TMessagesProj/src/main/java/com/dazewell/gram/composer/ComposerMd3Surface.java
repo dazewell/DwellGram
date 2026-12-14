@@ -789,8 +789,14 @@ public final class ComposerMd3Surface {
                     sendDrawn.set(sendSlot.right - drawn, sendSlot.centerY() - drawn / 2f, sendSlot.right, sendSlot.centerY() + drawn / 2f);
                     sendTarget.set(sendDrawn);
                     if (scale != 1f) {
-                        final float ring = dp(ComposerGeometry.SEND_INSET) * scale;
-                        sendTarget.inset(ring, ring);
+                        // The disc as the container really draws it: its live scale also carries the ephemeral-message
+                        // squeeze, about the square's centre, which the fold's offset moves to hold the end edge.
+                        final View column = enterView.getAudioVideoButtonContainer() != null && enterView.getAudioVideoButtonContainer().getParent() instanceof View
+                                ? (View) enterView.getAudioVideoButtonContainer().getParent() : null;
+                        final float live = column != null ? column.getScaleX() : scale;
+                        final float cx = sendSlot.centerX() + (1f - scale) * slot / 2f;
+                        final float half = (slot / 2f - dp(ComposerGeometry.SEND_INSET)) * live;
+                        sendTarget.set(cx - half, sendSlot.centerY() - half, cx + half, sendSlot.centerY() + half);
                     }
                 }
             }
