@@ -30,7 +30,7 @@ import xyz.nextalone.nagram.NaConfig;
 /**
  * Icon-only connection states: instead of swapping a header's title (chat list) or status line
  * (chat) for "Connecting…", "Updating…" and friends, keep the text and draw a small pulsing icon:
- * raised after the title in the chat list, as a badge on the avatar's top corner in a chat.
+ * raised after the title in the chat list, as a badge on the avatar's top-left corner in a chat.
  * Drawn in the host's overlay, so it takes no layout space and needs no slot on the title view,
  * whose right drawables are already taken by status, verified and mute icons. Main thread only.
  */
@@ -50,7 +50,6 @@ public final class ConnectionStateIcon extends Drawable {
     private final Anchor anchor;
     private final boolean avatarBadge;
     private final Theme.ResourcesProvider resourcesProvider;
-    private Anchor avoid;
     private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private int state;
@@ -82,10 +81,10 @@ public final class ConnectionStateIcon extends Drawable {
     /**
      * For a chat header: shows {@code connectionState} as a badge on the avatar {@code anchor}
      * yields. Returns false, so the caller shows the state as text, when no avatar is showing.
-     * While the view {@code avoid} yields is visible (the auto-delete timer on the avatar's top
-     * right), the badge moves to the top left.
+     * The badge sits on the top-left corner: the auto-delete timer owns the top right and the
+     * online dot and community badge the bottom.
      */
-    public static boolean interceptAvatar(View host, Anchor avatar, Anchor avoid, int connectionState, Theme.ResourcesProvider resourcesProvider) {
+    public static boolean interceptAvatar(View host, Anchor avatar, int connectionState, Theme.ResourcesProvider resourcesProvider) {
         View a = avatar.get();
         if (a == null || a.getVisibility() != View.VISIBLE) {
             ConnectionStateIcon existing = find(host);
@@ -94,12 +93,7 @@ public final class ConnectionStateIcon extends Drawable {
             }
             return false;
         }
-        boolean intercepted = intercept(host, avatar, connectionState, true, resourcesProvider);
-        ConnectionStateIcon icon = find(host);
-        if (icon != null) {
-            icon.avoid = avoid;
-        }
-        return intercepted;
+        return intercept(host, avatar, connectionState, true, resourcesProvider);
     }
 
     /** Adds the state an icon on {@code host} stands for to an accessibility description. */
@@ -242,9 +236,7 @@ public final class ConnectionStateIcon extends Drawable {
         if (avatarBadge) {
             // Ring in the bar's own colour so the badge reads as cut into the avatar's corner.
             int r = AndroidUtilities.dp(8);
-            View avoidView = avoid != null ? avoid.get() : null;
-            boolean left = avoidView != null && avoidView.getVisibility() == View.VISIBLE;
-            float cx = left ? x + r * 0.5f : x + text.getWidth() - r * 0.5f;
+            float cx = x + r * 0.5f;
             float cy = y + r * 0.5f;
             badgePaint.setColor(Theme.getColor(Theme.key_actionBarDefault, resourcesProvider));
             badgePaint.setAlpha((int) (255 * alpha * fade));

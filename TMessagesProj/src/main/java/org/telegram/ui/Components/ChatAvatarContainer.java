@@ -1983,7 +1983,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             title = getString(R.string.ConnectingToProxy);
         }
         // NagramX: with icon-only connection states the status line stays and the avatar carries a badge; no avatar falls back to text.
-        if (com.dazewell.gram.connectionicon.ConnectionStateIcon.interceptAvatar(this, () -> avatarImageView, () -> timeItem, currentConnectionState, resourcesProvider)) {
+        if (com.dazewell.gram.connectionicon.ConnectionStateIcon.interceptAvatar(this, () -> avatarImageView, currentConnectionState, resourcesProvider)) {
             title = null;
         }
         if (title == null) {
