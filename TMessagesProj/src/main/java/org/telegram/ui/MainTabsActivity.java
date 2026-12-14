@@ -218,8 +218,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 final int width = fragmentView.getMeasuredWidth();
                 final int height = fragmentView.getMeasuredHeight();
 
-                com.dazewell.gram.helpers.BlurNavigationProbe.parentRecorded(currentAccount); // NagramX: temporary actual parent recording trace.
-
                 canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
 
                 for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
@@ -1507,7 +1505,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         blur3_updateFadeColors();
         if (tabsViewBackground != null) {
             tabsViewBackground.updateColors();
-            com.dazewell.gram.helpers.BlurNavigationProbe.panel(currentAccount, resourceProvider, tabsViewBackground); // NagramX: temporary actual fill/source metadata.
         }
         blur3_invalidateBlur();
         if (fadeView != null) {

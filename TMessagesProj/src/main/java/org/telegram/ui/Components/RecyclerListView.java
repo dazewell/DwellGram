@@ -3209,8 +3209,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     public void capture(Canvas canvas, RectF position) {
         final long drawingTime = SystemClock.uptimeMillis();
 
-        com.dazewell.gram.helpers.BlurNavigationProbe.capturePath(this, hasActiveEdgeEffects() && getOverScrollMode() != OVER_SCROLL_NEVER, position); // NagramX: temporary actual capture-path trace.
-
         if (hasActiveEdgeEffects() && getOverScrollMode() != OVER_SCROLL_NEVER) {
             if (selfTransformationsMatrix == null) {
                 selfTransformationsMatrix = new Matrix();
