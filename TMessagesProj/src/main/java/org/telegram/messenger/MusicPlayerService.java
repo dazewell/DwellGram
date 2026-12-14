@@ -846,6 +846,13 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
         }
         if (mediaSession != null) {
             mediaSession.setCallback(null);
+            // NagramX: since 13.4.4 this session is static and outlives the service instead of being
+            // released, so its last metadata and PLAYING state would keep the media chip in the shade
+            // (same cause as the singleton above). Clear both; createNotification() sets them again.
+            mediaSession.setPlaybackState(new PlaybackStateCompat.Builder()
+                    .setState(PlaybackStateCompat.STATE_NONE, 0, 0f)
+                    .build());
+            mediaSession.setMetadata(null);
             mediaSession.setActive(false);
         }
         TelegramMediaSession sessionHolder = TelegramMediaSession.peekInstance();
