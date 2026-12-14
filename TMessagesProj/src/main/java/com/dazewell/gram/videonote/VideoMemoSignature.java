@@ -39,6 +39,7 @@ public final class VideoMemoSignature {
     private static final class Series {
         final int account;
         final long dialogId;
+        final long userId; // the login that recorded it: an account slot can be signed into another user meanwhile
         int queued;
         final HashSet<Integer> confirmed = new HashSet<>();
         boolean ended;
@@ -47,6 +48,7 @@ public final class VideoMemoSignature {
         Series(int account, long dialogId) {
             this.account = account;
             this.dialogId = dialogId;
+            this.userId = UserConfig.getInstance(account).getClientUserId();
         }
     }
 
@@ -129,7 +131,7 @@ public final class VideoMemoSignature {
         int account = chat.getCurrentAccount();
         String key = key(account, chat.getDialogId());
         Series s = series.get(key);
-        if (s != null && isStale(s)) {
+        if (s != null && (isStale(s) || s.userId != UserConfig.getInstance(account).getClientUserId())) {
             remove(s);
             s = null;
         }
@@ -181,15 +183,11 @@ public final class VideoMemoSignature {
         if (info == null || !isRecordingChat(chat)) {
             return;
         }
-        Series s = recording;
-        if (scheduleDate != 0) {
-            // A scheduled memo is confirmed only as scheduled messages: nothing to follow now
-            recording = null;
-            recordingChat = null;
-            remove(s);
-            return;
+        if (scheduleDate == 0) {
+            recording.queued++;
         }
-        s.queued++;
+        // A scheduled clip is confirmed only as a scheduled message, so it isn't counted. The series still ends: clips
+        // already uploading, this memo's or one it joined, keep their signature.
         endRecording();
     }
 
@@ -220,12 +218,15 @@ public final class VideoMemoSignature {
             remove(s); // nothing went out
         } else if (s.confirmed.size() >= s.queued) {
             remove(s);
-            send(s.account, s.dialogId);
+            send(s);
         }
     }
 
-    private static void send(int account, long dialogId) {
-        if (!isEnabled() || !UserConfig.getInstance(account).isClientActivated()) {
+    private static void send(Series s) {
+        int account = s.account;
+        long dialogId = s.dialogId;
+        if (!isEnabled() || !UserConfig.getInstance(account).isClientActivated()
+                || UserConfig.getInstance(account).getClientUserId() != s.userId) {
             return;
         }
         TextMemoSignature signature = TextMemoSignature.load();
