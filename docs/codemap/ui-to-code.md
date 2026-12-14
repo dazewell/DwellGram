@@ -8,7 +8,7 @@ before relying on it — see the README.
 The chat-list factories need three sources: Glass, frosted, and static colour.
 The single-source factory constructor uses the capture even with blur off;
 the explicit factories now select static colour instead
-(`DialogsActivity.java:2851-2860`; `BlurredBackgroundDrawable.java:783-787`).
+(`DialogsActivity.java:2868-2877`; `BlurredBackgroundDrawable.java:783-787`).
 Glass navigation and folder/search panels use the account/theme blur gate and
 configured strength (`BlurredBackgroundProviderImpl.java:26-32,138-153`).
 The chat header, tag strip and gift-note composer also consume the strength
@@ -19,7 +19,7 @@ converts into each child root's coordinates (`MainTabsActivity.java:1462-1478`).
 Hardcoding the old 56dp/8dp capture misses the top 12dp of Material's 64dp panel
 with a 12dp margin, in both Rounded and plain navigation.
 
-*(Established 2026-12-12, `#blur-consistency-fix`; black-band fix confirmed on device. Post-scroll flicker remains under investigation.)*
+*(Established 2026-12-12, `#blur-consistency-fix`; black-band fix confirmed on device. Post-scroll capture-path fix awaits verification.)*
 
 ## Interface Style writes the existing Liquid Glass flag and gates MD3 panels
 
