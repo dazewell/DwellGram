@@ -804,8 +804,10 @@ one transform writer (`ChatActivityEnterView.java:2979`, `:4510`). Anything that
 measures, never `composerPrimarySize()`: the public `getComposerPrimaryEndInset` scales the laid-out inset (`:19499`,
 `ComposerInlineRest.java:252`), which the open field (`:420`), the Glass pill, the suggestion strip and the MD3 surface
 read; the close control uses `drawnColumnDp` (`:260`); Done's pop aims at the column's scale and the mover then owns it
-(`ChatActivityEnterView.java:4497`, `:2989`). Only `layoutField`'s send reserve takes the laid-out width
-(`composerPrimaryLaidOutEndInset`, `:19505`), because the column is full size whenever it sits in the row.
+(`ChatActivityEnterView.java:4497`, `:2989`). The Send size setting (`InterfaceStyleController.sendSizeScale`,
+read once per chat as `sizeScale`) multiplies all of these in both placements, row and beside the field, so `layoutField`'s
+tools-row send reserve is the laid-out inset (`composerPrimaryLaidOutEndInset`, `ChatActivityEnterView.java:24670`)
+times that size (`ComposerInlineRest.java:369`); a panel owning the row draws the column full size.
 The ephemeral-message squeeze writes the same two views' scale, so it re-applies the composite after its own (`:19634`).
 Trap: the column's published width reads 0 whenever every column control is below half alpha or scale
 (`InputSatellites.java:129`), and it republishes only from the enter view's `dispatchDraw` (`ChatActivityEnterView.java:18467`)

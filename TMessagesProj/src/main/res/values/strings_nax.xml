@@ -388,6 +388,8 @@
     <string name="ComposerSendPlacementRow">In the button row</string>
     <string name="ComposerSendPlacementField">Beside the field</string>
     <string name="ComposerSendPlacementInfo">Beside the field moves Send and the mic up next to the message field while you type, leaving the row below to the toolbar buttons.</string>
+    <string name="ComposerSendSize">Send button size</string>
+    <string name="ComposerSendSizeInfo">Sizes Send and the mic in the button row and beside the field alike. Takes effect in chats when you leave this screen.</string>
     <string name="InterfaceStyleRoundedNavigation">Rounded navigation</string>
     <string name="InterfaceStyleRoundedNavigationInfo">Fully rounded bottom navigation that highlights the whole selected tab, label included.</string>
     <string name="InterfaceStyleBlurStrength">Blur strength</string>

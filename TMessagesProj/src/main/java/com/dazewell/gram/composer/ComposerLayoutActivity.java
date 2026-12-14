@@ -98,6 +98,8 @@ public class ComposerLayoutActivity extends BaseFragment {
     /** Cursor's Letters / Words step, in the Cursor group beside its sensitivity. */
     private static final int TYPE_CURSOR_STEP = 13;
     private static final int TYPE_LISTS = 14;
+    /** Its own slider type, for the reason TYPE_ROW_GAP gives. */
+    private static final int TYPE_SEND_SIZE = 15;
     /** Sentinel "zones" for the slider groups, so one header/footer lookup serves all of them. */
     private static final int GROUP_SCALE = -1;
     private static final int GROUP_ROW_GAP = -2;
@@ -108,6 +110,7 @@ public class ComposerLayoutActivity extends BaseFragment {
     private static final int GROUP_CURSOR = -6;
     private static final int GROUP_SEND_PLACEMENT = -7;
     private static final int GROUP_EXTENSIONS = -8;
+    private static final int GROUP_SEND_SIZE = -9;
     private static final int TAB_HEIGHT = 44;
     private boolean panelTab;
 
@@ -152,7 +155,7 @@ public class ComposerLayoutActivity extends BaseFragment {
     /** One height for the pinned preview and the list's matching top margin, so the two cannot
      * drift apart as the scale changes the capsule's size. */
     private static int previewHeight() {
-        return PREVIEW_HEADER_HEIGHT + ComposerGeometry.fieldBottomDp() + ComposerGeometry.FIELD_ROW + PREVIEW_PADDING;
+        return PREVIEW_HEADER_HEIGHT + ComposerGeometry.fieldBottomDp() + ComposerGeometry.fieldRowDp() + PREVIEW_PADDING;
     }
 
     private static final int reset_id = 1;
@@ -368,6 +371,9 @@ public class ComposerLayoutActivity extends BaseFragment {
             }
             items.add(new Item(TYPE_SEND_PLACEMENT, GROUP_SEND_PLACEMENT, null));
             items.add(new Item(TYPE_INFO, GROUP_SEND_PLACEMENT, null));
+            items.add(new Item(TYPE_SLIDER_HEADER, GROUP_SEND_SIZE, null));
+            items.add(new Item(TYPE_SEND_SIZE, GROUP_SEND_SIZE, null));
+            items.add(new Item(TYPE_INFO, GROUP_SEND_SIZE, null));
             items.add(new Item(TYPE_SLIDER_HEADER, GROUP_TEXT_SIZE, null));
             items.add(new Item(TYPE_TEXT_SIZE, GROUP_TEXT_SIZE, null));
             items.add(new Item(TYPE_INFO, GROUP_TEXT_SIZE, null));
@@ -534,6 +540,7 @@ public class ComposerLayoutActivity extends BaseFragment {
         ComposerLayout.reset();
         NaConfig.INSTANCE.getComposerToolbarScale().setConfigInt(100);
         NaConfig.INSTANCE.getComposerRowGap().setConfigInt(ComposerGeometry.ROW_GAP_DEFAULT);
+        NaConfig.INSTANCE.getComposerSendSize().setConfigInt(InterfaceStyleController.SEND_SIZE_DEFAULT);
         NaConfig.INSTANCE.getInputTextSize().setConfigInt(TEXT_SIZE_DEFAULT);
         NaConfig.INSTANCE.getComposerSwipeExpand().setConfigBool(true);
         NaConfig.INSTANCE.getComposerCursorSensitivity().setConfigInt(100);
@@ -606,6 +613,7 @@ public class ComposerLayoutActivity extends BaseFragment {
                 // there silently skips the theme-refresh fix for it, with no compile error.
                 case TYPE_SCALE:
                 case TYPE_ROW_GAP:
+                case TYPE_SEND_SIZE:
                 case TYPE_TEXT_SIZE:
                 case TYPE_SENSITIVITY:
                     view = new SlideIntChooseView(context, null);
@@ -709,6 +717,21 @@ public class ComposerLayoutActivity extends BaseFragment {
                     });
                     gapView.setMinValueAllowed(ROW_GAP_STEPS[0]);
                     break;
+                case TYPE_SEND_SIZE:
+                    SlideIntChooseView sendSizeView = (SlideIntChooseView) holder.itemView;
+                    sendSizeView.setLabel(LocaleController.getString(R.string.ComposerSendSize));
+                    // The toolbar scale's 75..125% steps, which SEND_SIZE_MIN/MAX match.
+                    sendSizeView.set(InterfaceStyleController.sendSizePercent(), scaleOptions(), value -> {
+                        if (value == NaConfig.INSTANCE.getComposerSendSize().Int()) {
+                            return;
+                        }
+                        // ComposerInlineRest reads it once per chat, so chats are rebuilt on leaving.
+                        NaConfig.INSTANCE.getComposerSendSize().setConfigInt(value);
+                        rebuildPending = true;
+                        updatePreview();
+                    });
+                    sendSizeView.setMinValueAllowed(InterfaceStyleController.SEND_SIZE_MIN);
+                    break;
                 case TYPE_TEXT_SIZE:
                     SlideIntChooseView textSizeView = (SlideIntChooseView) holder.itemView;
                     textSizeView.setLabel(LocaleController.getString(R.string.InputTextSize));
@@ -790,6 +813,8 @@ public class ComposerLayoutActivity extends BaseFragment {
                 return LocaleController.getString(R.string.ComposerStyleInfo);
             case GROUP_SEND_PLACEMENT:
                 return LocaleController.getString(R.string.ComposerSendPlacementInfo);
+            case GROUP_SEND_SIZE:
+                return LocaleController.getString(R.string.ComposerSendSizeInfo);
             case GROUP_SWIPE_EXPAND:
                 return LocaleController.getString(R.string.ComposerSwipeExpandInfo);
             case GROUP_EXTENSIONS:
@@ -815,6 +840,8 @@ public class ComposerLayoutActivity extends BaseFragment {
                 return R.string.ComposerCursor;
             case GROUP_ROW_GAP:
                 return R.string.ComposerRowGap;
+            case GROUP_SEND_SIZE:
+                return R.string.ComposerSendSize;
             case GROUP_TEXT_SIZE:
                 return R.string.InputTextSize;
             default:
@@ -879,6 +906,8 @@ public class ComposerLayoutActivity extends BaseFragment {
                 if (previewCell != null) {
                     previewCell.applyTheme();
                 }
+                // Send's placement moves which row a bigger Send grows, so the preview's height can change with it.
+                updatePreview();
             }
             return kotlin.Unit.INSTANCE;
         });
@@ -1447,12 +1476,18 @@ public class ComposerLayoutActivity extends BaseFragment {
             final boolean besideField = InterfaceStyleController.sendBesideField();
             addMockInput(besideField);
             stage.addView(toolbar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, ComposerToolbarLayout.height(),
-                    Gravity.TOP | Gravity.START, 0, ComposerGeometry.FIELD_ROW + ComposerGeometry.rowGapDp(), 0, 0));
+                    Gravity.TOP | Gravity.START, 0, ComposerGeometry.fieldRowDp() + ComposerGeometry.rowGapDp(), 0, 0));
             // The open composer, as a chat shows it while typing: Send either beside the field or at the tools row's
             // end, where the row keeps its trailing buttons clear of it.
-            final int sendTop = besideField ? 0 : ComposerGeometry.FIELD_ROW + ComposerGeometry.rowGapDp()
+            final int sendTop = besideField ? ComposerGeometry.fieldRowGrowthDp() / 2 : ComposerGeometry.fieldRowDp() + ComposerGeometry.rowGapDp()
                     + (ComposerToolbarLayout.height() - ComposerGeometry.FIELD_ROW) / 2;
-            stage.addView(mockSend(), LayoutHelper.createFrame(ComposerGeometry.FIELD_ROW, ComposerGeometry.FIELD_ROW,
+            final View send = mockSend();
+            // The Send size, holding the end edge as a chat does; sendFootprint() keeps the field or row clear of it.
+            final float sendSize = InterfaceStyleController.sendSizeScale();
+            send.setScaleX(sendSize);
+            send.setScaleY(sendSize);
+            send.setTranslationX((1f - sendSize) * dp(ComposerGeometry.FIELD_ROW) / 2f);
+            stage.addView(send, LayoutHelper.createFrame(ComposerGeometry.FIELD_ROW, ComposerGeometry.FIELD_ROW,
                     Gravity.TOP | Gravity.END, 0, sendTop, ComposerGeometry.SEND_INSET, 0));
             if (!besideField) {
                 toolbar.setSendReserve(dp(sendFootprint()));
@@ -1461,7 +1496,8 @@ public class ComposerLayoutActivity extends BaseFragment {
 
         // The send disc's drawn width plus its inset from the end, which the field, or the tools row, keeps clear.
         private int sendFootprint() {
-            return ComposerGeometry.FIELD_ROW - ComposerGeometry.SEND_INSET;
+            // Scaled holding its end edge, as in a chat, so the whole footprint scales with the Send size.
+            return Math.round((ComposerGeometry.FIELD_ROW - ComposerGeometry.SEND_INSET) * InterfaceStyleController.sendSizeScale());
         }
 
         private View mockSend() {
@@ -1490,11 +1526,11 @@ public class ComposerLayoutActivity extends BaseFragment {
             ComposerGlassProvider bodyGlassColor = new ComposerGlassProvider(UserConfig.selectedAccount, null, false, ComposerGlassProvider.ROLE_COMPOSER);
             FrameLayout body = new FrameLayout(getContext());
             BlurredBackgroundDrawable bodyDrawable = glassFactory.create(body, bodyGlassColor);
-            bodyDrawable.setRadius(InterfaceStyleController.isMaterialDesign3() ? 0 : dp(ComposerGeometry.FIELD_ROW / 2f));
-            // The MD3 field stops short of a send circle beside it, whose drawn left edge is FIELD_ROW in from the end
-            // once its own inset and margin cancel out, and otherwise runs the whole row.
+            bodyDrawable.setRadius(InterfaceStyleController.isMaterialDesign3() ? 0 : dp(ComposerGeometry.fieldRowDp() / 2f));
+            // The MD3 field stops short of a send circle beside it, whose drawn left edge is its footprint plus the
+            // send inset in from the end (FIELD_ROW at 100%), and otherwise runs the whole row.
             body.setBackground(InterfaceStyleController.isMaterialDesign3()
-                    ? ComposerMd3Surface.previewField(besideField ? dp(ComposerGeometry.FIELD_ROW) : 0) : bodyDrawable);
+                    ? ComposerMd3Surface.previewField(besideField ? dp(sendFootprint() + ComposerGeometry.SEND_INSET) : 0) : bodyDrawable);
             body.setFocusable(false);
             body.setClickable(false);
             body.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -1503,7 +1539,7 @@ public class ComposerLayoutActivity extends BaseFragment {
             final int glassEnd = besideField && !InterfaceStyleController.isMaterialDesign3()
                     ? dp(sendFootprint()) + toolbar.bubbleGapPx() : 0;
             FrameLayout.LayoutParams bodyParams = (FrameLayout.LayoutParams) LayoutHelper.createFrame(
-                    LayoutHelper.MATCH_PARENT, ComposerGeometry.FIELD_ROW, Gravity.TOP | Gravity.START);
+                    LayoutHelper.MATCH_PARENT, ComposerGeometry.fieldRowDp(), Gravity.TOP | Gravity.START);
             bodyParams.setMarginEnd(glassEnd);
             input.addView(body, bodyParams);
 
@@ -1519,13 +1555,13 @@ public class ComposerLayoutActivity extends BaseFragment {
             hint.setFocusable(false);
             hint.setClickable(false);
             FrameLayout.LayoutParams hintParams = (FrameLayout.LayoutParams) LayoutHelper.createFrame(
-                    LayoutHelper.MATCH_PARENT, ComposerGeometry.FIELD_ROW, Gravity.TOP | Gravity.START, 0, 0, 0, 0);
+                    LayoutHelper.MATCH_PARENT, ComposerGeometry.fieldRowDp(), Gravity.TOP | Gravity.START, 0, 0, 0, 0);
             // The real field's text sits TEXT_INSET in from the enter view on the start side, and on the end side too,
             // past the send disc's footprint (InputSatellites' published right offset) when the disc is beside it.
             hintParams.setMarginStart(dp(ComposerGeometry.TEXT_INSET));
             hintParams.setMarginEnd(Math.max(0, dp((besideField ? sendFootprint() : 0) + ComposerGeometry.TEXT_INSET) - glassEnd));
             body.addView(hint, hintParams);
-            stage.addView(input, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, ComposerGeometry.FIELD_ROW,
+            stage.addView(input, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, ComposerGeometry.fieldRowDp(),
                     Gravity.TOP | Gravity.START));
         }
 
@@ -1672,7 +1708,7 @@ public class ComposerLayoutActivity extends BaseFragment {
     }
 
     private static boolean isSliderRowType(int type) {
-        return type == TYPE_SCALE || type == TYPE_ROW_GAP || type == TYPE_TEXT_SIZE || type == TYPE_SENSITIVITY;
+        return type == TYPE_SCALE || type == TYPE_ROW_GAP || type == TYPE_SEND_SIZE || type == TYPE_TEXT_SIZE || type == TYPE_SENSITIVITY;
     }
 
     // getItemViewType() shifts slider rows by generation * STRIDE so a theme flip forces a real
