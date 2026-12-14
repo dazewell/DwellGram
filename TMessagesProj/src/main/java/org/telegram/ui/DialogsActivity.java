@@ -3176,7 +3176,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     @Override
+    public void clearViews() {
+        onParentGlassCaptured = null; // NagramX: the callback belongs to the old navigation view.
+        super.clearViews();
+    }
+
+    @Override
     public void onFragmentDestroy() {
+        onParentGlassCaptured = null; // NagramX: destruction can happen without clearViews.
         AndroidUtilities.cancelRunOnUIThread(resortAfterTopicsLoaded);
         endListViews();
         super.onFragmentDestroy();
@@ -14693,6 +14700,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
 
     private IBlur3Capture iBlur3Capture;
+    private @Nullable Runnable onParentGlassCaptured; // NagramX: this screen uses its own capture, not BaseFragmentSimpleGlass.
 
     private final ArrayList<RectF> iBlur3Positions = new ArrayList<>();
     private final RectF iBlur3PositionActionBar = new RectF();
@@ -14706,7 +14714,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
 
-        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS)) {
+        final boolean captureGeometryChanged = BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS);
+        if (captureGeometryChanged) {
             final int additionalList = dp(48);
             final int mainTabBottom = fragmentView.getMeasuredHeight() - navigationBarHeight - dp(MainTabsHelper.getMainTabsMargin());
             final int mainTabTop = mainTabBottom - dp(MainTabsHelper.getMainTabsHeight());
@@ -14747,6 +14756,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         com.dazewell.gram.helpers.BlurNavigationProbe.chatsMotion(probeList, scrollYOffset, probeList != null ? probeList.getViewOffset() : 0, storiesOverscroll);
         final boolean probeAggregateRerecorded = scrollableViewNoiseSuppressor.invalidateResultRenderNodes(iBlur3Capture, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
         com.dazewell.gram.helpers.BlurNavigationProbe.captureInvalidated(currentAccount, probeAggregateRerecorded); // NagramX: false still allows retained child nodes to update.
+        // NagramX: parent recordings expand the current source parts; rebuild after their geometry is ready.
+        if (captureGeometryChanged && onParentGlassCaptured != null) {
+            onParentGlassCaptured.run();
+        }
     }
 
     private int calculateListViewPaddingBottom() {
@@ -14757,6 +14770,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             return navigationBarHeight + additionNavigationBarHeight;
         }
+    }
+
+    @Override
+    public void setParentGlass(@Nullable RectF position, @Nullable Runnable onCaptured) {
+        // NagramX: BaseFragment retains this only for simple glass; Chats has its own source pipeline.
+        onParentGlassCaptured = position != null ? onCaptured : null;
     }
 
     @Override

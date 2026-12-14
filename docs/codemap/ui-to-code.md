@@ -19,6 +19,13 @@ converts into each child root's coordinates (`MainTabsActivity.java:1462-1478`).
 Hardcoding the old 56dp/8dp capture misses the top 12dp of Material's 64dp panel
 with a 12dp margin, in both Rounded and plain navigation.
 
+Chats uses its own capture pipeline, so it retains the parent capture callback
+itself and notifies navigation after source geometry is captured
+(`DialogsActivity.java:14717-14718,14757-14761,14776-14778`). The parent recording
+expands the available child source parts; without this notification, an initial
+recording with no parts can remain colour-only. The callback is cleared on both
+view clearing and fragment destruction (`DialogsActivity.java:3179-3186`).
+
 *(Established 2026-12-12, `#blur-consistency-fix`; black-band fix confirmed on device. Post-scroll capture-path fix awaits verification.)*
 
 ## Interface Style writes the existing Liquid Glass flag and gates MD3 panels
