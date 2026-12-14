@@ -2106,6 +2106,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false // the message long-press menu item; the selection bar always offers it
         )
+    val iconConnectionStates =
+        addConfig(
+            "IconConnectionStates",
+            ConfigItem.configTypeBool,
+            false // Connecting/Updating as a pulsing icon instead of replacing the header text
+        )
 
     val preferredTranslateTargetLangList = ArrayList<String>()
     fun updatePreferredTranslateTargetLangList() {
