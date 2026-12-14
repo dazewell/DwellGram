@@ -3518,6 +3518,7 @@ inactive session that still holds metadata, so whatever is left in it outlives p
 On a plain send's success, `SendMessagesHelper` posts `messageReceivedByServer` (and `messageReceivedByServer2`)
 straight away (`SendMessagesHelper.java:8710`), then again with the same arguments once the storage write is done
 (`:8732`). A multi-media send does the same (`:8151`, `:8179`). Other paths post once, such as forwards (`:3016`), so
-an observer that counts confirmations can't halve its count: deduplicate on the new server id (`args[1]`) instead.
+an observer that counts confirmations can't halve its count: deduplicate on the new server id (`args[1]`) instead,
+within one account and dialog (`args[3]`), since channels number their messages separately.
 
 *(Established 2026-12-14, `#text-memo-signature`.)*
