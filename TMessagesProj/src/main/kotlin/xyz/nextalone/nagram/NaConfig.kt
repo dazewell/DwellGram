@@ -1603,18 +1603,6 @@ object NaConfig {
             ConfigItem.configTypeInt,
             180 // minutes between automatic update checks; read through SelfUpdate.checkDelayMillis
         )
-    val updateSnoozeBuild =
-        addConfig(
-            "UpdateSnoozeBuild",
-            ConfigItem.configTypeString,
-            "" // the build the update panel was snoozed on; read through UpdateSnooze
-        )
-    val updateSnoozeUntil =
-        addConfig(
-            "UpdateSnoozeUntil",
-            ConfigItem.configTypeLong,
-            0L // epoch millis the snooze ends, Long.MAX_VALUE to skip the build
-        )
     val premiumItemEmojiStatus =
         addConfig(
             "PremiumItemEmojiStatus",

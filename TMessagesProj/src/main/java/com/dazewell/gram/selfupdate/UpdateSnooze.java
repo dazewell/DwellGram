@@ -4,6 +4,8 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.view.Gravity;
@@ -11,6 +13,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
@@ -22,7 +25,6 @@ import org.telegram.ui.Components.LayoutHelper;
 
 import kotlin.Unit;
 import tw.nekomimi.nekogram.ui.BottomBuilder;
-import xyz.nextalone.nagram.NaConfig;
 
 /**
  * Lets the user hide the update panel under the chat list for one build, for a while or for
@@ -30,7 +32,9 @@ import xyz.nextalone.nagram.NaConfig;
  * It also keeps the periodic "new version" popup quiet for that build. A manual Check for Updates
  * that finds the build ends the snooze, so the popup and the panel both return.
  *
- * Main thread only: every read and write happens in UI callbacks.
+ * State is one "build\nuntil" string in SharedConfig's mainconfig file, next to the pending update
+ * it refers to: one write keeps build and deadline in step, and mainconfig's backup and cloud
+ * sync take only whitelisted keys, so a snooze stays on this device. Main thread only.
  */
 public final class UpdateSnooze {
 
@@ -41,27 +45,22 @@ public final class UpdateSnooze {
     private static final int[] HOURS = {3, 24, 72, 168};
     private static final long FOREVER = Long.MAX_VALUE;
 
+    private static final String PREF = "dwellUpdateSnooze";
+
     private static Runnable expiryRefresh;
 
     /** Whether the user snoozed this exact build and the snooze has not run out. */
     public static boolean isSnoozed(TLRPC.TL_help_appUpdate update) {
-        if (update == null) {
-            return false;
-        }
-        String build = NaConfig.INSTANCE.getUpdateSnoozeBuild().String();
-        if (build == null || !build.equals(key(update))) {
-            return false;
-        }
-        Long until = NaConfig.INSTANCE.getUpdateSnoozeUntil().Long();
-        return until != null && System.currentTimeMillis() < until;
+        return remainingMillis(update) > 0;
     }
 
     /** Whether the panel stays hidden for the pending update. */
     public static boolean hidesPanel() {
-        if (!isSnoozed(SharedConfig.pendingAppUpdate)) {
+        long remaining = remainingMillis(SharedConfig.pendingAppUpdate);
+        if (remaining <= 0) {
             return false;
         }
-        scheduleExpiryRefresh();
+        scheduleExpiryRefresh(remaining);
         return true;
     }
 
@@ -71,7 +70,7 @@ public final class UpdateSnooze {
      */
     public static boolean allowsPopup(TLRPC.TL_help_appUpdate update, boolean manual) {
         if (manual) {
-            NaConfig.INSTANCE.getUpdateSnoozeBuild().setConfigString("");
+            prefs().edit().remove(PREF).apply();
             return true;
         }
         return !isSnoozed(update);
@@ -110,32 +109,55 @@ public final class UpdateSnooze {
     }
 
     private static void snooze(TLRPC.TL_help_appUpdate update, long until) {
-        NaConfig.INSTANCE.getUpdateSnoozeBuild().setConfigString(key(update));
-        NaConfig.INSTANCE.getUpdateSnoozeUntil().setConfigLong(until);
+        prefs().edit().putString(PREF, key(update) + "\n" + until).apply();
         // The panel only redraws on this notification; MainTabsActivity re-reads hidesPanel.
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.appUpdateAvailable);
         BulletinFactory.global().createSimpleBulletin(R.raw.info, getString(R.string.UpdateSnoozedNax)).show();
     }
 
     /** Brings the panel back when a timed snooze runs out while the app stays open. */
-    private static void scheduleExpiryRefresh() {
+    private static void scheduleExpiryRefresh(long remaining) {
         if (expiryRefresh != null) {
             AndroidUtilities.cancelRunOnUIThread(expiryRefresh);
             expiryRefresh = null;
         }
-        Long until = NaConfig.INSTANCE.getUpdateSnoozeUntil().Long();
-        if (until == null || until == FOREVER) {
-            return;
-        }
-        long delay = until - System.currentTimeMillis();
-        if (delay <= 0) {
+        if (remaining == FOREVER) {
             return;
         }
         expiryRefresh = () -> {
             expiryRefresh = null;
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.appUpdateAvailable);
         };
-        AndroidUtilities.runOnUIThread(expiryRefresh, delay + 1000);
+        AndroidUtilities.runOnUIThread(expiryRefresh, remaining + 1000);
+    }
+
+    /**
+     * Millis left on this build's snooze, FOREVER for a skipped build, 0 when none applies. Any
+     * stored value that does not parse reads as no snooze.
+     */
+    private static long remainingMillis(TLRPC.TL_help_appUpdate update) {
+        if (update == null) {
+            return 0;
+        }
+        String stored = prefs().getString(PREF, null);
+        if (stored == null) {
+            return 0;
+        }
+        int split = stored.lastIndexOf('\n');
+        if (split < 0 || !stored.substring(0, split).equals(key(update))) {
+            return 0;
+        }
+        long until;
+        try {
+            until = Long.parseLong(stored.substring(split + 1));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+        return until == FOREVER ? FOREVER : Math.max(0, until - System.currentTimeMillis());
+    }
+
+    private static SharedPreferences prefs() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
     }
 
     /** The build's timestamp (SelfUpdate.isStale) plus its version name, which tells builds apart. */
