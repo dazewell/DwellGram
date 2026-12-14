@@ -1839,6 +1839,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             additionalClipBottom = dp(200);
         }
 
+        @Override
+        public void capture(Canvas canvas, RectF position) {
+            if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
+                super.capture(canvas, position);
+                return;
+            }
+            // NagramX: fixed frosted chrome keeps the same row capture while the visible list rebounds.
+            final boolean wasAlwaysDrawChild = alwaysDrawChild;
+            alwaysDrawChild = true;
+            try {
+                com.dazewell.gram.helpers.BlurNavigationProbe.capturePath(this, false); // NagramX: temporary actual Material capture-path marker.
+                captureChildren(canvas, position, android.os.SystemClock.uptimeMillis());
+            } finally {
+                alwaysDrawChild = wasAlwaysDrawChild;
+            }
+        }
+
         public void prepareSelectorForAnimation() {
             selectorPositionProgress = 0;
             animateFromSelectorPosition = lastDrawSelectorY;
