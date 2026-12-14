@@ -1794,8 +1794,12 @@ object NaConfig {
         )
     @JvmStatic
     fun interfaceStyleBlurAlpha(): Float {
-        val percent = interfaceStyleBlurStrength.Int().coerceIn(0, 100) / 2f
-        return 1f - percent / 100f
+        // NagramX: 0..50 keeps the original tint (50 = 0.75); above 50 it falls faster, so 100 really shows through.
+        val percent = interfaceStyleBlurStrength.Int().coerceIn(0, 100)
+        if (percent <= 50) {
+            return 1f - percent / 200f
+        }
+        return 0.75f - (percent - 50) / 50f * 0.45f
     }
 
     @Volatile
