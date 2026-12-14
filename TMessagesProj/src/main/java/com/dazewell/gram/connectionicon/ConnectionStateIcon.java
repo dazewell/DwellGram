@@ -11,6 +11,7 @@ import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewParent;
+import android.view.accessibility.AccessibilityEvent;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -239,6 +240,8 @@ public final class ConnectionStateIcon extends Drawable {
             shown = show;
         }
         host.invalidate();
+        // The host's description carries the state (appendDescription); tell TalkBack it changed.
+        host.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
     }
 
     private float fade(long now) {
