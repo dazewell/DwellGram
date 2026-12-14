@@ -34,6 +34,10 @@ import xyz.nextalone.nagram.NaConfig;
  * and Infinite Recording exclude each other, so that take is the whole memo. Only when the series has nothing else still
  * uploading: a caption can't wait for an earlier memo's clips, so then the signature follows them as before.
  *
+ * The signature replies to the series' first clip: the confirmed one with the lowest server id, which is the earliest in
+ * the chat even when a later clip's upload finished first. By the time it goes out every clip is confirmed, so that id
+ * is always known.
+ *
  * Keyed by account and dialog. UI thread only: the recorder's states, the send and messageReceivedByServer all arrive
  * on it. Nothing is persisted, so a process death mid-upload loses the signature, never a clip.
  */
@@ -49,6 +53,7 @@ public final class VideoMemoSignature {
         final long userId; // the login that recorded it: an account slot can be signed into another user meanwhile
         int queued;
         final HashSet<Integer> confirmed = new HashSet<>();
+        TLRPC.Message first; // the confirmed clip with the lowest server id, which the signature replies to
         boolean ended;
         // the signature already went out as the caption of the series' last clip; a later clip clears it, a memo that
         // joins and sends nothing doesn't
@@ -105,6 +110,9 @@ public final class VideoMemoSignature {
         }
         if (!s.confirmed.add(serverId)) {
             return; // the second post for the same send
+        }
+        if (s.first == null || serverId < s.first.id) {
+            s.first = message;
         }
         s.touched = SystemClock.elapsedRealtime();
         check(s);
@@ -283,8 +291,9 @@ public final class VideoMemoSignature {
         if (signature.text.isEmpty()) {
             return;
         }
+        MessageObject replyTo = s.first != null ? new MessageObject(account, s.first, false, false) : null;
         TextMemoPhotos.sendPart(AccountInstance.getInstance(account), signature.text,
-                signature.addEntities(account, 0, null), dialogId);
+                signature.addEntities(account, 0, null), dialogId, replyTo);
     }
 
     private static void observe(int account) {
