@@ -41,8 +41,13 @@ public final class ComposerGeometry {
      * ring it has round it at 100%: MD3's send inset, Glass's 1dp. The enter view adds it to the field's padding.
      */
     public static int fieldRowGrowthDp() {
+        return fieldRowGrowthDp(com.dazewell.gram.helpers.InterfaceStyleController.sendBesideField());
+    }
+
+    /** As {@link #fieldRowGrowthDp()}, for a composer that knows where Send really sits (a crowded Glass row moves it). */
+    public static int fieldRowGrowthDp(boolean besideField) {
         final float size = com.dazewell.gram.helpers.InterfaceStyleController.sendSizeScale();
-        if (size <= 1f || !com.dazewell.gram.helpers.InterfaceStyleController.sendBesideField()) {
+        if (size <= 1f || !besideField) {
             return 0;
         }
         final int disc = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? FIELD_ROW - 2 * SEND_INSET : GLASS_BESIDE_DISC;
@@ -63,7 +68,7 @@ public final class ComposerGeometry {
      * The send column's bottom margin while it sits beside the field, centred on the field row's single line. A column
      * taller than the row (Glass above 100%) hangs evenly over both of its edges rather than sitting high.
      */
-    public static int fieldRowColumnBottomDp(int columnDp) {
-        return Math.max(0, fieldBottomDp() + (fieldRowDp() - columnDp) / 2);
+    public static int fieldRowColumnBottomDp(int columnDp, boolean besideField) {
+        return Math.max(0, fieldBottomDp() + (FIELD_ROW + fieldRowGrowthDp(besideField) - columnDp) / 2);
     }
 }

@@ -145,6 +145,9 @@ public final class ComposerMd3Surface {
     private final RectF sendSlot = new RectF();
     // The slot as drawn at the Send size (#composer-send-inline), holding its end edge; equal to sendSlot at 100%.
     private final RectF sendDrawn = new RectF();
+    // Where a retargeted press lands: the slot at 100%, as before; the drawn disc itself at any other size, since the
+    // send button only accepts presses on what it draws and the scaled ring round it no longer maps inside that.
+    private final RectF sendTarget = new RectF();
     private final Path inputFieldPath = new Path();
 
     // The spotlight copies what this frame painted, including the fold and expanded-field geometry.
@@ -424,11 +427,11 @@ public final class ComposerMd3Surface {
             if (!sendSlot.isEmpty()) {
                 final float x = event.getX(), y = event.getY();
                 final float reach = dp(SEND_TARGET_REACH);
-                if (!sendDrawn.contains(x, y)
+                if (!sendTarget.contains(x, y)
                         && x >= Math.min(sendSlot.left, sendDrawn.left) - reach && x <= Math.max(sendSlot.right, sendDrawn.right) + reach
                         && y >= Math.min(sendSlot.top, sendDrawn.top) - reach && y <= Math.max(sendSlot.bottom, sendDrawn.bottom) + reach) {
-                    touchShiftX = Math.max(sendDrawn.left + 1, Math.min(sendDrawn.right - 1, x)) - x;
-                    touchShiftY = Math.max(sendDrawn.top + 1, Math.min(sendDrawn.bottom - 1, y)) - y;
+                    touchShiftX = Math.max(sendTarget.left + 1, Math.min(sendTarget.right - 1, x)) - x;
+                    touchShiftY = Math.max(sendTarget.top + 1, Math.min(sendTarget.bottom - 1, y)) - y;
                 }
             }
         }
@@ -760,6 +763,7 @@ public final class ComposerMd3Surface {
         float columnRight = pillRight - fieldSideInset();
         sendSlot.setEmpty();
         sendDrawn.setEmpty();
+        sendTarget.setEmpty();
         // A record or review panel takes the tools row away, and the send column drops beside the field again, so
         // neither the fold nor the tools-row slot applies while it is up.
         final ComposerInlineRest fold = enterView != null ? enterView.getComposerInlineRest() : null;
@@ -780,8 +784,14 @@ public final class ComposerMd3Surface {
                             : pill.bottom;
                     sendSlot.set(slotLeft, slotBottom - slot, slotLeft + slot, slotBottom);
                     // The column is drawn at the fold's scale about the slot's centre line, holding its end edge.
-                    final float drawn = slot * (rest != null ? rest.columnScale() : 1f);
+                    final float scale = rest != null ? rest.columnScale() : 1f;
+                    final float drawn = slot * scale;
                     sendDrawn.set(sendSlot.right - drawn, sendSlot.centerY() - drawn / 2f, sendSlot.right, sendSlot.centerY() + drawn / 2f);
+                    sendTarget.set(sendDrawn);
+                    if (scale != 1f) {
+                        final float ring = dp(ComposerGeometry.SEND_INSET) * scale;
+                        sendTarget.inset(ring, ring);
+                    }
                 }
             }
         }

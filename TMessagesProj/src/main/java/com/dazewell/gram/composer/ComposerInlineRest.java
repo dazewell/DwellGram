@@ -206,7 +206,7 @@ public final class ComposerInlineRest {
      * on the tools row it sits in. The enter view lays the column out with it and the MD3 surface aims its slot by it.
      */
     public int columnBottomDp(int columnDp) {
-        return sendBesideField() ? ComposerGeometry.fieldRowColumnBottomDp(columnDp) : Math.max(0, (toolbar.rowHeightDp() - columnDp) / 2);
+        return sendBesideField() ? ComposerGeometry.fieldRowColumnBottomDp(columnDp, fieldStopsAtColumn()) : Math.max(0, (toolbar.rowHeightDp() - columnDp) / 2);
     }
 
     /** How far the send column is drawn from its laid-out place while a fold carries it, in px. */

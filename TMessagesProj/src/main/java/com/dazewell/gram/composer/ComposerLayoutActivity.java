@@ -906,6 +906,8 @@ public class ComposerLayoutActivity extends BaseFragment {
                 if (previewCell != null) {
                     previewCell.applyTheme();
                 }
+                // Send's placement moves which row a bigger Send grows, so the preview's height can change with it.
+                updatePreview();
             }
             return kotlin.Unit.INSTANCE;
         });

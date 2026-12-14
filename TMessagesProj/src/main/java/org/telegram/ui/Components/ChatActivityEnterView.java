@@ -16177,7 +16177,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (messageEditText == null) {
             return;
         }
-        final int grow = composerInlineRest != null ? com.dazewell.gram.composer.ComposerGeometry.fieldRowGrowthDp() : 0; // NagramX (#composer-send-inline): a Send above 100% beside the field grows the field's row to hold it
+        final int grow = composerInlineRest != null ? com.dazewell.gram.composer.ComposerGeometry.fieldRowGrowthDp(composerInlineRest.fieldStopsAtColumn()) : 0; // NagramX (#composer-send-inline): a Send above 100% beside the field grows the field's row to hold it
         if (messageEditText.getPaddingLeft() != 0 || messageEditText.getPaddingTop() != dp(9 + grow / 2)
                 || messageEditText.getPaddingRight() != 0 || messageEditText.getPaddingBottom() != dp(10 + grow - grow / 2)) {
             messageEditText.setPadding(0, dp(9 + grow / 2), 0, dp(10 + grow - grow / 2));
