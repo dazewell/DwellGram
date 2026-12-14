@@ -38,7 +38,7 @@ public final class ComposerGeometry {
 
     /**
      * How much taller the field row is with Send above 100% set beside it, so the drawn disc fits the row with the
-     * ring it has round it at 100%: MD3's send inset, Glass's 1dp. The enter view adds it to the field's padding.
+     * ring it has round it at 100%: MD3's send inset, Glass's 1dp. The enter view adds it to the field's minimum height.
      */
     public static int fieldRowGrowthDp() {
         return fieldRowGrowthDp(com.dazewell.gram.helpers.InterfaceStyleController.sendBesideField());
