@@ -36,6 +36,24 @@ public final class ComposerGeometry {
         return Math.max(0, Math.min(ROW_GAP_MAX, xyz.nextalone.nagram.NaConfig.INSTANCE.getComposerRowGap().Int()));
     }
 
+    /**
+     * How much taller the field row is with Send above 100% set beside it, so the drawn disc fits the row with the
+     * ring it has round it at 100%: MD3's send inset, Glass's 1dp. The enter view adds it to the field's padding.
+     */
+    public static int fieldRowGrowthDp() {
+        final float size = com.dazewell.gram.helpers.InterfaceStyleController.sendSizeScale();
+        if (size <= 1f || !com.dazewell.gram.helpers.InterfaceStyleController.sendBesideField()) {
+            return 0;
+        }
+        final int disc = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? FIELD_ROW - 2 * SEND_INSET : GLASS_BESIDE_DISC;
+        return Math.max(0, (int) Math.ceil(disc * size + (FIELD_ROW - disc)) - FIELD_ROW);
+    }
+
+    /** The field row's height with one line of text, grown by {@link #fieldRowGrowthDp()}. */
+    public static int fieldRowDp() {
+        return FIELD_ROW + fieldRowGrowthDp();
+    }
+
     /** The field row's bottom with two rows, above the tools row and its gap. Read per call: the scale and gap are settings. */
     public static int fieldBottomDp() {
         return ComposerToolbarLayout.height() + rowGapDp();
@@ -46,6 +64,6 @@ public final class ComposerGeometry {
      * taller than the row (Glass above 100%) hangs evenly over both of its edges rather than sitting high.
      */
     public static int fieldRowColumnBottomDp(int columnDp) {
-        return Math.max(0, fieldBottomDp() + (FIELD_ROW - columnDp) / 2);
+        return Math.max(0, fieldBottomDp() + (fieldRowDp() - columnDp) / 2);
     }
 }

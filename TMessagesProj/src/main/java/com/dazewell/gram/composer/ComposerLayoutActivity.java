@@ -155,7 +155,7 @@ public class ComposerLayoutActivity extends BaseFragment {
     /** One height for the pinned preview and the list's matching top margin, so the two cannot
      * drift apart as the scale changes the capsule's size. */
     private static int previewHeight() {
-        return PREVIEW_HEADER_HEIGHT + ComposerGeometry.fieldBottomDp() + ComposerGeometry.FIELD_ROW + PREVIEW_PADDING;
+        return PREVIEW_HEADER_HEIGHT + ComposerGeometry.fieldBottomDp() + ComposerGeometry.fieldRowDp() + PREVIEW_PADDING;
     }
 
     private static final int reset_id = 1;
@@ -1474,10 +1474,10 @@ public class ComposerLayoutActivity extends BaseFragment {
             final boolean besideField = InterfaceStyleController.sendBesideField();
             addMockInput(besideField);
             stage.addView(toolbar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, ComposerToolbarLayout.height(),
-                    Gravity.TOP | Gravity.START, 0, ComposerGeometry.FIELD_ROW + ComposerGeometry.rowGapDp(), 0, 0));
+                    Gravity.TOP | Gravity.START, 0, ComposerGeometry.fieldRowDp() + ComposerGeometry.rowGapDp(), 0, 0));
             // The open composer, as a chat shows it while typing: Send either beside the field or at the tools row's
             // end, where the row keeps its trailing buttons clear of it.
-            final int sendTop = besideField ? 0 : ComposerGeometry.FIELD_ROW + ComposerGeometry.rowGapDp()
+            final int sendTop = besideField ? ComposerGeometry.fieldRowGrowthDp() / 2 : ComposerGeometry.fieldRowDp() + ComposerGeometry.rowGapDp()
                     + (ComposerToolbarLayout.height() - ComposerGeometry.FIELD_ROW) / 2;
             final View send = mockSend();
             // The Send size, holding the end edge as a chat does; sendFootprint() keeps the field or row clear of it.
@@ -1524,7 +1524,7 @@ public class ComposerLayoutActivity extends BaseFragment {
             ComposerGlassProvider bodyGlassColor = new ComposerGlassProvider(UserConfig.selectedAccount, null, false, ComposerGlassProvider.ROLE_COMPOSER);
             FrameLayout body = new FrameLayout(getContext());
             BlurredBackgroundDrawable bodyDrawable = glassFactory.create(body, bodyGlassColor);
-            bodyDrawable.setRadius(InterfaceStyleController.isMaterialDesign3() ? 0 : dp(ComposerGeometry.FIELD_ROW / 2f));
+            bodyDrawable.setRadius(InterfaceStyleController.isMaterialDesign3() ? 0 : dp(ComposerGeometry.fieldRowDp() / 2f));
             // The MD3 field stops short of a send circle beside it, whose drawn left edge is its footprint plus the
             // send inset in from the end (FIELD_ROW at 100%), and otherwise runs the whole row.
             body.setBackground(InterfaceStyleController.isMaterialDesign3()
@@ -1537,7 +1537,7 @@ public class ComposerLayoutActivity extends BaseFragment {
             final int glassEnd = besideField && !InterfaceStyleController.isMaterialDesign3()
                     ? dp(sendFootprint()) + toolbar.bubbleGapPx() : 0;
             FrameLayout.LayoutParams bodyParams = (FrameLayout.LayoutParams) LayoutHelper.createFrame(
-                    LayoutHelper.MATCH_PARENT, ComposerGeometry.FIELD_ROW, Gravity.TOP | Gravity.START);
+                    LayoutHelper.MATCH_PARENT, ComposerGeometry.fieldRowDp(), Gravity.TOP | Gravity.START);
             bodyParams.setMarginEnd(glassEnd);
             input.addView(body, bodyParams);
 
@@ -1553,13 +1553,13 @@ public class ComposerLayoutActivity extends BaseFragment {
             hint.setFocusable(false);
             hint.setClickable(false);
             FrameLayout.LayoutParams hintParams = (FrameLayout.LayoutParams) LayoutHelper.createFrame(
-                    LayoutHelper.MATCH_PARENT, ComposerGeometry.FIELD_ROW, Gravity.TOP | Gravity.START, 0, 0, 0, 0);
+                    LayoutHelper.MATCH_PARENT, ComposerGeometry.fieldRowDp(), Gravity.TOP | Gravity.START, 0, 0, 0, 0);
             // The real field's text sits TEXT_INSET in from the enter view on the start side, and on the end side too,
             // past the send disc's footprint (InputSatellites' published right offset) when the disc is beside it.
             hintParams.setMarginStart(dp(ComposerGeometry.TEXT_INSET));
             hintParams.setMarginEnd(Math.max(0, dp((besideField ? sendFootprint() : 0) + ComposerGeometry.TEXT_INSET) - glassEnd));
             body.addView(hint, hintParams);
-            stage.addView(input, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, ComposerGeometry.FIELD_ROW,
+            stage.addView(input, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, ComposerGeometry.fieldRowDp(),
                     Gravity.TOP | Gravity.START));
         }
 

@@ -643,13 +643,14 @@ public final class ComposerToolbarLayout extends FrameLayout {
     }
 
     /**
-     * NagramX (#composer-send-inline): a Send above 100% that sits in this row grows the row until the disc fits with
-     * the ring it has round it at 100% (MD3's send inset; Glass's band inset), so it never pokes past the row or the
-     * island. The buttons keep their size and centre in the taller row. 0 at or below 100%, so the default is unchanged.
+     * NagramX (#composer-send-inline): a Send above 100% grows this row until the disc fits with the ring it has round
+     * it at 100% (MD3's send inset; Glass's band inset), so it never pokes past the row or the island. Set beside the
+     * field too, because the folded composer at rest puts Send back in this row. The buttons keep their size and centre
+     * in the taller row. 0 at or below 100%, so the default is unchanged.
      */
     private static int sendGrowthDp() {
         final float size = InterfaceStyleController.sendSizeScale();
-        if (size <= 1f || InterfaceStyleController.sendBesideField()) {
+        if (size <= 1f) {
             return 0;
         }
         final int base = baseHeight();
