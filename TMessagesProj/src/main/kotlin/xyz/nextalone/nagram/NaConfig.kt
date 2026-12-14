@@ -1254,6 +1254,12 @@ object NaConfig {
             ConfigItem.configTypeString,
             ""
         )
+    val videoMemoSignature =
+        addConfig(
+            "VideoMemoSignature",
+            ConfigItem.configTypeBool,
+            false
+        )
     val newConversationShortcut =
         addConfig(
             "NewConversationShortcut",

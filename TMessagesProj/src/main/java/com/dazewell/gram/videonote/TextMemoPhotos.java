@@ -335,7 +335,7 @@ final class TextMemoPhotos {
         return limit >= 2 ? limit : 4096;
     }
 
-    private static void sendPart(AccountInstance account, CharSequence text, ArrayList<TLRPC.MessageEntity> entities, long dialogId) {
+    static void sendPart(AccountInstance account, CharSequence text, ArrayList<TLRPC.MessageEntity> entities, long dialogId) {
         int limit = messageLimit(account);
         for (int start = 0; start < text.length();) {
             int end = Math.min(start + limit, text.length());

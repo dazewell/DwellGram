@@ -520,6 +520,8 @@
     <string name="TextMemoSignatureInvalid">Check the signature’s text and formatting before saving.</string>
     <string name="TextMemoSignaturePreview">Preview signature</string>
     <string name="TextMemoSignaturePreviewBody">Your memo</string>
+    <string name="VideoMemoSignature">Video memo signature</string>
+    <string name="VideoMemoSignatureNotice">Sends your signature as a message of its own after a video memo, once after an Infinite Recording series.</string>
     <string name="TextMemoShortcutNotice">Adds two launcher shortcuts for typing a message to Saved Messages or a person you pick, even while the app is locked: one opens full screen, the other floats over what you were doing.</string>
     <string name="TextMemoShortcutLabel">Text memo</string>
     <string name="TextMemoShortcutLabelCard">Text memo · floating</string>

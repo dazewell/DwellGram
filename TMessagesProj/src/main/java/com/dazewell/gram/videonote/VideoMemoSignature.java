@@ -1,0 +1,228 @@
+package com.dazewell.gram.videonote;
+
+import android.os.SystemClock;
+
+import org.telegram.messenger.AccountInstance;
+import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.VideoEditedInfo;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ChatActivity;
+
+import java.lang.ref.WeakReference;
+import java.util.HashMap;
+
+import xyz.nextalone.nagram.NaConfig;
+
+/**
+ * #video-memo-signature: once a video memo has gone out, the text memo signature follows it as a message of its own. Under
+ * Infinite Recording every 60-second segment is its own message, so the signature waits for the whole series.
+ *
+ * The signature is sent only after the server has taken every clip of the series. Sent any earlier it would overtake
+ * them, since a round video is a message only once its upload ends. A series counts the clips it handed off (each
+ * rollover, and the last clip or a cancel ending it) against the round videos the server confirms in the memo's
+ * dialog. Any outgoing round video there counts, not only the memo's: SendMessagesHelper hands out no id at the
+ * handoff to match on, and another round video sent there in the same minutes is rare.
+ *
+ * Keyed by account and dialog. UI thread only: the recorder's states, the send and messageReceivedByServer all arrive
+ * on it. Nothing is persisted, so a process death mid-upload loses the signature, never a clip.
+ */
+public final class VideoMemoSignature {
+
+    // A series whose clips stop being confirmed this long (a failed or scheduled send) is dropped, rather than let a
+    // later round video in the same chat set it off
+    private static final long STALE_MS = 15 * 60_000L;
+
+    private static final class Series {
+        final int account;
+        final long dialogId;
+        int queued;
+        int received;
+        boolean ended;
+        long touched;
+
+        Series(int account, long dialogId) {
+            this.account = account;
+            this.dialogId = dialogId;
+        }
+    }
+
+    private static final HashMap<String, Series> series = new HashMap<>();
+    private static final boolean[] observing = new boolean[UserConfig.MAX_ACCOUNT_COUNT];
+    // The memo being recorded, and whether its own camera start has been seen: a second start in that chat is a new,
+    // ordinary recording
+    private static WeakReference<ChatActivity> recordingChat;
+    private static Series recording;
+    private static boolean startSeen;
+
+    private static final NotificationCenter.NotificationCenterDelegate observer = (id, account, args) -> {
+        if (id != NotificationCenter.messageReceivedByServer) {
+            return;
+        }
+        boolean scheduled = args.length > 6 && args[6] instanceof Boolean && (Boolean) args[6];
+        long dialogId = args.length > 3 && args[3] instanceof Long ? (Long) args[3] : 0L;
+        TLRPC.Message message = args.length > 2 && args[2] instanceof TLRPC.Message ? (TLRPC.Message) args[2] : null;
+        if (scheduled || dialogId == 0 || message == null || !MessageObject.isRoundVideoMessage(message)) {
+            return;
+        }
+        Series s = series.get(key(account, dialogId));
+        if (s == null) {
+            return;
+        }
+        if (s != recording && isStale(s)) {
+            remove(s);
+            return;
+        }
+        s.received++;
+        s.touched = SystemClock.elapsedRealtime();
+        check(s);
+    };
+
+    private VideoMemoSignature() {
+    }
+
+    public static boolean isEnabled() {
+        return NaConfig.INSTANCE.getVideoMemoSignature().Bool();
+    }
+
+    private static String key(int account, long dialogId) {
+        return account + ":" + dialogId;
+    }
+
+    private static boolean isStale(Series s) {
+        return SystemClock.elapsedRealtime() - s.touched > STALE_MS;
+    }
+
+    private static boolean isRecordingChat(ChatActivity chat) {
+        return recording != null && recordingChat != null && recordingChat.get() == chat;
+    }
+
+    /** VideoNoteShortcut.onChatOpened, just before the shortcut starts the camera in this chat. */
+    static void onMemoStarting(ChatActivity chat) {
+        recording = null;
+        recordingChat = null;
+        if (!isEnabled()) {
+            return;
+        }
+        int account = chat.getCurrentAccount();
+        String key = key(account, chat.getDialogId());
+        Series s = series.get(key);
+        if (s != null && isStale(s)) {
+            remove(s);
+            s = null;
+        }
+        if (s == null) {
+            s = new Series(account, chat.getDialogId());
+            series.put(key, s);
+        }
+        // A memo started while the last one's clips still upload joins its series: one signature after both
+        s.ended = false;
+        s.touched = SystemClock.elapsedRealtime();
+        recording = s;
+        recordingChat = new WeakReference<>(chat);
+        startSeen = false;
+        observe(account);
+    }
+
+    /** VideoNoteShortcut.onChatOpened, when the camera didn't start after all. */
+    static void onMemoFailed(ChatActivity chat) {
+        if (isRecordingChat(chat)) {
+            endRecording();
+        }
+    }
+
+    /** VideoNoteShortcut.onRecordVideoState, for every chat, locked or not. */
+    static void onRecordVideoState(ChatActivity chat, int state) {
+        if (!isRecordingChat(chat)) {
+            return;
+        }
+        if (state == 0) {
+            if (startSeen) {
+                // The memo's clip never reached a send (too short to keep), and this is a new recording
+                endRecording();
+            } else {
+                startSeen = true;
+            }
+        } else if (state == 6) {
+            // An Infinite Recording rollover hands the finished segment to sendMediaKeepRecording
+            recording.queued++;
+            recording.touched = SystemClock.elapsedRealtime();
+        } else if (state == 2 || state == 5) {
+            // Discarded: whatever segments already went out still make a series
+            endRecording();
+        }
+    }
+
+    /** VideoNoteShortcut.onMediaSent: ChatActivity.sendMedia has handed a clip to SendMessagesHelper. */
+    static void onMediaSent(ChatActivity chat, VideoEditedInfo info, int scheduleDate) {
+        if (info == null || !info.roundVideo || !isRecordingChat(chat)) {
+            return;
+        }
+        Series s = recording;
+        if (scheduleDate != 0) {
+            // A scheduled memo is confirmed only as scheduled messages: nothing to follow now
+            recording = null;
+            recordingChat = null;
+            remove(s);
+            return;
+        }
+        s.queued++;
+        endRecording();
+    }
+
+    private static void endRecording() {
+        Series s = recording;
+        recording = null;
+        recordingChat = null;
+        if (s != null) {
+            s.ended = true;
+            s.touched = SystemClock.elapsedRealtime();
+            check(s);
+        }
+    }
+
+    private static void check(Series s) {
+        if (s == recording || !s.ended) {
+            return;
+        }
+        if (s.queued == 0) {
+            remove(s); // nothing went out
+        } else if (s.received >= s.queued) {
+            remove(s);
+            send(s.account, s.dialogId);
+        }
+    }
+
+    private static void send(int account, long dialogId) {
+        if (!isEnabled() || !UserConfig.getInstance(account).isClientActivated()) {
+            return;
+        }
+        TextMemoSignature signature = TextMemoSignature.load();
+        if (signature.text.isEmpty()) {
+            return;
+        }
+        TextMemoPhotos.sendPart(AccountInstance.getInstance(account), signature.text,
+                signature.addEntities(account, 0, null), dialogId);
+    }
+
+    private static void observe(int account) {
+        if (!observing[account]) {
+            observing[account] = true;
+            NotificationCenter.getInstance(account).addObserver(observer, NotificationCenter.messageReceivedByServer);
+        }
+    }
+
+    private static void remove(Series s) {
+        series.remove(key(s.account, s.dialogId));
+        for (Series other : series.values()) {
+            if (other.account == s.account) {
+                return;
+            }
+        }
+        if (observing[s.account]) {
+            observing[s.account] = false;
+            NotificationCenter.getInstance(s.account).removeObserver(observer, NotificationCenter.messageReceivedByServer);
+        }
+    }
+}
