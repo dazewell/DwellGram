@@ -26,8 +26,8 @@ expands the available child source parts; without this notification, an initial
 recording with no parts can remain colour-only. The callback is cleared on both
 view clearing and fragment destruction (`DialogsActivity.java:3177-3185`).
 
-Strength maps to tint alpha in one place (`NaConfig.kt:1796-1803`): 0–50 is
-`1 - p/200` (50 = 0.75), above 50 it falls to 0.10 at 100. Without Liquid Glass, Chats records rows at 1/8 scale; its suppressor is
+Strength maps to tint alpha in one place (`NaConfig.kt:1802-1806`), linearly
+from 1.0 at 0 to 0.10 at 100 (50 = 0.55). Without Liquid Glass, Chats records rows at 1/8 scale; its suppressor is
 scroll-aligned so a see-through panel does not shimmer while scrolling (`DialogsActivity.java:2856-2857`). **Disproven:** an
 "opaque" Material navigation at strength 50 is not a capture bug; a device probe
 showed fill alpha 191 with an eligible, attached GlassSourceRenderNode, and the
