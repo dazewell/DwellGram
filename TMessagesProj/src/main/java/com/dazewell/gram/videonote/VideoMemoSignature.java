@@ -23,9 +23,9 @@ import xyz.nextalone.nagram.NaConfig;
  * The signature is sent only after the server has taken every clip of the series. Sent any earlier it would overtake
  * them, since a round video is a message only once its upload ends. A series counts the clips it handed off (each
  * rollover, and the last clip or a cancel ending it) against the videos the server confirms in the memo's dialog,
- * by server id: SendMessagesHelper posts messageReceivedByServer twice for one send. Any outgoing video there counts,
- * not only the memo's: SendMessagesHelper hands out no id at the handoff to match on, and another video sent there in
- * the same minutes is rare. A video, not only a round one, since a spoilered take goes out as a plain video.
+ * by server id: SendMessagesHelper posts messageReceivedByServer twice for one send. Any outgoing round video there
+ * counts, not only the memo's: SendMessagesHelper hands out no id at the handoff to match on, and another one sent there
+ * in the same minutes is rare. A spoilered take goes out as a plain spoiler video, so those count too.
  *
  * Keyed by account and dialog. UI thread only: the recorder's states, the send and messageReceivedByServer all arrive
  * on it. Nothing is persisted, so a process death mid-upload loses the signature, never a clip.
@@ -60,9 +60,11 @@ public final class VideoMemoSignature {
 
     private static final NotificationCenter.NotificationCenterDelegate observer = (id, account, args) -> {
         if (id == NotificationCenter.audioRecordTooShort) {
-            // A take under 800 ms is dropped with no send and no cancel state, which would leave the series open. One
-            // camera at a time, so a drop on this account while a memo records is the memo's.
-            if (recording != null && recording.account == account) {
+            // A take under 800 ms is dropped with no send and no cancel state, which would leave the series open. Only
+            // the memo chat's own camera (true marks a video, the guid its chat), never a voice message's drop.
+            ChatActivity chat = recordingChat != null ? recordingChat.get() : null;
+            if (recording != null && recording.account == account && chat != null && args.length > 1
+                    && args[0] instanceof Integer && Boolean.TRUE.equals(args[1]) && (Integer) args[0] == chat.getClassGuid()) {
                 endRecording();
             }
             return;
@@ -75,7 +77,7 @@ public final class VideoMemoSignature {
         int serverId = args.length > 1 && args[1] instanceof Integer ? (Integer) args[1] : 0;
         TLRPC.Message message = args.length > 2 && args[2] instanceof TLRPC.Message ? (TLRPC.Message) args[2] : null;
         if (scheduled || dialogId == 0 || serverId == 0 || message == null
-                || !MessageObject.isRoundVideoMessage(message) && !MessageObject.isVideoMessage(message)) {
+                || !MessageObject.isRoundVideoMessage(message) && !isSpoilerVideo(message)) {
             return;
         }
         Series s = series.get(key(account, dialogId));
@@ -94,6 +96,12 @@ public final class VideoMemoSignature {
     };
 
     private VideoMemoSignature() {
+    }
+
+    // RoundSpoiler.asVideo's take: a plain video, marked as a spoiler
+    private static boolean isSpoilerVideo(TLRPC.Message message) {
+        TLRPC.MessageMedia media = MessageObject.getMedia(message);
+        return media != null && media.spoiler && MessageObject.isVideoMessage(message);
     }
 
     public static boolean isEnabled() {
