@@ -195,9 +195,11 @@ public final class VideoMemoSignature {
      * becomes the take's caption, when this is the memo's own chat and nothing earlier in its series still uploads.
      */
     public static void captionSpoiler(Object delegate, MediaController.PhotoEntry entry, VideoEditedInfo info) {
+        if (!(delegate instanceof ChatActivity) || !isRecordingChat((ChatActivity) delegate)) {
+            return; // another chat's send leaves the memo's pending clip alone
+        }
         captionedClip = null;
-        if (!(delegate instanceof ChatActivity) || !isRecordingChat((ChatActivity) delegate) || !isEnabled()
-                || entry == null || info == null || !TextUtils.isEmpty(entry.caption)) {
+        if (!isEnabled() || entry == null || info == null || !TextUtils.isEmpty(entry.caption)) {
             return;
         }
         Series s = recording;
@@ -216,12 +218,12 @@ public final class VideoMemoSignature {
 
     /** VideoNoteShortcut.onMediaSent: ChatActivity.sendMedia has handed a clip to SendMessagesHelper. */
     static void onMediaSent(ChatActivity chat, VideoEditedInfo info, int scheduleDate) {
-        boolean captioned = info != null && info == captionedClip;
-        captionedClip = null;
         // Not only roundVideo: RoundSpoiler.asVideo sends a spoilered take as a plain video
         if (info == null || !isRecordingChat(chat)) {
-            return;
+            return; // another chat's send, which a paid-message prompt can let land in between, leaves the marker alone
         }
+        boolean captioned = info == captionedClip;
+        captionedClip = null;
         if (captioned) {
             recording.captioned = true;
         }
