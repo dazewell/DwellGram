@@ -8,25 +8,31 @@ before relying on it — see the README.
 The chat-list factories need three sources: Glass, frosted, and static colour.
 The single-source factory constructor uses the capture even with blur off;
 the explicit factories now select static colour instead
-(`DialogsActivity.java:2868-2877`; `BlurredBackgroundDrawable.java:783-787`).
+(`DialogsActivity.java:2867-2875`; `BlurredBackgroundDrawable.java:783-787`).
 Glass navigation and folder/search panels use the account/theme blur gate and
 configured strength (`BlurredBackgroundProviderImpl.java:26-32,138-153`).
 The chat header, tag strip and gift-note composer also consume the strength
 (`BlurredBackgroundProviderImpl.java:333,423,515`).
 
 Main navigation requests its capture using the active height and margin, then
-converts into each child root's coordinates (`MainTabsActivity.java:1462-1478`).
+converts into each child root's coordinates (`MainTabsActivity.java:1460-1476`).
 Hardcoding the old 56dp/8dp capture misses the top 12dp of Material's 64dp panel
 with a 12dp margin, in both Rounded and plain navigation.
 
 Chats uses its own capture pipeline, so it retains the parent capture callback
 itself and notifies navigation after source geometry is captured
-(`DialogsActivity.java:14717-14718,14757-14761,14776-14778`). The parent recording
+(`DialogsActivity.java:14714-14715,14750-14754,14767-14771`). The parent recording
 expands the available child source parts; without this notification, an initial
 recording with no parts can remain colour-only. The callback is cleared on both
-view clearing and fragment destruction (`DialogsActivity.java:3179-3186`).
+view clearing and fragment destruction (`DialogsActivity.java:3176-3184`).
 
-*(Established 2026-12-12, `#blur-consistency-fix`; black-band fix confirmed on device. Post-scroll capture-path fix awaits verification.)*
+Strength maps to tint alpha in one place (`NaConfig.kt:1796-1803`): 0–50 is
+`1 - p/200` (50 = 0.75), above 50 it falls to 0.30 at 100. **Disproven:** an
+"opaque" Material navigation at strength 50 is not a capture bug; a device probe
+showed fill alpha 191 with an eligible, attached GlassSourceRenderNode, and the
+40dp blur of mostly white rows reads as solid under a 75% tint.
+
+*(Established 2026-12-12, `#blur-consistency-fix`; black-band fix confirmed on device; opaque-panel finding traced 2026-12-14.)*
 
 ## Interface Style writes the existing Liquid Glass flag and gates MD3 panels
 
