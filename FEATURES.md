@@ -246,7 +246,7 @@ Matches Telegram Desktop bindings for BT/USB keyboards. Does nothing on software
 
 ### Cite <!-- #cite -->
 
-Select text in a message and tap *Cite* to drop it into your input box as a quote block. Unlike a regular Reply, it just becomes part of what you're typing, letting you cite multiple messages and answer them in one draft.
+Select text in a message and tap *Cite* to drop it into your input box as a quote block, right where your cursor is. Unlike a regular Reply, it just becomes part of what you're typing, letting you cite multiple messages and answer each one in place in a single draft.
 
 <img height="180" alt="composer preview of quoted text pulled in from a message via Cite" src="docs/images/features/cite.png" />
 
