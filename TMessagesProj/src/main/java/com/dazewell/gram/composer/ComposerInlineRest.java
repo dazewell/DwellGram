@@ -62,6 +62,8 @@ public final class ComposerInlineRest {
     private final ColumnMover columnMover;
     // The setting, read once: changing it rebuilds every chat's views on leaving the layout editor.
     private final boolean besideSetting = InterfaceStyleController.sendBesideField();
+    // The Send size setting as a factor, read once for the same reason; it scales the column in both placements.
+    private final float sizeScale = InterfaceStyleController.sendSizeScale();
     private boolean compact;
     private boolean held;
     private boolean morphing;
@@ -217,8 +219,8 @@ public final class ComposerInlineRest {
      * Beside the field it is drawn at GLASS_BESIDE_DISC instead, scaled by besideScale and holding its end edge,
      * so everything that measures the column must read the drawn measures below, never the laid-out size: the open
      * field's end, the glass pill, the suggestion strip (through the enter view's public end inset), the reply close
-     * control and the Done button. Only the tools row's send reserve keeps the laid-out width, because the column is
-     * at full size whenever it sits in the row.
+     * control and the Done button. The Send size setting scales the column in both places on top of that, so the
+     * tools row's send reserve takes the drawn width too (sizedReserve); a panel owning the row draws it full size.
      */
 
     // The scale a Glass column columnDp tall is drawn at while the field stops at it; 1 elsewhere. MD3 keeps its 44dp
@@ -230,11 +232,11 @@ public final class ComposerInlineRest {
 
     /**
      * How large the send column is drawn, of its laid-out size: {@link #besideScale} beside the field, eased there
-     * with Send set beside it on the fold's own progress, and full size in the tools row.
+     * with Send set beside it on the fold's own progress, and full size in the tools row; both times the Send size.
      */
     public float columnScale() {
         final float beside = crowded ? 1f : besideSetting ? progress : 0f;
-        return toolsRowShown() ? 1f - (1f - besideScale(columnSizeDp)) * beside : 1f;
+        return toolsRowShown() ? sizeScale * (1f - (1f - besideScale(columnSizeDp)) * beside) : 1f;
     }
 
     /**
@@ -247,7 +249,7 @@ public final class ComposerInlineRest {
 
     /** The column's drawn width from the row's end, in px, for a laid-out end inset of {@code laidOutPx}. */
     public int drawnEndInset(int laidOutPx) {
-        return toolsRowShown() ? Math.round(laidOutPx * besideScale(columnSizeDp)) : laidOutPx;
+        return toolsRowShown() ? Math.round(laidOutPx * besideScale(columnSizeDp) * sizeScale) : laidOutPx;
     }
 
     /**
@@ -255,7 +257,7 @@ public final class ComposerInlineRest {
      * layout's, so it holds before the first one.
      */
     public int drawnColumnDp(int columnDp) {
-        return Math.round(columnDp * besideScale(columnDp));
+        return Math.round(columnDp * besideScale(columnDp) * sizeScale);
     }
 
     /** 1 with two rows, 0 with one, eased between them while the island morphs. */
@@ -285,6 +287,11 @@ public final class ComposerInlineRest {
     // The tools row's send reserve at rest: the column's width, none while a crowded glass row keeps it beside the field.
     private int restReserve() {
         return crowded ? 0 : fullReserve;
+    }
+
+    // A laid-out reserve less what the Send size takes off the column, which is drawn holding its end edge.
+    private int sizedReserve(int laidOutReserve, int columnDp) {
+        return laidOutReserve > 0 ? Math.max(0, laidOutReserve - Math.round((1f - sizeScale) * dp(columnDp))) : laidOutReserve;
     }
 
     // With Send beside the field the reserve eases out as the column rises, so the trailing buttons follow it. The
@@ -363,9 +370,10 @@ public final class ComposerInlineRest {
         // A glass row too crowded for the send circle's capsule gap keeps two rows, the circle beside the field as
         // before. The slots are measured without the reserve, so dropping it can't flip this back.
         final int fixed = toolbar.fixedSlotsWidth();
-        crowded = toolbar.hasGlassCapsules() && sendReserve > 0 && fixed >= 0
-                && fixed + sendReserve + toolbar.bubbleGapPx() > toolbar.rowWidth();
-        fullReserve = sendReserve;
+        final int rowReserve = sizedReserve(sendReserve, columnDp);
+        crowded = toolbar.hasGlassCapsules() && rowReserve > 0 && fixed >= 0
+                && fixed + rowReserve + toolbar.bubbleGapPx() > toolbar.rowWidth();
+        fullReserve = rowReserve;
         columnSizeDp = columnDp;
         final boolean over = crowded;
         // While a panel replaces the tools row the field is GONE, so a flip would change no height and only run a

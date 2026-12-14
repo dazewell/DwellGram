@@ -47,6 +47,19 @@ public class InterfaceStyleController {
         return sendPlacement() == SEND_PLACEMENT_FIELD;
     }
 
+    public static final int SEND_SIZE_MIN = 75;
+    public static final int SEND_SIZE_MAX = 125;
+    public static final int SEND_SIZE_DEFAULT = 100;
+
+    // The Send and mic disc's size as a percent of its own, in either placement; clamped so a stale value can't overflow the row.
+    public static int sendSizePercent() {
+        return Math.max(SEND_SIZE_MIN, Math.min(SEND_SIZE_MAX, NaConfig.INSTANCE.getComposerSendSize().Int()));
+    }
+
+    public static float sendSizeScale() {
+        return sendSizePercent() / 100f;
+    }
+
     // A stadium panel whose selected highlight covers the whole tab, label included.
     public static boolean roundedBottomNavigation() {
         return isMaterialDesign3() && NaConfig.INSTANCE.getInterfaceStyleRoundedNavigation().Bool();
