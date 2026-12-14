@@ -126,10 +126,6 @@ public class ComposerLayoutActivity extends BaseFragment {
             75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125
     };
 
-    private static final int[] SEND_SIZE_STEPS = {
-            75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125
-    };
-
     private static final int[] ROW_GAP_STEPS = {
             0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
     };
@@ -724,8 +720,8 @@ public class ComposerLayoutActivity extends BaseFragment {
                 case TYPE_SEND_SIZE:
                     SlideIntChooseView sendSizeView = (SlideIntChooseView) holder.itemView;
                     sendSizeView.setLabel(LocaleController.getString(R.string.ComposerSendSize));
-                    sendSizeView.set(InterfaceStyleController.sendSizePercent(), SlideIntChooseView.Options.make(0, SEND_SIZE_STEPS, 1,
-                            (type, value) -> value + "%"), value -> {
+                    // The toolbar scale's 75..125% steps, which SEND_SIZE_MIN/MAX match.
+                    sendSizeView.set(InterfaceStyleController.sendSizePercent(), scaleOptions(), value -> {
                         if (value == NaConfig.INSTANCE.getComposerSendSize().Int()) {
                             return;
                         }
@@ -1484,9 +1480,11 @@ public class ComposerLayoutActivity extends BaseFragment {
             final int sendTop = besideField ? 0 : ComposerGeometry.FIELD_ROW + ComposerGeometry.rowGapDp()
                     + (ComposerToolbarLayout.height() - ComposerGeometry.FIELD_ROW) / 2;
             final View send = mockSend();
-            // The Send size, about the disc's centre; sendFootprint() keeps the field or row clear of what it draws.
-            send.setScaleX(InterfaceStyleController.sendSizeScale());
-            send.setScaleY(InterfaceStyleController.sendSizeScale());
+            // The Send size, holding the end edge as a chat does; sendFootprint() keeps the field or row clear of it.
+            final float sendSize = InterfaceStyleController.sendSizeScale();
+            send.setScaleX(sendSize);
+            send.setScaleY(sendSize);
+            send.setTranslationX((1f - sendSize) * dp(ComposerGeometry.FIELD_ROW) / 2f);
             stage.addView(send, LayoutHelper.createFrame(ComposerGeometry.FIELD_ROW, ComposerGeometry.FIELD_ROW,
                     Gravity.TOP | Gravity.END, 0, sendTop, ComposerGeometry.SEND_INSET, 0));
             if (!besideField) {
@@ -1496,9 +1494,8 @@ public class ComposerLayoutActivity extends BaseFragment {
 
         // The send disc's drawn width plus its inset from the end, which the field, or the tools row, keeps clear.
         private int sendFootprint() {
-            // Scaled about its centre, the disc's near edge moves by its radius times the Send size; 45dp at 100%.
-            final float radius = ComposerGeometry.FIELD_ROW / 2f - ComposerGeometry.SEND_INSET;
-            return Math.round(ComposerGeometry.FIELD_ROW / 2f + radius * InterfaceStyleController.sendSizeScale());
+            // Scaled holding its end edge, as in a chat, so the whole footprint scales with the Send size.
+            return Math.round((ComposerGeometry.FIELD_ROW - ComposerGeometry.SEND_INSET) * InterfaceStyleController.sendSizeScale());
         }
 
         private View mockSend() {
@@ -1528,8 +1525,8 @@ public class ComposerLayoutActivity extends BaseFragment {
             FrameLayout body = new FrameLayout(getContext());
             BlurredBackgroundDrawable bodyDrawable = glassFactory.create(body, bodyGlassColor);
             bodyDrawable.setRadius(InterfaceStyleController.isMaterialDesign3() ? 0 : dp(ComposerGeometry.FIELD_ROW / 2f));
-            // The MD3 field stops short of a send circle beside it, whose drawn left edge is FIELD_ROW in from the end
-            // once its own inset and margin cancel out, and otherwise runs the whole row.
+            // The MD3 field stops short of a send circle beside it, whose drawn left edge is its footprint plus the
+            // send inset in from the end (FIELD_ROW at 100%), and otherwise runs the whole row.
             body.setBackground(InterfaceStyleController.isMaterialDesign3()
                     ? ComposerMd3Surface.previewField(besideField ? dp(sendFootprint() + ComposerGeometry.SEND_INSET) : 0) : bodyDrawable);
             body.setFocusable(false);

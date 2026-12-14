@@ -220,7 +220,7 @@ public final class ComposerInlineRest {
      * so everything that measures the column must read the drawn measures below, never the laid-out size: the open
      * field's end, the glass pill, the suggestion strip (through the enter view's public end inset), the reply close
      * control and the Done button. The Send size setting scales the column in both places on top of that, so the
-     * tools row's send reserve takes the drawn width too (sizedReserve); a panel owning the row draws it full size.
+     * tools row's send reserve takes the drawn width too (layoutField); a panel owning the row draws it full size.
      */
 
     // The scale a Glass column columnDp tall is drawn at while the field stops at it; 1 elsewhere. MD3 keeps its 44dp
@@ -287,11 +287,6 @@ public final class ComposerInlineRest {
     // The tools row's send reserve at rest: the column's width, none while a crowded glass row keeps it beside the field.
     private int restReserve() {
         return crowded ? 0 : fullReserve;
-    }
-
-    // A laid-out reserve less what the Send size takes off the column, which is drawn holding its end edge.
-    private int sizedReserve(int laidOutReserve, int columnDp) {
-        return laidOutReserve > 0 ? Math.max(0, laidOutReserve - Math.round((1f - sizeScale) * dp(columnDp))) : laidOutReserve;
     }
 
     // With Send beside the field the reserve eases out as the column rises, so the trailing buttons follow it. The
@@ -370,7 +365,8 @@ public final class ComposerInlineRest {
         // A glass row too crowded for the send circle's capsule gap keeps two rows, the circle beside the field as
         // before. The slots are measured without the reserve, so dropping it can't flip this back.
         final int fixed = toolbar.fixedSlotsWidth();
-        final int rowReserve = sizedReserve(sendReserve, columnDp);
+        // The column is drawn at the Send size holding its end edge, so its near edge, and the row's reserve, scale with it.
+        final int rowReserve = Math.round(sendReserve * sizeScale);
         crowded = toolbar.hasGlassCapsules() && rowReserve > 0 && fixed >= 0
                 && fixed + rowReserve + toolbar.bubbleGapPx() > toolbar.rowWidth();
         fullReserve = rowReserve;
