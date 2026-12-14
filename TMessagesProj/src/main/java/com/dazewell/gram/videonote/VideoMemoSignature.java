@@ -50,7 +50,8 @@ public final class VideoMemoSignature {
         int queued;
         final HashSet<Integer> confirmed = new HashSet<>();
         boolean ended;
-        // the signature already went out as the caption of the series' last clip
+        // the signature already went out as the caption of the series' last clip; a later clip clears it, a memo that
+        // joins and sends nothing doesn't
         boolean captioned;
         long touched;
 
@@ -153,7 +154,6 @@ public final class VideoMemoSignature {
         }
         // A memo started while the last one's clips still upload joins its series: one signature after both
         s.ended = false;
-        s.captioned = false;
         s.touched = SystemClock.elapsedRealtime();
         recording = s;
         recordingChat = new WeakReference<>(chat);
@@ -183,6 +183,7 @@ public final class VideoMemoSignature {
         } else if (state == 6) {
             // An Infinite Recording rollover hands the finished segment to sendMediaKeepRecording
             recording.queued++;
+            recording.captioned = false;
             recording.touched = SystemClock.elapsedRealtime();
         } else if (state == 2 || state == 5) {
             // Discarded: whatever segments already went out still make a series
@@ -226,6 +227,8 @@ public final class VideoMemoSignature {
         captionedClip = null;
         if (captioned) {
             recording.captioned = true;
+        } else if (scheduleDate == 0) {
+            recording.captioned = false; // an uncaptioned clip ends the series now, so the signature follows it
         }
         if (scheduleDate == 0) {
             recording.queued++;
