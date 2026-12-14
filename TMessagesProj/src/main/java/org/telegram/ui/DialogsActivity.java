@@ -1849,7 +1849,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final boolean wasAlwaysDrawChild = alwaysDrawChild;
             alwaysDrawChild = true;
             try {
-                com.dazewell.gram.helpers.BlurNavigationProbe.capturePath(this, false); // NagramX: temporary actual Material capture-path marker.
+                com.dazewell.gram.helpers.BlurNavigationProbe.capturePath(this, false, position); // NagramX: temporary actual Material capture-path marker.
                 captureChildren(canvas, position, android.os.SystemClock.uptimeMillis());
             } finally {
                 alwaysDrawChild = wasAlwaysDrawChild;

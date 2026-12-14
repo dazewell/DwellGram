@@ -1,5 +1,7 @@
 package com.dazewell.gram.helpers;
 
+import android.graphics.Color;
+import android.graphics.RectF;
 import android.os.SystemClock;
 import android.util.Log;
 import android.util.SparseArray;
@@ -9,15 +11,24 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.BuildConfig;
+import org.telegram.messenger.LiteMode;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.SharedConfig;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 
 import java.util.WeakHashMap;
+
+import xyz.nextalone.nagram.NaConfig;
 
 // Temporary UI-thread trace. Values contain no views; weak keys follow the screen's lifetime.
 public final class BlurNavigationProbe {
     private static final String TAG = "NAX_SMOKE_blur-consistency-fix";
     private static final WeakHashMap<View, Trace> traces = new WeakHashMap<>();
     private static final SparseArray<Trace> latestCapture = new SparseArray<>();
+    private static final SparseArray<String> panelStates = new SparseArray<>();
 
     private static final class Trace {
         int account, lines, sequence, parents, state, arm = 2;
@@ -112,12 +123,37 @@ public final class BlurNavigationProbe {
         }
     }
 
-    public static void capturePath(View list, boolean stretched) {
+    public static void capturePath(View list, boolean stretched, RectF region) {
         Trace trace = traces.get(list);
         if (trace == null) return;
-        if (!trace.pathKnown || trace.path != stretched || trace.captureLogged) trace.log("PATH stretched=" + stretched);
+        if ((!trace.pathKnown || trace.path != stretched || trace.captureLogged) && trace.lines < 160) {
+            RecyclerListView rows = (RecyclerListView) list;
+            int overlapping = 0;
+            for (int i = 0; i < rows.getChildCount(); i++) {
+                View child = rows.getChildAt(i);
+                if (region.intersects(child.getX(), child.getY(), child.getX() + child.getWidth(), child.getY() + child.getHeight())) overlapping++;
+            }
+            trace.log("PATH stretched=" + stretched + " region=" + Math.round(region.top) + "," + Math.round(region.bottom)
+                    + " overlappingChildren=" + overlapping + " children=" + rows.getChildCount());
+        }
         trace.pathKnown = true;
         trace.path = stretched;
+    }
+
+    public static void panel(int account, Theme.ResourcesProvider resources, BlurredBackgroundDrawable drawable) {
+        final Object source = drawable.getSource();
+        final int alpha = drawable.getColorProvider() != null ? Color.alpha(drawable.getColorProvider().getBackgroundColor()) : -1;
+        final String state = "PANEL strength=" + NaConfig.INSTANCE.getInterfaceStyleBlurStrength().Int()
+                + " fillAlpha=" + alpha + " md3=" + InterfaceStyleController.isMaterialDesign3()
+                + " chatBlur=" + SharedConfig.chatBlurEnabled() + " eligible=" + BlurredBackgroundProviderImpl.checkBlurEnabled(account, resources)
+                + " powerSaver=" + LiteMode.isPowerSaverApplied() + " dark=" + (resources != null ? resources.isDark() : Theme.isCurrentThemeDark())
+                + " disableLight=" + MessagesController.getInstance(account).config.disableBlurInLightTheme.get()
+                + " disableDark=" + MessagesController.getInstance(account).config.disableBlurInDarkTheme.get()
+                + " source=" + (source != null ? source.getClass().getSimpleName() : "pending");
+        if (!state.equals(panelStates.get(account))) {
+            panelStates.put(account, state);
+            Log.i(TAG, TAG + " t=" + SystemClock.uptimeMillis() + " account=" + account + " build=" + BuildConfig.BUILD_VERSION_STRING + " " + state);
+        }
     }
 
     public static void captureInvalidated(int account, boolean aggregateRerecorded) {

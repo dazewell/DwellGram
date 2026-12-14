@@ -1507,6 +1507,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         blur3_updateFadeColors();
         if (tabsViewBackground != null) {
             tabsViewBackground.updateColors();
+            com.dazewell.gram.helpers.BlurNavigationProbe.panel(currentAccount, resourceProvider, tabsViewBackground); // NagramX: temporary actual fill/source metadata.
         }
         blur3_invalidateBlur();
         if (fadeView != null) {
