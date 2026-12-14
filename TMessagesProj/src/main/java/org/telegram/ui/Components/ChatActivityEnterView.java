@@ -16177,11 +16177,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (messageEditText == null) {
             return;
         }
-        final int grow = composerInlineRest != null ? com.dazewell.gram.composer.ComposerGeometry.fieldRowGrowthDp(composerInlineRest.fieldStopsAtColumn()) : 0; // NagramX (#composer-send-inline): a Send above 100% beside the field grows the field's row to hold it
-        if (messageEditText.getPaddingLeft() != 0 || messageEditText.getPaddingTop() != dp(9 + grow / 2)
-                || messageEditText.getPaddingRight() != 0 || messageEditText.getPaddingBottom() != dp(10 + grow - grow / 2)) {
-            messageEditText.setPadding(0, dp(9 + grow / 2), 0, dp(10 + grow - grow / 2));
-        }
+        applyComposerFieldPadding();
         int inset = dp(COMPOSER_TEXT_HORIZONTAL_INSET);
         publishComposerPrimaryOffset();
         // NagramX (#composer-input-fix): a restored video draft shows the review panel before the column's first
@@ -16214,11 +16210,21 @@ public class ChatActivityEnterView extends FrameLayout implements
                 applyComposerReplacementGeometry();
                 onChangedInputPrimaryWidth(); // NagramX (#composer-send-inline): a crowded flip moves the drawn inset too
             }
+            applyComposerFieldPadding(); // NagramX (#composer-send-inline): layoutField may just have flipped crowded, which moves Send beside the field
             return;
         }
         applyComposerTextMargins(messageEditText, inset, endInset);
         if (richDraftPreview != null) {
             applyComposerTextMargins(richDraftPreview, inset, endInset);
+        }
+    }
+
+    // NagramX (#composer-send-inline): a Send above 100% beside the field, set or crowded there, grows the field's row to hold it
+    private void applyComposerFieldPadding() {
+        final int grow = composerInlineRest != null ? com.dazewell.gram.composer.ComposerGeometry.fieldRowGrowthDp(composerInlineRest.fieldStopsAtColumn()) : 0;
+        if (messageEditText.getPaddingLeft() != 0 || messageEditText.getPaddingTop() != dp(9 + grow / 2)
+                || messageEditText.getPaddingRight() != 0 || messageEditText.getPaddingBottom() != dp(10 + grow - grow / 2)) {
+            messageEditText.setPadding(0, dp(9 + grow / 2), 0, dp(10 + grow - grow / 2));
         }
     }
 
