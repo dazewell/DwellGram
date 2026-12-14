@@ -2,7 +2,6 @@ package com.dazewell.gram.connectionicon;
 
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
-import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -30,7 +29,8 @@ import xyz.nextalone.nagram.NaConfig;
 /**
  * Icon-only connection states: instead of swapping a header's title (chat list) or status line
  * (chat) for "Connecting…", "Updating…" and friends, keep the text and draw a small pulsing icon:
- * raised after the title in the chat list, as a badge on the avatar's top-left corner in a chat.
+ * raised after the title in the chat list, as a timer-style badge on the avatar's top-left corner
+ * in a chat.
  * Drawn in the host's overlay, so it takes no layout space and needs no slot on the title view,
  * whose right drawables are already taken by status, verified and mute icons. Main thread only.
  */
@@ -50,7 +50,8 @@ public final class ConnectionStateIcon extends Drawable {
     private final Anchor anchor;
     private final boolean avatarBadge;
     private final Theme.ResourcesProvider resourcesProvider;
-    private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private Drawable ring;
+    private int ringColor;
 
     private int state;
     private Drawable icon;
@@ -81,8 +82,7 @@ public final class ConnectionStateIcon extends Drawable {
     /**
      * For a chat header: shows {@code connectionState} as a badge on the avatar {@code anchor}
      * yields. Returns false, so the caller shows the state as text, when no avatar is showing.
-     * The badge sits on the top-left corner: the auto-delete timer owns the top right and the
-     * online dot and community badge the bottom.
+     * The badge sits on the top-left corner, mirroring the auto-delete timer on the top right.
      */
     public static boolean interceptAvatar(View host, Anchor avatar, int connectionState, Theme.ResourcesProvider resourcesProvider) {
         View a = avatar.get();
@@ -136,6 +136,42 @@ public final class ConnectionStateIcon extends Drawable {
         }
         existing.setState(connectionState);
         return true;
+    }
+
+    // The auto-delete timer is a 34dp item laid out 18.333dp right of the avatar's left edge and
+    // 9dp above its top (ChatAvatarContainer.onLayout), drawn at 0.85 scale. Its centre is
+    // mirrored here onto the avatar's left half, at the same height.
+    private static final float TIMER_SCALE = 0.85f;
+
+    private static float badgeCenterX(View avatar) {
+        return avatar.getWidth() - AndroidUtilities.dpf2(18.333f + 17f);
+    }
+
+    private static float badgeCenterY() {
+        return AndroidUtilities.dpf2(8f);
+    }
+
+    /**
+     * True while {@code host} shows an avatar badge, so ChatAvatarContainer cuts the avatar out
+     * beneath it the way it does for the timer.
+     */
+    public static boolean hasAvatarBadge(View host) {
+        ConnectionStateIcon icon = find(host);
+        return icon != null && icon.avatarBadge && icon.icon != null && icon.fade(SystemClock.elapsedRealtime()) > 0f;
+    }
+
+    /** Clears the badge's circle out of the avatar layer; radius as the timer's cutout. */
+    public static void clearAvatarBadge(View host, Canvas canvas, View avatar) {
+        ConnectionStateIcon icon = find(host);
+        if (icon == null || !icon.avatarBadge) {
+            return;
+        }
+        float fade = icon.fade(SystemClock.elapsedRealtime());
+        if (fade <= 0f) {
+            return;
+        }
+        float r = AndroidUtilities.dpf2(12f) * TIMER_SCALE * fade;
+        canvas.drawCircle(avatar.getX() + badgeCenterX(avatar), avatar.getY() + badgeCenterY() - AndroidUtilities.dpf2(0.33f), r, Theme.PAINT_CLEAR);
     }
 
     private static ConnectionStateIcon find(View host) {
@@ -234,20 +270,37 @@ public final class ConnectionStateIcon extends Drawable {
         }
 
         if (avatarBadge) {
-            // Ring in the bar's own colour so the badge reads as cut into the avatar's corner.
-            int r = AndroidUtilities.dp(8);
-            float cx = x + r * 0.5f;
-            float cy = y + r * 0.5f;
-            badgePaint.setColor(Theme.getColor(Theme.key_actionBarDefault, resourcesProvider));
-            badgePaint.setAlpha((int) (255 * alpha * fade));
-            canvas.drawCircle(cx, cy, r, badgePaint);
+            // Styled as the auto-delete timer's twin: the same ring, size and colours, on the
+            // mirrored corner, with ChatAvatarContainer cutting the avatar out beneath it.
+            float cx = x + badgeCenterX(text);
+            float cy = y + badgeCenterY();
+            float scale = TIMER_SCALE;
+            canvas.save();
+            canvas.scale(scale, scale, cx, cy);
             int color = Theme.getColor(Theme.key_actionBarDefaultTitle, resourcesProvider);
+            if (ring == null) {
+                Drawable d = ContextCompat.getDrawable(host.getContext(), R.drawable.msg_autodelete_badge2);
+                ring = d != null ? d.mutate() : null;
+                ringColor = 0;
+            }
+            if (ring != null) {
+                if (color != ringColor) {
+                    ring.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
+                    ringColor = color;
+                }
+                int l = (int) (cx - AndroidUtilities.dp(10.5f));
+                int t = (int) (cy - AndroidUtilities.dp(10.5f));
+                ring.setBounds(l, t, l + ring.getIntrinsicWidth(), t + ring.getIntrinsicHeight());
+                ring.setAlpha((int) (255 * alpha * fade));
+                ring.draw(canvas);
+            }
             if (color != lastColor) {
                 icon.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
                 lastColor = color;
             }
-            int size = AndroidUtilities.dp(12);
+            int size = AndroidUtilities.dp(11);
             drawIcon(canvas, now, alpha * fade, (int) (cx - size / 2f), (int) (cy - size / 2f), size);
+            canvas.restore();
             host.invalidate();
             return;
         }

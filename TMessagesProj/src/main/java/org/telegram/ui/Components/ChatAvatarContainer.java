@@ -580,7 +580,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (child == avatarImageView) {
             final boolean hasTimer = timeItem != null && timeItem.getVisibility() == VISIBLE;
             final boolean hasCommunity = communityItem != null && communityItem.getVisibility() == VISIBLE;
-            if (hasTimer || hasCommunity) {
+            // NagramX: the icon-only connection badge is cut out of the avatar like the timer.
+            final boolean hasConnectionBadge = com.dazewell.gram.connectionicon.ConnectionStateIcon.hasAvatarBadge(this);
+            if (hasTimer || hasCommunity || hasConnectionBadge) {
                 AndroidUtilities.rectTmp.set(child.getX(), child.getY(), child.getX() + child.getWidth(), child.getY() + child.getHeight());
                 AndroidUtilities.rectTmp.inset(-dp(3), -dp(3));
                 canvas.saveLayer(AndroidUtilities.rectTmp, null);
@@ -597,6 +599,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     final float r = dpf2(7.66f) * communityItem.getScaleX();
                     canvas.drawCircle(cx, cy, r, Theme.PAINT_CLEAR);
                 }
+                com.dazewell.gram.connectionicon.ConnectionStateIcon.clearAvatarBadge(this, canvas, child);
                 canvas.restore();
             } else {
                 b = super.drawChild(canvas, child, drawingTime);
@@ -1983,7 +1986,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             title = getString(R.string.ConnectingToProxy);
         }
         // NagramX: with icon-only connection states the status line stays and the avatar carries a badge; no avatar falls back to text.
-        if (com.dazewell.gram.connectionicon.ConnectionStateIcon.interceptAvatar(this, () -> avatarImageView, currentConnectionState, resourcesProvider)) {
+        if (com.dazewell.gram.connectionicon.ConnectionStateIcon.interceptAvatar(this, () -> avatarImageView, currentConnectionState, parentFragment.isReport() ? resourcesProvider : com.dazewell.gram.headerbg.HeaderBgForeground.wrapChatHeader(resourcesProvider, parentFragment))) {
             title = null;
         }
         if (title == null) {
