@@ -588,10 +588,12 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 canvas.saveLayer(AndroidUtilities.rectTmp, null);
                 b = super.drawChild(canvas, child, drawingTime);
                 if (hasTimer) {
-                    final float cx = timeItem.getX() + timeItem.getWidth() / 2f;
-                    final float cy = timeItem.getY() + timeItem.getHeight() / 2f;
+                    // NagramX: centred on the ring TimerDrawable draws rather than on the item, so the gap around it is even.
+                    final float ring = timerDrawable.getRingCenterOffset() * timeItem.getScaleX();
+                    final float cx = timeItem.getX() + timeItem.getWidth() / 2f + ring;
+                    final float cy = timeItem.getY() + timeItem.getHeight() / 2f + ring;
                     final float r = dpf2(12f) * timeItem.getScaleX();
-                    canvas.drawCircle(cx, cy - dpf2(0.33f), r, Theme.PAINT_CLEAR);
+                    canvas.drawCircle(cx, cy, r, Theme.PAINT_CLEAR);
                 }
                 if (hasCommunity) {
                     final float cx = communityItem.getX() + communityItem.getWidth() / 2f;

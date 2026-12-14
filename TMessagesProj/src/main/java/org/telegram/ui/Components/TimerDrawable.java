@@ -221,6 +221,13 @@ public class TimerDrawable extends Drawable {
         return PixelFormat.TRANSPARENT;
     }
 
+    // NagramX: the header ring is drawn from the bounds centre - 10.5dp at the ring's own size, so its
+    // centre is off the bounds centre by this much on both axes (0 for the stock 21dp ring, not for an
+    // icon pack's). ChatAvatarContainer centres the avatar cutout on the ring with it.
+    public float getRingCenterOffset() {
+        return currentTtlIcon == null ? 0 : currentTtlIcon.getIntrinsicWidth() / 2f - AndroidUtilities.dp(10.5f);
+    }
+
     @Override
     public int getIntrinsicWidth() {
         return AndroidUtilities.dp(23);
