@@ -39,6 +39,7 @@ import java.util.Map;
 import xyz.nextalone.nagram.NaConfig;
 import com.dazewell.gram.helpers.InterfaceStyleController;
 import com.dazewell.gram.composer.ComposerButtons;
+import com.dazewell.gram.composer.ComposerGeometry;
 import com.dazewell.gram.composer.ComposerLayout;
 
 /**
@@ -631,10 +632,32 @@ public final class ComposerToolbarLayout extends FrameLayout {
      * layout params it is given.
      */
     public static int height() {
+        return baseHeight() + sendGrowthDp();
+    }
+
+    private static int baseHeight() {
         if (InterfaceStyleController.isMaterialDesign3()) {
             return Math.round(MD3_ROW_BASE + MD3_ROW_PER_SCALE * scale());
         }
         return Math.round(BASE_HEIGHT * scale());
+    }
+
+    /**
+     * NagramX (#composer-send-inline): a Send above 100% that sits in this row grows the row until the disc fits with
+     * the ring it has round it at 100% (MD3's send inset; Glass's band inset), so it never pokes past the row or the
+     * island. The buttons keep their size and centre in the taller row. 0 at or below 100%, so the default is unchanged.
+     */
+    private static int sendGrowthDp() {
+        final float size = InterfaceStyleController.sendSizeScale();
+        if (size <= 1f || InterfaceStyleController.sendBesideField()) {
+            return 0;
+        }
+        final int base = baseHeight();
+        if (InterfaceStyleController.isMaterialDesign3()) {
+            final int disc = ComposerGeometry.FIELD_ROW - 2 * ComposerGeometry.SEND_INSET;
+            return Math.max(0, (int) Math.ceil(disc * size + 2 * ComposerGeometry.SEND_INSET) - base);
+        }
+        return (int) Math.ceil(buttonSize() * (size - 1f));
     }
 
     /**
@@ -668,7 +691,7 @@ public final class ComposerToolbarLayout extends FrameLayout {
         int packed = Math.max(minCellDp(scale), cellDp(scale));
         // NagramX: a lone glass circle must fit its cell before layout reserves the neighbouring gap.
         return InterfaceStyleController.isMaterialDesign3() ? packed
-                : Math.max(packed, height() - 2 * (glassInset() + glassDrawInset()));
+                : Math.max(packed, baseHeight() - 2 * (glassInset() + glassDrawInset()));
     }
 
     private static int cellDp(float scale) {
