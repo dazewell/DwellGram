@@ -12,18 +12,20 @@ import org.telegram.ui.ChatActivity;
 
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
+import java.util.HashSet;
 
 import xyz.nextalone.nagram.NaConfig;
 
 /**
- * #video-memo-signature: once a video memo has gone out, the text memo signature follows it as a message of its own. Under
+ * #text-memo-signature: once a video memo has gone out, the text memo signature follows it as a message of its own. Under
  * Infinite Recording every 60-second segment is its own message, so the signature waits for the whole series.
  *
  * The signature is sent only after the server has taken every clip of the series. Sent any earlier it would overtake
  * them, since a round video is a message only once its upload ends. A series counts the clips it handed off (each
- * rollover, and the last clip or a cancel ending it) against the round videos the server confirms in the memo's
- * dialog. Any outgoing round video there counts, not only the memo's: SendMessagesHelper hands out no id at the
- * handoff to match on, and another round video sent there in the same minutes is rare.
+ * rollover, and the last clip or a cancel ending it) against the videos the server confirms in the memo's dialog,
+ * by server id: SendMessagesHelper posts messageReceivedByServer twice for one send. Any outgoing video there counts,
+ * not only the memo's: SendMessagesHelper hands out no id at the handoff to match on, and another video sent there in
+ * the same minutes is rare. A video, not only a round one, since a spoilered take goes out as a plain video.
  *
  * Keyed by account and dialog. UI thread only: the recorder's states, the send and messageReceivedByServer all arrive
  * on it. Nothing is persisted, so a process death mid-upload loses the signature, never a clip.
@@ -38,7 +40,7 @@ public final class VideoMemoSignature {
         final int account;
         final long dialogId;
         int queued;
-        int received;
+        final HashSet<Integer> confirmed = new HashSet<>();
         boolean ended;
         long touched;
 
@@ -57,13 +59,23 @@ public final class VideoMemoSignature {
     private static boolean startSeen;
 
     private static final NotificationCenter.NotificationCenterDelegate observer = (id, account, args) -> {
+        if (id == NotificationCenter.audioRecordTooShort) {
+            // A take under 800 ms is dropped with no send and no cancel state, which would leave the series open. One
+            // camera at a time, so a drop on this account while a memo records is the memo's.
+            if (recording != null && recording.account == account) {
+                endRecording();
+            }
+            return;
+        }
         if (id != NotificationCenter.messageReceivedByServer) {
             return;
         }
         boolean scheduled = args.length > 6 && args[6] instanceof Boolean && (Boolean) args[6];
         long dialogId = args.length > 3 && args[3] instanceof Long ? (Long) args[3] : 0L;
+        int serverId = args.length > 1 && args[1] instanceof Integer ? (Integer) args[1] : 0;
         TLRPC.Message message = args.length > 2 && args[2] instanceof TLRPC.Message ? (TLRPC.Message) args[2] : null;
-        if (scheduled || dialogId == 0 || message == null || !MessageObject.isRoundVideoMessage(message)) {
+        if (scheduled || dialogId == 0 || serverId == 0 || message == null
+                || !MessageObject.isRoundVideoMessage(message) && !MessageObject.isVideoMessage(message)) {
             return;
         }
         Series s = series.get(key(account, dialogId));
@@ -74,7 +86,9 @@ public final class VideoMemoSignature {
             remove(s);
             return;
         }
-        s.received++;
+        if (!s.confirmed.add(serverId)) {
+            return; // the second post for the same send
+        }
         s.touched = SystemClock.elapsedRealtime();
         check(s);
     };
@@ -100,8 +114,7 @@ public final class VideoMemoSignature {
 
     /** VideoNoteShortcut.onChatOpened, just before the shortcut starts the camera in this chat. */
     static void onMemoStarting(ChatActivity chat) {
-        recording = null;
-        recordingChat = null;
+        endRecording(true); // whatever the last memo left open has ended
         if (!isEnabled()) {
             return;
         }
@@ -139,8 +152,8 @@ public final class VideoMemoSignature {
         }
         if (state == 0) {
             if (startSeen) {
-                // The memo's clip never reached a send (too short to keep), and this is a new recording
-                endRecording();
+                // The memo's clip never reached a send by any path seen here, and this is a new recording
+                endRecording(true);
             } else {
                 startSeen = true;
             }
@@ -156,7 +169,8 @@ public final class VideoMemoSignature {
 
     /** VideoNoteShortcut.onMediaSent: ChatActivity.sendMedia has handed a clip to SendMessagesHelper. */
     static void onMediaSent(ChatActivity chat, VideoEditedInfo info, int scheduleDate) {
-        if (info == null || !info.roundVideo || !isRecordingChat(chat)) {
+        // Not only roundVideo: RoundSpoiler.asVideo sends a spoilered take as a plain video
+        if (info == null || !isRecordingChat(chat)) {
             return;
         }
         Series s = recording;
@@ -172,10 +186,18 @@ public final class VideoMemoSignature {
     }
 
     private static void endRecording() {
+        endRecording(false);
+    }
+
+    // Abandoned: noticed only once something else started, so the memo may have stopped long ago. A series idle past
+    // STALE_MS is dropped then, rather than sent at the start of an unrelated recording.
+    private static void endRecording(boolean abandoned) {
         Series s = recording;
         recording = null;
         recordingChat = null;
-        if (s != null) {
+        if (s != null && abandoned && isStale(s)) {
+            remove(s);
+        } else if (s != null) {
             s.ended = true;
             s.touched = SystemClock.elapsedRealtime();
             check(s);
@@ -188,7 +210,7 @@ public final class VideoMemoSignature {
         }
         if (s.queued == 0) {
             remove(s); // nothing went out
-        } else if (s.received >= s.queued) {
+        } else if (s.confirmed.size() >= s.queued) {
             remove(s);
             send(s.account, s.dialogId);
         }
@@ -210,6 +232,7 @@ public final class VideoMemoSignature {
         if (!observing[account]) {
             observing[account] = true;
             NotificationCenter.getInstance(account).addObserver(observer, NotificationCenter.messageReceivedByServer);
+            NotificationCenter.getInstance(account).addObserver(observer, NotificationCenter.audioRecordTooShort);
         }
     }
 
@@ -223,6 +246,7 @@ public final class VideoMemoSignature {
         if (observing[s.account]) {
             observing[s.account] = false;
             NotificationCenter.getInstance(s.account).removeObserver(observer, NotificationCenter.messageReceivedByServer);
+            NotificationCenter.getInstance(s.account).removeObserver(observer, NotificationCenter.audioRecordTooShort);
         }
     }
 }
