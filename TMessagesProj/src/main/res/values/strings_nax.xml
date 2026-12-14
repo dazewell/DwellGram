@@ -361,6 +361,10 @@
     <string name="YourVersionIsLatestNax">Your version is up to date.</string>
     <string name="UpdateChecksOffNax">Update checks are unavailable.</string>
     <string name="UpdateChecksDisabledNax">Update checks are off. Turn them on in Update Channel.</string>
+    <string name="UpdateSnoozeTitleNax">Hide update banner</string>
+    <string name="UpdateSnoozeForNax">For %1$s</string>
+    <string name="UpdateSnoozeSkipNax">Skip this version</string>
+    <string name="UpdateSnoozedNax">Banner hidden. To update sooner, tap the version at the bottom of Settings.</string>
     <string name="PremiumElements">Premium Elements</string>
     <string name="PremiumItemBoosts">Boost Counter</string>
     <string name="PremiumItemStickerEffects">Sticker Effects</string>

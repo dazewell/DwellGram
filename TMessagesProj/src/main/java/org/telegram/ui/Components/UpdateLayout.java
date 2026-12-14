@@ -105,6 +105,8 @@ public class UpdateLayout extends IUpdateLayout {
         updateTextView.setGravity(Gravity.CENTER);
         updateLayout.addView(updateTextView, LayoutHelper.createFrameMatchParent());
         updateTextView.setText(LocaleController.getString(R.string.AppUpdateBeta), false);
+        // NagramX: the panel's only action was to update; this adds a way to hide it for a while.
+        com.dazewell.gram.selfupdate.UpdateSnooze.addDismissButton(updateLayout, activity);
 
         updateLayoutIcon = new RadialProgress2(updateTextView);
         int themeColor = Theme.getColor(Theme.getActiveTheme().isMonetNight() ? Theme.key_featuredStickers_unread : Theme.key_featuredStickers_addButton);
@@ -125,7 +127,8 @@ public class UpdateLayout extends IUpdateLayout {
         if (sideMenuContainer == null) {
             return;
         }
-        if (SharedConfig.isAppUpdateAvailable()) {
+        // NagramX: a snoozed build falls through to the hide branch, as if no update were pending.
+        if (SharedConfig.isAppUpdateAvailable() && !com.dazewell.gram.selfupdate.UpdateSnooze.hidesPanel()) {
             createUpdateUI(currentAccount);
 
             String fileName = FileLoader.getAttachFileName(SharedConfig.pendingAppUpdate.document);

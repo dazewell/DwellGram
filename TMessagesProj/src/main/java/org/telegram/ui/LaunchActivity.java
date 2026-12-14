@@ -6374,8 +6374,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     SharedConfig.setNewAppVersionAvailable(res);
                     if (res.can_not_skip) {
                         showUpdateActivity(accountNum, res, false);
-                    } else {
-
+                    } else if (com.dazewell.gram.selfupdate.UpdateSnooze.allowsPopup(res, force)) {
+                        // NagramX: a build the user snoozed stays quiet on background checks; a manual check ends the snooze.
                         ApplicationLoader.applicationLoaderInstance.showUpdateAppPopup(LaunchActivity.this, res, accountNum);
                     }
                 } else {
