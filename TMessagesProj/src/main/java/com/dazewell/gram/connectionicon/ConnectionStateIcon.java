@@ -165,13 +165,13 @@ public final class ConnectionStateIcon extends Drawable {
     private static int iconFor(int state) {
         switch (state) {
             case ConnectionsManager.ConnectionStateWaitingForNetwork:
-                return R.drawable.baseline_sync_problem_24;
+                return R.drawable.baseline_wifi_24;
             case ConnectionsManager.ConnectionStateConnecting:
-                return R.drawable.baseline_sync_24;
+                return R.drawable.baseline_link_24;
             case ConnectionsManager.ConnectionStateConnectingToProxy:
-                return R.drawable.proxy_on_solar;
+                return R.drawable.outline_shield_check;
             case ConnectionsManager.ConnectionStateUpdating:
-                return R.drawable.cloud_sync;
+                return R.drawable.baseline_cloud_download_24;
             default:
                 return 0;
         }
