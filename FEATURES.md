@@ -508,6 +508,8 @@ Tapping the compact player while a voice message plays returns to that message, 
 
 ### Connection status as icon <!-- #connection-icon -->
 
+With N-Settings → General → *Connection Status as Icon* on, Waiting for network, Connecting, Connecting to proxy and Updating stop replacing header text. The chat list keeps its title and shows a small pulsing icon after it. In a chat, the status line stays and a ringed badge on the avatar's top-left corner, mirroring the auto-delete timer, shows the state. Off by default.
+
 ### Chat photo header background <!-- #header-avatar-bg -->
 
 A chat can show its photo behind the Material Design 3 chat header and pinned bar. The chat's ⋮ menu → *Header background* opens a sheet to position the photo and set opacity, blur, tint, gradient and scrim. Status bar icons follow the photo; *Header text* and *Pinned bar text* (also the player's) pick light or dark text per theme. Off by default; in Glass the sheet links to Interface Style.
