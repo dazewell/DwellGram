@@ -1617,6 +1617,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             entry.ttl = ttl;
             entry.effectId = effectId;
             entry.hasSpoiler = spoilered; // NagramX (#spoiler-video-messages): ChatActivity.sendMedia passes it on as the media spoiler
+            if (spoilered) com.dazewell.gram.videonote.VideoMemoSignature.captionSpoiler(delegate, entry, videoEditedInfo); // NagramX (#text-memo-signature): a spoiler take is a plain video, so a memo's signature rides in its caption
             // NagramX (#round-video-restart-guard-fix): set before sendMedia, which on stories calls cancel() back
             cameraFileHandedOff = true;
             delegate.sendMedia(entry, videoEditedInfo, notify, scheduleDate, scheduleRepeatPeriod, false, stars);

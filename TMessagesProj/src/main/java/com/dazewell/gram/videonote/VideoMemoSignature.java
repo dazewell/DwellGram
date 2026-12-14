@@ -1,9 +1,12 @@
 package com.dazewell.gram.videonote;
 
 import android.os.SystemClock;
+import android.text.TextUtils;
 
 import org.telegram.messenger.AccountInstance;
+import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.VideoEditedInfo;
@@ -27,6 +30,10 @@ import xyz.nextalone.nagram.NaConfig;
  * counts, not only the memo's: SendMessagesHelper hands out no id at the handoff to match on, and another one sent there
  * in the same minutes is rare. A spoilered take goes out as a plain spoiler video, so those count too.
  *
+ * A spoilered take is a plain video, which takes a caption, so the signature rides on it instead of following. Spoiler
+ * and Infinite Recording exclude each other, so that take is the whole memo. Only when the series has nothing else still
+ * uploading: a caption can't wait for an earlier memo's clips, so then the signature follows them as before.
+ *
  * Keyed by account and dialog. UI thread only: the recorder's states, the send and messageReceivedByServer all arrive
  * on it. Nothing is persisted, so a process death mid-upload loses the signature, never a clip.
  */
@@ -43,6 +50,8 @@ public final class VideoMemoSignature {
         int queued;
         final HashSet<Integer> confirmed = new HashSet<>();
         boolean ended;
+        // the signature already went out as the caption of the series' last clip
+        boolean captioned;
         long touched;
 
         Series(int account, long dialogId) {
@@ -59,6 +68,9 @@ public final class VideoMemoSignature {
     private static WeakReference<ChatActivity> recordingChat;
     private static Series recording;
     private static boolean startSeen;
+    // The spoiler clip given the signature as its caption, until ChatActivity.sendMedia reports it sent: a paid-message
+    // prompt can still cancel the send in between
+    private static VideoEditedInfo captionedClip;
 
     private static final NotificationCenter.NotificationCenterDelegate observer = (id, account, args) -> {
         if (id == NotificationCenter.audioRecordTooShort) {
@@ -141,6 +153,7 @@ public final class VideoMemoSignature {
         }
         // A memo started while the last one's clips still upload joins its series: one signature after both
         s.ended = false;
+        s.captioned = false;
         s.touched = SystemClock.elapsedRealtime();
         recording = s;
         recordingChat = new WeakReference<>(chat);
@@ -177,11 +190,40 @@ public final class VideoMemoSignature {
         }
     }
 
+    /**
+     * InstantCameraView.send(4), just before a spoilered take goes to ChatActivity.sendMedia: the memo's signature
+     * becomes the take's caption, when this is the memo's own chat and nothing earlier in its series still uploads.
+     */
+    public static void captionSpoiler(Object delegate, MediaController.PhotoEntry entry, VideoEditedInfo info) {
+        captionedClip = null;
+        if (!(delegate instanceof ChatActivity) || !isRecordingChat((ChatActivity) delegate) || !isEnabled()
+                || entry == null || info == null || !TextUtils.isEmpty(entry.caption)) {
+            return;
+        }
+        Series s = recording;
+        if (s.confirmed.size() < s.queued || UserConfig.getInstance(s.account).getClientUserId() != s.userId) {
+            return; // an earlier memo's clips still upload: the signature follows them as a message
+        }
+        TextMemoSignature signature = TextMemoSignature.load();
+        if (signature.text.isEmpty()
+                || signature.text.length() > MessagesController.getInstance(s.account).getCaptionMaxLengthLimit()) {
+            return;
+        }
+        entry.caption = signature.text;
+        entry.entities = signature.addEntities(s.account, 0, null);
+        captionedClip = info;
+    }
+
     /** VideoNoteShortcut.onMediaSent: ChatActivity.sendMedia has handed a clip to SendMessagesHelper. */
     static void onMediaSent(ChatActivity chat, VideoEditedInfo info, int scheduleDate) {
+        boolean captioned = info != null && info == captionedClip;
+        captionedClip = null;
         // Not only roundVideo: RoundSpoiler.asVideo sends a spoilered take as a plain video
         if (info == null || !isRecordingChat(chat)) {
             return;
+        }
+        if (captioned) {
+            recording.captioned = true;
         }
         if (scheduleDate == 0) {
             recording.queued++;
@@ -201,6 +243,7 @@ public final class VideoMemoSignature {
         Series s = recording;
         recording = null;
         recordingChat = null;
+        captionedClip = null;
         if (s != null && abandoned && isStale(s)) {
             remove(s);
         } else if (s != null) {
@@ -218,7 +261,9 @@ public final class VideoMemoSignature {
             remove(s); // nothing went out
         } else if (s.confirmed.size() >= s.queued) {
             remove(s);
-            send(s);
+            if (!s.captioned) {
+                send(s);
+            }
         }
     }
 
