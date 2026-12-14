@@ -1672,6 +1672,12 @@ object NaConfig {
             ConfigItem.configTypeInt,
             0 // 0 at the end of the tools row, 1 beside the open field; anything else reads as 0
         )
+    val composerSendSize =
+        addConfig(
+            "ComposerSendSize",
+            ConfigItem.configTypeInt,
+            100 // percent of the send column's own size, in both placements; clamped to 75..125 in InterfaceStyleController
+        )
     val interfaceStyleRoundedNavigation =
         addConfig(
             "InterfaceStyleRoundedNavigation",
@@ -2105,6 +2111,12 @@ object NaConfig {
             "ShareAsImage",
             ConfigItem.configTypeBool,
             false // the message long-press menu item; the selection bar always offers it
+        )
+    val iconConnectionStates =
+        addConfig(
+            "IconConnectionStates",
+            ConfigItem.configTypeBool,
+            false // Connecting/Updating as a pulsing icon instead of replacing the header text
         )
 
     val preferredTranslateTargetLangList = ArrayList<String>()

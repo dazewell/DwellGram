@@ -13602,7 +13602,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     public int getRestingFieldHeight() {
         if (messageEditText == null) return dp(DEFAULT_HEIGHT);
         final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
-        final int line = messageEditText.getPaddingTop() + messageEditText.getPaddingBottom() + messageEditText.getLineHeight();
+        int line = messageEditText.getPaddingTop() + messageEditText.getPaddingBottom() + messageEditText.getLineHeight();
+        if (messageEditText.getMinimumHeight() > dp(DEFAULT_HEIGHT)) line = Math.max(line, messageEditText.getMinimumHeight()); // NagramX (#composer-send-inline): a bigger Send beside the field grows the row through this floor
         return Math.max(dp(DEFAULT_HEIGHT), line + lp.topMargin + lp.bottomMargin);
     }
 
@@ -16177,10 +16178,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (messageEditText == null) {
             return;
         }
-        if (messageEditText.getPaddingLeft() != 0 || messageEditText.getPaddingTop() != dp(9)
-                || messageEditText.getPaddingRight() != 0 || messageEditText.getPaddingBottom() != dp(10)) {
-            messageEditText.setPadding(0, dp(9), 0, dp(10));
-        }
+        applyComposerFieldPadding();
         int inset = dp(COMPOSER_TEXT_HORIZONTAL_INSET);
         publishComposerPrimaryOffset();
         // NagramX (#composer-input-fix): a restored video draft shows the review panel before the column's first
@@ -16213,11 +16211,26 @@ public class ChatActivityEnterView extends FrameLayout implements
                 applyComposerReplacementGeometry();
                 onChangedInputPrimaryWidth(); // NagramX (#composer-send-inline): a crowded flip moves the drawn inset too
             }
+            applyComposerFieldPadding(); // NagramX (#composer-send-inline): layoutField may just have flipped crowded, which moves Send beside the field
             return;
         }
         applyComposerTextMargins(messageEditText, inset, endInset);
         if (richDraftPreview != null) {
             applyComposerTextMargins(richDraftPreview, inset, endInset);
+        }
+    }
+
+    // NagramX (#composer-send-inline): a Send above 100% beside the field, set or crowded there, grows the field's row to
+    // hold it. Through the floor, not the padding: one line plus padding measures under DEFAULT_HEIGHT, so the floor is
+    // what sets the row, and the text stays centred in it.
+    private void applyComposerFieldPadding() {
+        if (messageEditText.getPaddingLeft() != 0 || messageEditText.getPaddingTop() != dp(9)
+                || messageEditText.getPaddingRight() != 0 || messageEditText.getPaddingBottom() != dp(10)) {
+            messageEditText.setPadding(0, dp(9), 0, dp(10));
+        }
+        final int grow = composerInlineRest != null ? com.dazewell.gram.composer.ComposerGeometry.fieldRowGrowthDp(composerInlineRest.fieldStopsAtColumn()) : 0;
+        if (composerToolbarEnabled && messageEditText.getMinimumHeight() != dp(DEFAULT_HEIGHT + grow)) {
+            messageEditText.setMinimumHeight(dp(DEFAULT_HEIGHT + grow));
         }
     }
 

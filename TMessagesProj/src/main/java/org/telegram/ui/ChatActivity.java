@@ -4234,28 +4234,16 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             SpannableStringBuilder builder = new SpannableStringBuilder(editField.getText());
-            // Leave a blank line before a citation appended after existing text, so it reads as
-            // a separate block rather than butting up against whatever was already typed. Top up
-            // however many trailing \n are already there instead of always adding two, or a lone
-            // trailing \n (e.g. the user just pressed Enter) would end up with a double gap.
-            int len = builder.length();
-            if (len > 0) {
-                int trailingNewlines = 0;
-                while (trailingNewlines < 2 && trailingNewlines < len && builder.charAt(len - 1 - trailingNewlines) == '\n') {
-                    trailingNewlines++;
-                }
-                for (int i = trailingNewlines; i < 2; i++) {
-                    builder.append('\n');
-                }
-            }
-            int start = builder.length();
-            builder.append(cite);
-            // putQuoteToEditable always leaves a trailing \n after the quote, so typed text lands outside it.
-            QuoteSpan.putQuoteToEditable(builder, start, builder.length(), false);
+            // NagramX (#cite): the citation lands at the caret (a range's far end), not at the end of the
+            // draft; placement and blank-line spacing live in the fork class.
+            int caret = com.dazewell.gram.composer.CiteInsertion.insert(builder, Math.max(editField.getSelectionStart(), editField.getSelectionEnd()), cite);
             if (chatActivity.actionBar != null && chatActivity.actionBar.isActionModeShowed()) {
                 chatActivity.clearSelectionMode();
             }
             enterView.setFieldText(builder);
+            if (caret >= 0 && caret <= editField.length()) {
+                editField.setSelection(caret);
+            }
             enterView.openKeyboard();
         }
 
@@ -53046,6 +53034,12 @@ public class ChatActivity extends BaseFragment implements
                         options.add(OPTION_REPLY);
                         icons.add(R.drawable.menu_reply);
                     }
+                }
+                // NagramX: expired view-once media renders as a service row, and this private-chat branch never offered Unpin, so a pinned one was stuck
+                if (allowUnpin) {
+                    items.add(LocaleController.getString(R.string.UnpinMessage));
+                    options.add(OPTION_UNPIN);
+                    icons.add(R.drawable.msg_unpin);
                 }
             }
 

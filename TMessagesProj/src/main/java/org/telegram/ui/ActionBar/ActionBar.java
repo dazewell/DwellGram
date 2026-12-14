@@ -1977,6 +1977,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         overlayTitleToSet[0] = title;
         overlayTitleToSet[1] = titleId;
         overlayTitleToSet[2] = action;
+        // NagramX: with icon-only connection states the real title stays; the state is drawn as an icon after it. After the queue, so a replay re-intercepts.
+        if (com.dazewell.gram.connectionicon.ConnectionStateIcon.interceptOverlay(this, this::getTitleTextView, titleId)) {
+            title = null;
+            titleId = 0;
+            action = null;
+        }
         if (overlayTitleAnimationInProgress) {
             return;
         }

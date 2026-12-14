@@ -3502,3 +3502,13 @@ read or not (`MessagesController.java:10397`), and `messages_topics` stores it t
 `mid > topics.max_read_id`.
 
 *(Established 2026-12-12, `#album-unread-count`.)*
+
+## The player service's own media session outlives the service and keeps its last state
+
+Since 13.4.4, `MusicPlayerService.mediaSession` is `static` (`MusicPlayerService.java:72`), created once
+(`:116`) and only deactivated in `onDestroy()`, never released. Android keeps the media chip in the shade for an
+inactive session that still holds metadata, so whatever is left in it outlives playback until the process dies.
+`onDestroy()` therefore clears both sessions it holds: the `TelegramMediaSession` singleton (`:836`) and this one
+(`:855`). A new session or a new teardown path has to clear its metadata and playback state too.
+
+*(Established 2026-12-14, `#media-session-fix`.)*

@@ -140,9 +140,9 @@ Style buttons (Bold, Italic, Monospace, Strikethrough, Underline, Spoiler, Quote
 
 Monospace text in the compose field sits on a faint rounded box while you type, so you can see it's inline code before you send. Inline code, typed or sent, uses the app's own Roboto Mono, since some phone font themes turn the system monospace font into a regular one. Always on.
 
-### Send and mic placement <!-- #composer-input --> <!-- #composer-send-inline -->
+### Send and mic placement and size <!-- #composer-input --> <!-- #composer-send-inline -->
 
-Send and the mic sit at the end of the composer's button row. Set *Send button* to Beside the field (Chat settings → Composer Toolbar → Panel) to raise them next to the message field while you type, leaving the row to the toolbar buttons. Under Liquid Glass they also move beside the field when the row is too crowded. Defaults to In the button row.
+Send and the mic sit at the end of the composer's button row. Set *Send button* to Beside the field (Chat settings → Composer Toolbar → Panel) to raise them next to the message field while you type; under Liquid Glass a crowded row does this too. *Send button size* scales them from 75% to 125%, and their row grows to fit. Defaults: In the button row, 100%.
 
 ### Docked composer <!-- #docked-composer -->
 
@@ -248,7 +248,7 @@ Matches Telegram Desktop bindings for BT/USB keyboards. Does nothing on software
 
 ### Cite <!-- #cite -->
 
-Select text in a message and tap *Cite* to drop it into your input box as a quote block. Unlike a regular Reply, it just becomes part of what you're typing, letting you cite multiple messages and answer them in one draft.
+Select text in a message and tap *Cite* to drop it into your input box as a quote block, right where your cursor is. Unlike a regular Reply, it just becomes part of what you're typing, letting you cite multiple messages and answer each one in place in a single draft.
 
 <img height="180" alt="composer preview of quoted text pulled in from a message via Cite" src="docs/images/features/cite.png" />
 
@@ -507,6 +507,10 @@ When music, a voice message or a round video plays in a chat with a pinned messa
 ### Open a voice message from the player <!-- #voice-player-message -->
 
 Tapping the compact player while a voice message plays returns to that message, even after switching chats. Music playback still opens the full player.
+
+### Connection status as icon <!-- #connection-icon -->
+
+With N-Settings → General → *Connection Status as Icon* on, Waiting for network, Connecting, Connecting to proxy and Updating stop replacing header text. The chat list keeps its title and shows a small pulsing icon after it. In a chat, the status line stays and a ringed badge on the avatar's top-left corner, mirroring the auto-delete timer, shows the state. Off by default.
 
 ### Chat photo header background <!-- #header-avatar-bg -->
 
