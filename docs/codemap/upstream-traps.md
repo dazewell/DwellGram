@@ -3512,3 +3512,12 @@ inactive session that still holds metadata, so whatever is left in it outlives p
 (`:855`). A new session or a new teardown path has to clear its metadata and playback state too.
 
 *(Established 2026-12-14, `#media-session-fix`.)*
+
+## One sent message is announced twice by messageReceivedByServer
+
+On a plain send's success, `SendMessagesHelper` posts `messageReceivedByServer` (and `messageReceivedByServer2`)
+straight away (`SendMessagesHelper.java:8710`), then again with the same arguments once the storage write is done
+(`:8732`). A multi-media send does the same (`:8151`, `:8179`). An observer that counts confirmations counts every
+message twice, so deduplicate on the new server id (`args[1]`) instead.
+
+*(Established 2026-12-14, `#text-memo-signature`.)*
