@@ -2853,7 +2853,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         iBlur3SourceColor = glassEngine.createThemedColorSource(() -> getThemedColor(Theme.key_windowBackgroundWhite));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
+            // NagramX: without Liquid Glass rows are recorded at 1/8 scale, which shimmers through a see-through panel while scrolling; keep the grid scroll-aligned.
+            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor(true, !LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
 
             iBlur3SourceGlass = new GlassSourceRenderNode(iBlur3SourceColor);
             iBlur3SourceGlass.setUnderSource(iBlur3SourceColor);
