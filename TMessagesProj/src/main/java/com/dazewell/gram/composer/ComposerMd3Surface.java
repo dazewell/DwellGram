@@ -143,6 +143,8 @@ public final class ComposerMd3Surface {
     private final Path islandPath = new Path();
     private float frostTopRadius = -1, frostBottomRadius = -1;
     private final RectF sendSlot = new RectF();
+    // The slot as drawn at the Send size (#composer-send-inline), holding its end edge; equal to sendSlot at 100%.
+    private final RectF sendDrawn = new RectF();
     private final Path inputFieldPath = new Path();
 
     // The spotlight copies what this frame painted, including the fold and expanded-field geometry.
@@ -412,7 +414,8 @@ public final class ComposerMd3Surface {
     /**
      * The send, mic and camera circle keeps the stock 44dp slot, but under MD3 its touch target is 48dp. A
      * press that starts in the 2dp band around the slot is shifted into it, and the rest of that gesture is
-     * shifted by the same amount, so a hold-to-record slide still tracks the finger exactly.
+     * shifted by the same amount, so a hold-to-record slide still tracks the finger exactly. A press in the slot
+     * that a smaller Send size leaves outside the drawn control is shifted into it the same way.
      */
     public void retargetSendTouch(MotionEvent event) {
         final int action = event.getActionMasked();
@@ -421,10 +424,11 @@ public final class ComposerMd3Surface {
             if (!sendSlot.isEmpty()) {
                 final float x = event.getX(), y = event.getY();
                 final float reach = dp(SEND_TARGET_REACH);
-                if (!sendSlot.contains(x, y) && x >= sendSlot.left - reach && x <= sendSlot.right + reach
-                        && y >= sendSlot.top - reach && y <= sendSlot.bottom + reach) {
-                    touchShiftX = Math.max(sendSlot.left + 1, Math.min(sendSlot.right - 1, x)) - x;
-                    touchShiftY = Math.max(sendSlot.top + 1, Math.min(sendSlot.bottom - 1, y)) - y;
+                if (!sendDrawn.contains(x, y)
+                        && x >= Math.min(sendSlot.left, sendDrawn.left) - reach && x <= Math.max(sendSlot.right, sendDrawn.right) + reach
+                        && y >= Math.min(sendSlot.top, sendDrawn.top) - reach && y <= Math.max(sendSlot.bottom, sendDrawn.bottom) + reach) {
+                    touchShiftX = Math.max(sendDrawn.left + 1, Math.min(sendDrawn.right - 1, x)) - x;
+                    touchShiftY = Math.max(sendDrawn.top + 1, Math.min(sendDrawn.bottom - 1, y)) - y;
                 }
             }
         }
@@ -755,6 +759,7 @@ public final class ComposerMd3Surface {
         final float columnLeft = pillLeft + fieldSideInset();
         float columnRight = pillRight - fieldSideInset();
         sendSlot.setEmpty();
+        sendDrawn.setEmpty();
         // A record or review panel takes the tools row away, and the send column drops beside the field again, so
         // neither the fold nor the tools-row slot applies while it is up.
         final ComposerInlineRest fold = enterView != null ? enterView.getComposerInlineRest() : null;
@@ -774,6 +779,9 @@ public final class ComposerMd3Surface {
                             ? pill.bottom + toolsInset - dp(rest.columnBottomDp(ComposerGeometry.FIELD_ROW)) + rest.columnOffsetY()
                             : pill.bottom;
                     sendSlot.set(slotLeft, slotBottom - slot, slotLeft + slot, slotBottom);
+                    // The column is drawn at the fold's scale about the slot's centre line, holding its end edge.
+                    final float drawn = slot * (rest != null ? rest.columnScale() : 1f);
+                    sendDrawn.set(sendSlot.right - drawn, sendSlot.centerY() - drawn / 2f, sendSlot.right, sendSlot.centerY() + drawn / 2f);
                 }
             }
         }
