@@ -14747,6 +14747,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
 
             scrollableViewNoiseSuppressor.setupRenderNodes(iBlur3Positions, hasBottomBlur ? 2 : 1);
+            if (hasBottomBlur) {
+                // NagramX: only thin row text passes under the MD3 navigation; the header's 40dp blur erases it.
+                final boolean md3Navigation = hasMainTabs && !NaConfig.INSTANCE.getHideBottomNavigationBar().Bool() && com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
+                scrollableViewNoiseSuppressor.setBlurRadius(1, dpf2(md3Navigation ? 12 : 40));
+            }
         }
         scrollableViewNoiseSuppressor.invalidateResultRenderNodes(iBlur3Capture, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
         // NagramX: parent recordings expand the current source parts; rebuild after their geometry is ready.

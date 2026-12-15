@@ -21,14 +21,16 @@ with a 12dp margin, in both Rounded and plain navigation.
 
 Chats uses its own capture pipeline, so it retains the parent capture callback
 itself and notifies navigation after source geometry is captured
-(`DialogsActivity.java:14715-14716,14751-14755,14768-14772`). The parent recording
+(`DialogsActivity.java:14715-14716,14756-14760,14773-14777`). The parent recording
 expands the available child source parts; without this notification, an initial
 recording with no parts can remain colour-only. The callback is cleared on both
 view clearing and fragment destruction (`DialogsActivity.java:3177-3185`).
 
 Strength maps to tint alpha in one place (`NaConfig.kt:1802-1806`), linearly
 from 1.0 at 0 to 0.10 at 100 (50 = 0.55). Without Liquid Glass, Chats records rows at 1/8 scale; its suppressor is
-scroll-aligned so a see-through panel does not shimmer while scrolling (`DialogsActivity.java:2856-2857`). **Disproven:** an
+scroll-aligned so a see-through panel does not shimmer while scrolling (`DialogsActivity.java:2856-2857`).
+The MD3 navigation part gets a 12dp blur instead of 40dp, since only thin row
+text passes under it (`DialogsActivity.java:14750-14754`; `DownscaleScrollableNoiseSuppressor.java:503-513`). **Disproven:** an
 "opaque" Material navigation at strength 50 is not a capture bug; a device probe
 showed fill alpha 191 with an eligible, attached GlassSourceRenderNode, and the
 40dp blur of mostly white rows reads as solid under a 75% tint.

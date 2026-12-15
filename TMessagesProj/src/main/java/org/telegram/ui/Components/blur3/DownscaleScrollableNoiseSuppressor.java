@@ -423,6 +423,7 @@ public class DownscaleScrollableNoiseSuppressor {
         final @Nullable DownscaledRenderNode renderNodesForGlass;
         final Rect position = new Rect();
         long lastHash;
+        float blurRadius; // NagramX: 0 keeps the default set below.
 
         private SourcePart() {
             if (isLiquidGlassEnabled) {
@@ -496,6 +497,18 @@ public class DownscaleScrollableNoiseSuppressor {
 
         for (int a = 0; a < rectRenderNodesCount; a++) {
             rectRenderNodes.get(a).setPosition(positions.get(a));
+        }
+    }
+
+    /** NagramX: a lighter blur for one simple-mode part (Material navigation), leaving the other parts as they are. */
+    public void setBlurRadius(int index, float radius) {
+        if (isLiquidGlassEnabled || !simpleMode || index >= rectRenderNodesCount) {
+            return;
+        }
+        final SourcePart sourcePart = rectRenderNodes.get(index);
+        if (sourcePart.blurRadius != radius) {
+            sourcePart.blurRadius = radius;
+            sourcePart.renderNodesForBlur.setPrimaryEffectBlur(radius, RenderNodeEffects.getSaturationX3RenderEffect());
         }
     }
 
