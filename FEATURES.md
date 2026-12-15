@@ -417,7 +417,7 @@ Turn on *Video memo shortcut* or *Text memo shortcut* under N-Settings → Gener
 
 ### Text and video memo signature <!-- #text-memo-signature --> <!-- #text-memo-signature-editor -->
 
-Turn on *Text memo signature* under N-Settings → General → Launcher shortcuts to sign text and captions from Text memo, or *Video memo signature* to send it after each video memo as its own message (once per Infinite Recording series) or as a spoiler memo's caption. Both are off by default. *Edit signature* opens an editor with formatting and a preview. *Reset to default* restores the italic quote “sent from memo”.
+Turn on *Text memo signature* under N-Settings → General → Launcher shortcuts to sign text and captions from Text memo, or *Video memo signature* to sign video memos: a reply to the memo (to an Infinite Recording series' first clip), or a spoiler memo's caption. Both are off by default. *Edit signature* opens a formatting editor with a preview. *Reset to default* restores the italic quote “sent from memo”.
 
 ### Memo recipient status <!-- #memo-recipient-status --> <!-- #camera-memo-status -->
 
