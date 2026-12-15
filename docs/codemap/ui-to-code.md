@@ -3,6 +3,40 @@
 "When the user taps X, the code that runs is Y." Re-verify the citation
 before relying on it — see the README.
 
+## Panel blur uses separate captured and static sources
+
+The chat-list factories need three sources: Glass, frosted, and static colour.
+The single-source factory constructor uses the capture even with blur off;
+the explicit factories now select static colour instead
+(`DialogsActivity.java:2868-2876`; `BlurredBackgroundDrawable.java:783-787`).
+Glass navigation and folder/search panels use the account/theme blur gate and
+configured strength (`BlurredBackgroundProviderImpl.java:26-32,138-153`).
+The chat header, tag strip and gift-note composer also consume the strength
+(`BlurredBackgroundProviderImpl.java:333,423,515`).
+
+Main navigation requests its capture using the active height and margin, then
+converts into each child root's coordinates (`MainTabsActivity.java:1460-1476`).
+Hardcoding the old 56dp/8dp capture misses the top 12dp of Material's 64dp panel
+with a 12dp margin, in both Rounded and plain navigation.
+
+Chats uses its own capture pipeline, so it retains the parent capture callback
+itself and notifies navigation after source geometry is captured
+(`DialogsActivity.java:14715-14716,14756-14760,14773-14777`). The parent recording
+expands the available child source parts; without this notification, an initial
+recording with no parts can remain colour-only. The callback is cleared on both
+view clearing and fragment destruction (`DialogsActivity.java:3177-3185`).
+
+Strength maps to tint alpha in one place (`NaConfig.kt:1802-1806`), linearly
+from 1.0 at 0 to 0.10 at 100 (50 = 0.55). Without Liquid Glass, Chats records rows at 1/8 scale; its suppressor is
+scroll-aligned so a see-through panel does not shimmer while scrolling (`DialogsActivity.java:2856-2857`).
+The MD3 navigation part gets a 12dp blur instead of 40dp, since only thin row
+text passes under it (`DialogsActivity.java:14750-14754`; `DownscaleScrollableNoiseSuppressor.java:503-513`). **Disproven:** an
+"opaque" Material navigation at strength 50 is not a capture bug; a device probe
+showed fill alpha 191 with an eligible, attached GlassSourceRenderNode, and the
+40dp blur of mostly white rows reads as solid under a 75% tint.
+
+*(Established 2026-12-12, `#blur-consistency-fix`; black band, scroll shimmer and navigation transparency confirmed on device 2026-12-15.)*
+
 ## Interface Style writes the existing Liquid Glass flag and gates MD3 panels
 
 NagramX Settings → General's Interface Style row opens

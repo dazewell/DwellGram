@@ -152,7 +152,7 @@ public class MainTabsPreviewCell extends FrameLayout {
         backgroundSource.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
         BlurredBackgroundDrawable background = backgroundFactory.create(tabsView, md3
                 ? BlurredBackgroundProviderImpl.mainTabsBottomNavigation(currentAccount, resourcesProvider)
-                : BlurredBackgroundProviderImpl.mainTabs(resourcesProvider));
+                : BlurredBackgroundProviderImpl.mainTabs(currentAccount, resourcesProvider));
         background.setRadius(dp(md3 ? MainTabsHelper.getMd3NavigationRadius() : MainTabsHelper.getMainTabsHeight() / 2f));
         background.setPadding(dp(md3 ? margin : margin - 0.334f));
         tabsView.setBackground(background);

@@ -1839,6 +1839,22 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             additionalClipBottom = dp(200);
         }
 
+        @Override
+        public void capture(Canvas canvas, RectF position) {
+            if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
+                super.capture(canvas, position);
+                return;
+            }
+            // NagramX: fixed frosted chrome keeps the same row capture while the visible list rebounds.
+            final boolean wasAlwaysDrawChild = alwaysDrawChild;
+            alwaysDrawChild = true;
+            try {
+                captureChildren(canvas, position, android.os.SystemClock.uptimeMillis());
+            } finally {
+                alwaysDrawChild = wasAlwaysDrawChild;
+            }
+        }
+
         public void prepareSelectorForAnimation() {
             selectorPositionProgress = 0;
             animateFromSelectorPosition = lastDrawSelectorY;
@@ -2837,7 +2853,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         iBlur3SourceColor = glassEngine.createThemedColorSource(() -> getThemedColor(Theme.key_windowBackgroundWhite));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
+            // NagramX: without Liquid Glass rows are recorded at 1/8 scale, which shimmers through a see-through panel while scrolling; keep the grid scroll-aligned.
+            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor(true, !LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
 
             iBlur3SourceGlass = new GlassSourceRenderNode(iBlur3SourceColor);
             iBlur3SourceGlass.setUnderSource(iBlur3SourceColor);
@@ -2847,15 +2864,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             iBlur3SourceGlassFrosted.setUnderSource(iBlur3SourceColor);
             iBlur3SourceGlassFrosted.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
 
-            iBlur3FactoryLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlass);
+            // NagramX: a single capture source also becomes the blur-off source; keep that path static.
+            iBlur3FactoryLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlass, iBlur3SourceGlassFrosted, iBlur3SourceColor);
             iBlur3FactoryLiquidGlass.setLiquidGlassEffectAllowed(true);
             iBlur3FactoryLiquidGlass.setOutset(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? dp(8) : dp(48));
 
-            iBlur3FactoryFrostedLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlassFrosted);
+            iBlur3FactoryFrostedLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlassFrosted, iBlur3SourceGlassFrosted, iBlur3SourceColor);
             iBlur3FactoryFrostedLiquidGlass.setLiquidGlassEffectAllowed(true);
             iBlur3FactoryFrostedLiquidGlass.setOutset(dp(48));
 
-            iBlur3FactoryBlur = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlassFrosted);
+            iBlur3FactoryBlur = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlassFrosted, iBlur3SourceGlassFrosted, iBlur3SourceColor);
         } else {
             scrollableViewNoiseSuppressor = null;
             iBlur3SourceGlassFrosted = null;
@@ -3157,7 +3175,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     @Override
+    public void clearViews() {
+        onParentGlassCaptured = null; // NagramX: the callback belongs to the old navigation view.
+        super.clearViews();
+    }
+
+    @Override
     public void onFragmentDestroy() {
+        onParentGlassCaptured = null; // NagramX: destruction can happen without clearViews.
         AndroidUtilities.cancelRunOnUIThread(resortAfterTopicsLoaded);
         endListViews();
         super.onFragmentDestroy();
@@ -14673,6 +14698,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
 
     private IBlur3Capture iBlur3Capture;
+    private @Nullable Runnable onParentGlassCaptured; // NagramX: this screen uses its own capture, not BaseFragmentSimpleGlass.
 
     private final ArrayList<RectF> iBlur3Positions = new ArrayList<>();
     private final RectF iBlur3PositionActionBar = new RectF();
@@ -14686,7 +14712,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
 
-        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS)) {
+        final boolean captureGeometryChanged = BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS);
+        if (captureGeometryChanged) {
             final int additionalList = dp(48);
             final int mainTabBottom = fragmentView.getMeasuredHeight() - navigationBarHeight - dp(MainTabsHelper.getMainTabsMargin());
             final int mainTabTop = mainTabBottom - dp(MainTabsHelper.getMainTabsHeight());
@@ -14720,8 +14747,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
 
             scrollableViewNoiseSuppressor.setupRenderNodes(iBlur3Positions, hasBottomBlur ? 2 : 1);
+            if (hasBottomBlur) {
+                // NagramX: only thin row text passes under the MD3 navigation; the header's 40dp blur erases it.
+                final boolean md3Navigation = hasMainTabs && !NaConfig.INSTANCE.getHideBottomNavigationBar().Bool() && com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3();
+                scrollableViewNoiseSuppressor.setBlurRadius(1, dpf2(md3Navigation ? 12 : 40));
+            }
         }
         scrollableViewNoiseSuppressor.invalidateResultRenderNodes(iBlur3Capture, fragmentView.getMeasuredWidth(), fragmentView.getMeasuredHeight());
+        // NagramX: parent recordings expand the current source parts; rebuild after their geometry is ready.
+        if (captureGeometryChanged && onParentGlassCaptured != null) {
+            onParentGlassCaptured.run();
+        }
     }
 
     private int calculateListViewPaddingBottom() {
@@ -14732,6 +14768,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             return navigationBarHeight + additionNavigationBarHeight;
         }
+    }
+
+    @Override
+    public void setParentGlass(@Nullable RectF position, @Nullable Runnable onCaptured) {
+        // NagramX: BaseFragment retains this only for simple glass; Chats has its own source pipeline.
+        onParentGlassCaptured = position != null ? onCaptured : null;
     }
 
     @Override

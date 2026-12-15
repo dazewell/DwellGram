@@ -497,7 +497,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         tabsViewBackground = iBlur3FactoryGlass.create(
             tabsView,
-            md3BottomNavigation ? BlurredBackgroundProviderImpl.mainTabsBottomNavigation(currentAccount, resourceProvider) : BlurredBackgroundProviderImpl.mainTabs(resourceProvider)
+            md3BottomNavigation ? BlurredBackgroundProviderImpl.mainTabsBottomNavigation(currentAccount, resourceProvider) : BlurredBackgroundProviderImpl.mainTabs(currentAccount, resourceProvider) // NagramX: use this bar's account for blur eligibility.
         );
         // NagramX: MD3 draws the panel as a rounded rectangle, or a stadium under rounded navigation, that the
         // long-press card and indicator nest inside.
@@ -1457,8 +1457,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         final int updateLayoutHeight = updateLayoutWrapper != null && updateLayoutWrapper.isUpdateLayoutVisible() ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
-        final int bottom = contentView.getHeight() - navigationBarHeight - updateLayoutHeight - dp(DialogsActivity.MAIN_TABS_MARGIN);
-        final int top = bottom - dp(DialogsActivity.MAIN_TABS_HEIGHT);
+        // NagramX: capture the actual panel; the legacy dimensions leave a dark band above MD3 navigation.
+        final int bottom = contentView.getHeight() - navigationBarHeight - updateLayoutHeight - dp(MainTabsHelper.getMainTabsMargin());
+        final int top = bottom - dp(MainTabsHelper.getMainTabsHeight());
 
         for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
             final BaseFragment fragment = fragmentsArr.valueAt(a).fragment;
@@ -1466,10 +1467,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (view == null || view.getWidth() <= 0 || !(fragment instanceof TabFragmentDelegate)) {
                 continue;
             }
-            if (top >= view.getHeight()) {
+            // NagramX: the capture belongs to the child root, which may be offset inside the pager.
+            if (!ViewPositionWatcher.computeRectInParent(view, contentView, fragmentPosition) || top >= fragmentPosition.bottom || bottom <= fragmentPosition.top) {
                 fragment.setParentGlass(null, null);
             } else {
                 tabsCapturePosition.set(0, top - dp(1), view.getWidth(), bottom + dp(1));
+                tabsCapturePosition.offset(0, -fragmentPosition.top);
                 fragment.setParentGlass(tabsCapturePosition, onFragmentGlassCaptured);
             }
         }
