@@ -76,7 +76,7 @@ public class LauncherShortcutsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell ghostModeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostModeShortcut(), getString(R.string.GhostModeShortcutNotice)));
     private final AbstractConfigCell dividerGhostMode = cellGroup.appendCell(new ConfigCellDivider());
 
-    private final AbstractConfigCell headerVideoNote = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.MemoShortcutsHeader)));
+    private final AbstractConfigCell headerVideoNote = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.VideoMemoSectionHeader)));
     private final AbstractConfigCell videoNoteRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getVideoNoteShortcut(), getString(R.string.VideoNoteShortcutNotice)));
     // Not enabled for the list: the cell's two options take their own taps
     private final AbstractConfigCell videoNoteScreenRow = cellGroup.appendCell(new ConfigCellCustom(NaConfig.INSTANCE.getVideoNoteShortcutScreen().getKey(), ConfigCellCustom.CUSTOM_ITEM_VideoMemoScreen, false));
@@ -85,15 +85,25 @@ public class LauncherShortcutsActivity extends BaseNekoXSettingsActivity {
             getString(R.string.CameraInVideoMessagesRear),
             getString(R.string.VideoNoteShortcutCameraBoth)
     }, null));
-    private final AbstractConfigCell videoMemoSignatureRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getVideoMemoSignature(), getString(R.string.VideoMemoSignatureNotice)));
+    private final AbstractConfigCell dividerVideoNote = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerTextMemo = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.TextMemoSectionHeader)));
     private final AbstractConfigCell textMemoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTextMemoShortcut(), getString(R.string.TextMemoShortcutNotice)));
+    private final AbstractConfigCell dividerTextMemo = cellGroup.appendCell(new ConfigCellDivider());
+
+    // One signature text serves both kinds of memo, so its switches and its editor share a section
+    private final AbstractConfigCell headerSignature = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.MemoSignatureHeader)));
+    private final AbstractConfigCell videoMemoSignatureRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getVideoMemoSignature(), getString(R.string.VideoMemoSignatureNotice)));
     private final AbstractConfigCell textMemoSignatureRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTextMemoSignature(), getString(R.string.TextMemoSignatureNotice)));
     private final AbstractConfigCell textMemoSignatureEditorRow = cellGroup.appendCell(new ConfigCellText("TextMemoSignatureEdit", () -> presentFragment(new com.dazewell.gram.videonote.TextMemoSignatureActivity())));
+    private final AbstractConfigCell dividerSignature = cellGroup.appendCell(new ConfigCellDivider());
+
     // The recipient and what a memo shows about them are shared by every memo, so they sit last
+    private final AbstractConfigCell headerRecipient = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.MemoRecipientHeader)));
     private final ConfigCellText videoNoteTargetRow = (ConfigCellText) cellGroup.appendCell(new ConfigCellText("VideoNoteShortcutTarget", null));
     private final AbstractConfigCell memoShowOnlineRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMemoShowOnline(), getString(R.string.MemoShowOnlineNotice)));
     private final AbstractConfigCell memoShowUnreadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMemoShowUnread(), getString(R.string.MemoShowUnreadNotice)));
-    private final AbstractConfigCell dividerVideoNote = cellGroup.appendCell(new ConfigCellDivider());
+    private final AbstractConfigCell dividerRecipient = cellGroup.appendCell(new ConfigCellDivider());
 
     private ListAdapter listAdapter;
     private PreviewCell previewCell;
@@ -183,16 +193,18 @@ public class LauncherShortcutsActivity extends BaseNekoXSettingsActivity {
         onShortcutSettingChanged(NaConfig.INSTANCE.getVideoNoteShortcutScreen().getKey());
     }
 
-    // The screen and camera only mean something while the video memo is on, the recipient and their status while any memo is.
+    // The screen and camera only mean something while the video memo is on, the recipient section while any memo is.
     // ConfigCellSelectBox can't be dimmed, so the rows are taken out instead, and the row map is rebuilt so search results
-    // and settings links still land on the right row. The screen goes in first: the camera row is placed after it.
+    // and settings links still land on the right row. Each row goes in after the one above it, so they go in top down.
     private void updateMemoRows(boolean animated) {
         setRowShown(videoNoteScreenRow, videoNoteRow, VideoNoteShortcut.isEnabled(), animated);
         setRowShown(videoNoteCameraRow, videoNoteScreenRow, VideoNoteShortcut.isEnabled(), animated);
         boolean anyMemo = VideoNoteShortcut.isEnabled() || TextMemoShortcut.isEnabled();
-        setRowShown(videoNoteTargetRow, textMemoSignatureEditorRow, anyMemo, animated);
+        setRowShown(headerRecipient, dividerSignature, anyMemo, animated);
+        setRowShown(videoNoteTargetRow, headerRecipient, anyMemo, animated);
         setRowShown(memoShowOnlineRow, videoNoteTargetRow, anyMemo, animated);
         setRowShown(memoShowUnreadRow, memoShowOnlineRow, anyMemo, animated);
+        setRowShown(dividerRecipient, memoShowUnreadRow, anyMemo, animated);
         addRowsToMap(cellGroup);
     }
 
