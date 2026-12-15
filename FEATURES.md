@@ -188,13 +188,9 @@ The toolbar row can be scaled from 75% to 125% in 5% steps. Its buttons sit pack
 
 Sets the space between the message field and the toolbar row below it. Set it from 0 to 12 dp under Chat settings → Composer Toolbar → Gap above toolbar. Defaults to 2 dp.
 
-### Interface style <!-- #interface-style --> <!-- #composer-transparency --> <!-- #rounded-navigation --> <!-- #message-menu-blur --> <!-- #glass-header-glare -->
+### Interface style <!-- #interface-style --> <!-- #composer-transparency --> <!-- #rounded-navigation --> <!-- #message-menu-blur --> <!-- #glass-header-glare --> <!-- #blur-consistency-fix -->
 
-NagramX Settings → General → Interface Style picks Liquid Glass or Material Design 3 for the whole interface: headers, buttons, navigation and composer. Under MD3, Rounded navigation (off by default) highlights the whole selected tab. It also holds blur strength, typography, icons and layout options. Glass adds a subtle highlight below the chat-list header, controlled by Glare effects.
-
-### Consistent panel blur <!-- #blur-consistency-fix -->
-
-Interface Style → Blur strength now drives every frosted panel alike: headers, folder and search bars, navigation, tag strips and the composer. The tint fades evenly from solid at 0% to nearly clear at 100%. Turning blur off gives plain panels. Material navigation uses a lighter blur so chats show through, and stays steady while scrolling and at the top.
+NagramX Settings → General → Interface Style picks Liquid Glass or Material Design 3 for the whole interface. Under MD3, Rounded navigation (off by default) highlights the whole selected tab. Blur strength (50% by default) sets how see-through every frosted panel is; the MD3 composer stays heavier, navigation blurs lighter. It also holds typography, icons and layout options. Glass adds a highlight below the chat-list header, controlled by Glare effects.
 
 ### Quick schedule button <!-- #quick-schedule -->
 

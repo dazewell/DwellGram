@@ -61,7 +61,7 @@ public final class ComposerMd3Surface {
     /** Under a Gboard theme, how far the reply strip moves from the surface toward the field's key color. */
     private static final float STRIP_TOWARD_FIELD = 0.5f;
     // The composer keeps this share of the blur the Blur strength setting asks for, so a bright bubble passing
-    // under it cannot glow through: the 0.5-1 alpha range becomes 0.65-1.
+    // under it cannot glow through: the 0.1-1 alpha range becomes 0.37-1.
     private static final float FROST_SHARE = 0.7f;
     private static final int STRIP_RADIUS = 10;
     private static final int STRIP_ACCENT = 3;
