@@ -17,6 +17,7 @@ import org.telegram.messenger.DispatchQueue;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MediaController;
+import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.Utilities;
@@ -336,6 +337,12 @@ final class TextMemoPhotos {
     }
 
     static void sendPart(AccountInstance account, CharSequence text, ArrayList<TLRPC.MessageEntity> entities, long dialogId) {
+        sendPart(account, text, entities, dialogId, null);
+    }
+
+    /** As above, every part a reply to replyTo when it is set. */
+    static void sendPart(AccountInstance account, CharSequence text, ArrayList<TLRPC.MessageEntity> entities, long dialogId,
+            MessageObject replyTo) {
         int limit = messageLimit(account);
         for (int start = 0; start < text.length();) {
             int end = Math.min(start + limit, text.length());
@@ -358,7 +365,7 @@ final class TextMemoPhotos {
                     }
                 }
             }
-            SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text.subSequence(start, end).toString(), dialogId, null, null, null, true, null, null, null, true, 0, 0, null, false);
+            SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text.subSequence(start, end).toString(), dialogId, replyTo, null, null, true, null, null, null, true, 0, 0, null, false);
             params.entities = partEntities;
             com.dazewell.gram.ghosthold.GhostHoldController.exempt(params);
             account.getSendMessagesHelper().sendMessage(params);
