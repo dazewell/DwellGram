@@ -509,7 +509,10 @@
     <string name="CameraMemoStopped">Stopped</string>
     <string name="CameraMemoFailed">Couldn\'t start the camera. Check camera and microphone access, then open Camera memo again.</string>
     <string name="CameraMemoZoomStop">Zoom %1$s</string>
-    <string name="MemoShortcutsHeader">Memos</string>
+    <string name="VideoMemoSectionHeader">Video memo</string>
+    <string name="TextMemoSectionHeader">Text memo</string>
+    <string name="MemoSignatureHeader">Memo signature</string>
+    <string name="MemoRecipientHeader">Recipient and status</string>
     <string name="TextMemoShortcut">Text memo shortcut</string>
     <string name="TextMemoSignature">Text memo signature</string>
     <string name="TextMemoSignatureText" translatable="false">sent from memo</string>

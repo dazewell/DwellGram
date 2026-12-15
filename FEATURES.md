@@ -417,11 +417,11 @@ Turn on *Video memo shortcut* or *Text memo shortcut* under N-Settings → Gener
 
 ### Text and video memo signature <!-- #text-memo-signature --> <!-- #text-memo-signature-editor -->
 
-Turn on *Text memo signature* under N-Settings → General → Launcher shortcuts to sign text and captions from Text memo, or *Video memo signature* to sign video memos: a reply to the memo (to an Infinite Recording series' first clip), or a spoiler memo's caption. Both are off by default. *Edit signature* opens a formatting editor with a preview. *Reset to default* restores the italic quote “sent from memo”.
+Turn on *Text memo signature* under N-Settings → General → Launcher shortcuts → Memo signature to sign text and captions from Text memo, or *Video memo signature* to sign video memos: a reply to the memo (to an Infinite Recording series' first clip), or a spoiler memo's caption. Both are off by default. *Edit signature* opens a formatting editor with a preview. *Reset to default* restores the italic quote “sent from memo”.
 
 ### Memo recipient status <!-- #memo-recipient-status --> <!-- #camera-memo-status -->
 
-A text memo shows *online* next to its label, and an unread badge, when your *Recipient* is online or has messages you haven't read. A video memo recorded while the app is locked shows both at the top of the screen. Switch either off with *Show online status* and *Show unread messages* under N-Settings → General → Launcher shortcuts. Both on by default.
+A text memo shows *online* next to its label, and an unread badge, when your *Recipient* is online or has messages you haven't read. A video memo recorded while the app is locked shows both at the top of the screen. Switch either off with *Show online status* and *Show unread messages* under N-Settings → General → Launcher shortcuts → Recipient and status. Both on by default.
 
 ### Camera memo screen <!-- #camera-memo --> <!-- #video-memo-screen --> <!-- #camera-memo-zoom --> <!-- #camera-memo-controls -->
 
