@@ -194,6 +194,8 @@ NagramX Settings → General → Interface Style picks Liquid Glass or Material 
 
 ### Consistent panel blur <!-- #blur-consistency-fix -->
 
+Interface Style → Blur strength now drives every frosted panel alike: headers, folder and search bars, navigation, tag strips and the composer. The tint fades evenly from solid at 0% to nearly clear at 100%. Turning blur off gives plain panels. Material navigation uses a lighter blur so chats show through, and stays steady while scrolling and at the top.
+
 ### Quick schedule button <!-- #quick-schedule -->
 
 The calendar icon is a one-tap schedule shortcut, instead of long-pressing Send.

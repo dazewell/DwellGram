@@ -35,7 +35,7 @@ text passes under it (`DialogsActivity.java:14750-14754`; `DownscaleScrollableNo
 showed fill alpha 191 with an eligible, attached GlassSourceRenderNode, and the
 40dp blur of mostly white rows reads as solid under a 75% tint.
 
-*(Established 2026-12-12, `#blur-consistency-fix`; black-band fix confirmed on device; opaque-panel finding traced 2026-12-14.)*
+*(Established 2026-12-12, `#blur-consistency-fix`; black band, scroll shimmer and navigation transparency confirmed on device 2026-12-15.)*
 
 ## Interface Style writes the existing Liquid Glass flag and gates MD3 panels
 
