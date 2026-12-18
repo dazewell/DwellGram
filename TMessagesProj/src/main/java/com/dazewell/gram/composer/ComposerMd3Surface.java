@@ -33,6 +33,7 @@ import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProvider;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProviderBuilder;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
+import org.telegram.utils.glass.GlassEngine;
 import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.ui.Components.chat.ChatInputViewsContainer;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
@@ -241,14 +242,19 @@ public final class ComposerMd3Surface {
      * Frosts the island the way the MD3 chat header is frosted. It gets its own factory over the chat's frosted
      * source because the shared one hands out drawables with the Liquid Glass shader when that is enabled.
      * Without a source (below API 31, or chat blur off when the chat opened) the island stays opaque.
+     * The frost registers with the chat's glass engine, since the source only records the chat list under
+     * registered glass: unregistered, only other glass near the field was captured, so the tools row below
+     * could frost the bare wallpaper while the field showed the chat, a seam whenever a bubble passed under.
+     * A search page's embedded chat passes null: its parent's engine would keep the registration after it closes.
      */
     public void attachFrost(@Nullable GlassSource source, ViewPositionWatcher watcher, ViewGroup root,
                             ReferenceList<View> linkedViews, ReferenceList<BlurredBackgroundDrawable> linkedDrawables,
-                            View view, int account) {
+                            View view, int account, @Nullable GlassEngine engine) {
         if (source == null) {
             return;
         }
         final BlurredBackgroundDrawableViewFactory factory = new BlurredBackgroundDrawableViewFactory(watcher, root, source);
+        factory.setGlassEngine(engine);
         factory.setLinkedViewsRef(linkedViews);
         factory.setLinkedDrawablesRef(linkedDrawables);
         frost = factory.create(view, frostProvider());
