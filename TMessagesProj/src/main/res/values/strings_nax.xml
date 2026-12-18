@@ -1102,4 +1102,7 @@
     <string name="ShareAsImageThemeDefault">Default</string>
     <string name="PlayWhileRecording">Keep playing while recording</string>
     <string name="PlayWhileRecordingAbout">Voice messages, music and video messages keep playing when you start recording a voice or video message, and so does audio from other apps. Use headphones, or the mic picks it up. Overrides Pause music while recording.</string>
+    <!-- Opt-in to Telegram's SIM-binding reports #simbind-fix -->
+    <string name="SimBindDiagnostics">Send SIM-binding diagnostics</string>
+    <string name="SimBindDiagnosticsInfo">When Telegram\'s servers ask, report whether a SIM is present, its slot, carrier code and network type. Telegram collects this to prepare SIM binding, which India requires. Off by default.</string>
 </resources>
