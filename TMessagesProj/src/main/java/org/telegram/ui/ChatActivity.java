@@ -5463,7 +5463,7 @@ public class ChatActivity extends BaseFragment implements
         // NagramX: the MD3 Composer replaces the island and under-keyboard glass with its own floating island.
         chatInputViewsContainer.md3Surface = com.dazewell.gram.composer.ComposerMd3Surface.createIfEnabled(themeDelegate);
         if (chatInputViewsContainer.md3Surface != null) {
-            chatInputViewsContainer.md3Surface.attachFrost(glassBackgroundSourceFrostedRenderNode, viewPositionWatcher, parentView, glassAttachedViews, glassAttachedDrawables, chatInputViewsContainer, currentAccount);
+            chatInputViewsContainer.md3Surface.attachFrost(glassBackgroundSourceFrostedRenderNode, viewPositionWatcher, parentView, glassAttachedViews, glassAttachedDrawables, chatInputViewsContainer, currentAccount, getGlassEngine());
         }
         chatInputViewsContainer.setClipChildren(false);
         chatInputViewsContainer.setWindowInsetsProvider(windowInsetsStateHolder);
