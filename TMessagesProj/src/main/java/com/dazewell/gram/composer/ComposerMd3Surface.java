@@ -245,6 +245,7 @@ public final class ComposerMd3Surface {
      * The frost registers with the chat's glass engine, since the source only records the chat list under
      * registered glass: unregistered, only other glass near the field was captured, so the tools row below
      * could frost the bare wallpaper while the field showed the chat, a seam whenever a bubble passed under.
+     * A search page's embedded chat passes null: its parent's engine would keep the registration after it closes.
      */
     public void attachFrost(@Nullable GlassSource source, ViewPositionWatcher watcher, ViewGroup root,
                             ReferenceList<View> linkedViews, ReferenceList<BlurredBackgroundDrawable> linkedDrawables,
