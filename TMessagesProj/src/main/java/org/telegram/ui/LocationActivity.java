@@ -693,7 +693,8 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
 
         proximityButton = new ImageView(context);
         setMapButtonGlass(proximityButton);
-        ThemeBind.colorFilter(proximityButton, Theme.key_location_actionIcon, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
+        // NagramX: the map buttons sit on the header's glass, so their glyph takes the header items' color; location_actionIcon was tuned for the old light pills and goes dark on Monet themes
+        ThemeBind.colorFilter(proximityButton, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
         proximityButton.setScaleType(ImageView.ScaleType.CENTER);
         proximityButton.setContentDescription(getString(R.string.AccDescrLocationNotify));
         mapTopButtons.addView(proximityButton, LayoutHelper.createFrame(mapButtonSize, mapButtonSize, Gravity.RIGHT | Gravity.TOP));
@@ -1117,7 +1118,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 }
                 if (ev.getAction() == MotionEvent.ACTION_MOVE) {
                     if (!userLocationMoved) {
-                        ThemeBind.colorFilter(locationButton, Theme.key_location_actionIcon, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
+                        ThemeBind.colorFilter(locationButton, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider(), PorterDuff.Mode.MULTIPLY); // NagramX: header items' color on the glass, as for proximityButton
                         locationButton.setTag(Theme.key_location_actionIcon);
                         userLocationMoved = true;
                     }
@@ -1263,7 +1264,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
 
         if (messageObject == null && chatLocation == null && initialLocation != null) {
             userLocationMoved = true;
-            ThemeBind.colorFilter(locationButton, Theme.key_location_actionIcon, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
+            ThemeBind.colorFilter(locationButton, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider(), PorterDuff.Mode.MULTIPLY); // NagramX: header items' color on the glass, as for proximityButton
             locationButton.setTag(Theme.key_location_actionIcon);
         }
 
