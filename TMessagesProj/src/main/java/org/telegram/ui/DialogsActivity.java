@@ -881,12 +881,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return true;
         }
 
-        @Override
-        public void invalidateBlur() {
-            super.invalidateBlur();
-            glassEngine.invalidate();
-        }
-
         public boolean checkTabsAnimationInProgress() {
             if (tabsAnimationInProgress) {
                 boolean cancel = false;
@@ -948,9 +942,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
             if (child == blurredView) {
                 return true;
-            }
-            if (SizeNotifierFrameLayout.drawingBlur) {
-                return super.drawChild(canvas, child, drawingTime);
             }
             // NagramX: paint one MD3 surface above scrolling rows and below all top controls.
             if (!naxTopSurfaceDrawn
@@ -1020,9 +1011,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return result;
         }
 
-        @Override
-        public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint, boolean top) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null || !BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, resourceProvider)) {
+        public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint) {
+            if (!SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null || !BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, resourceProvider)) {
                 canvas.drawRect(rectTmp, blurScrimPaint);
                 return;
             }
@@ -1039,7 +1029,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             canvas.drawRect(rectTmp, blurScrimPaint);
             blurScrimPaint.setAlpha(oldScrimAlpha);
             // NagramX: add glare without a second tinted surface over the frosted header.
-            naxHeaderGlare.draw(canvas, rectTmp, isThemeLight, top);
+            naxHeaderGlare.draw(canvas, rectTmp, isThemeLight, true); // NagramX: upstream 13.4.6 dropped the top flag; this header is always the top surface
         }
 
         @Override
@@ -1114,7 +1104,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 blurBounds.set(0, top, getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                 if (searchAnimationProgress < 0) {
                     if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
-                        drawBlurRect(canvas, 0, blurBounds, searchAnimationProgress == 1f ? actionBarSearchPaint : actionBarDefaultPaint, true);
+                        drawBlurRect(canvas, 0, blurBounds, searchAnimationProgress == 1f ? actionBarSearchPaint : actionBarDefaultPaint);
                     }
                 }
                 if (searchAnimationProgress > 0 && searchAnimationProgress < 1f) {
@@ -1123,7 +1113,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     } else {
                         blurBounds.set(0, top, getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                         if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
-                            drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
+                            drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint);
                         }
                     }
                     if (fragmentSearchField != null) {
@@ -1135,12 +1125,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     actionBarSearchPaint.setColor(getDialogsTopSurfaceColor());
                     blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                     if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
-                        drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
+                        drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint);
                     }
                 } else {
                     blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                     if (!com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
-                        drawBlurRect(canvas, 0, blurBounds, actionBarDefaultPaint, true);
+                        drawBlurRect(canvas, 0, blurBounds, actionBarDefaultPaint);
                     }
                 }
             }
@@ -1227,11 +1217,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 AndroidUtilities.drawNavigationBarProtection(canvas, this, getThemedColor(Theme.key_windowBackgroundWhite), navigationBarHeight);
             }
             wasDrawn = true;
-        }
-
-        @Override
-        protected boolean invalidateOptimized() {
-            return true;
         }
 
         private boolean wasPortrait;
@@ -1701,15 +1686,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         @Override
         public boolean hasOverlappingRendering() {
             return false;
-        }
-
-        @Override
-        protected void drawList(Canvas blurCanvas, boolean top, ArrayList<IViewWithInvalidateCallback> views) {
-            if (searchIsShowed) {
-                if (searchViewPager != null && searchViewPager.getVisibility() == View.VISIBLE) {
-                    searchViewPager.drawForBlur(blurCanvas);
-                }
-            }
         }
 
         @Override
@@ -2899,6 +2875,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
 
     private NotificationCenter.ObserversGroup observersGroup;
+
+    public void invalidateGlass() {
+        glassEngine.invalidate();
+    }
 
     @Override
     public boolean onFragmentCreate() {
@@ -4734,9 +4714,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 @Override
                 public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-                    if (contentView != null) {
-                        contentView.updateBlurContent();
-                    }
                     viewPage.dialogsItemAnimator.onListScroll(-dy);
                     int firstVisiblePosition = -1;
                     int lastVisiblePosition = -1;
@@ -5172,7 +5149,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             commentView.shouldDrawBackground = false;
             contentView.setClipChildren(false);
             contentView.setClipToPadding(false);
-            commentView.allowBlur = false;
             commentView.forceSmoothKeyboard(true);
             commentView.setAllowStickersAndGifs(true, false, false);
             commentView.setForceShowSendButton(true, false);
@@ -5689,7 +5665,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             showSearch(false, false, false);
         }
-        actionBar.setDrawBlurBackground(contentView);
+        actionBar.setDrawBlurBackground(((ContentView) fragmentView)::drawBlurRect);
 
         rightSlidingDialogContainer = new RightSlidingDialogContainer(context) {
 
