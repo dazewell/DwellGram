@@ -126,6 +126,10 @@ An unread album of photos, videos or files adds one to your unread numbers inste
 
 Bots can send interactive HTML widgets inside messages, and their code runs on your phone. DwellGram keeps them off: a widget message shows **Web message (turned off)**, and the engine that would run it stays disabled. Turn them on in N-Settings → Chats → **Web messages** (off by default), then restart the app.
 
+### SIM-binding diagnostics off by default <!-- #simbind-fix -->
+
+Telegram can ask the app to report whether a SIM is present, its slot, carrier code and network type, to prepare SIM-bound accounts in countries such as India. DwellGram never sends these unless you turn on N-Settings → Experimental → Connection → **Send SIM-binding diagnostics** (off by default). When on, Telegram's server still decides whether reports are sent.
+
 ## Composer and input
 
 ### Composer toolbar <!-- #composer-toolbar --> <!-- #composer-bubbles --> <!-- #toggle-formatting --> <!-- #glass-lone-circle -->
