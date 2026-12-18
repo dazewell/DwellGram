@@ -81,6 +81,9 @@ final class SimBindDiagnostics {
 
     /** sim_bind_diagnostics of help.getAppConfig; may be read from any thread. */
     boolean isEnabled() {
+        // NagramX: the fork never reports SIM-binding diagnostics, whatever the server config says; every trigger,
+        // the queue upload and the pre-logout upload are gated here, so off here means nothing is queued or sent.
+        if (true) return false;
         return MessagesController.getInstance(account).config.simBindDiagnostics.get();
     }
 
