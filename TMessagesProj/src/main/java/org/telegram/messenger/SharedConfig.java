@@ -238,6 +238,8 @@ public class SharedConfig {
     public static byte[] pushAuthKey;
     public static byte[] pushAuthKeyId;
     public static boolean forceForumTabs;
+    /** The profile's redesign: its colours on the whole screen, the gifts as bubbles; read by each new profile screen. */
+    public static boolean profileNewDesign = false;
     public static boolean frameMetricsEnabled;
 
     public static String directShareHash;
@@ -282,7 +284,6 @@ public class SharedConfig {
     public static boolean updateStickersOrderOnSend;
     public static boolean bigCameraForRound;
     public static Boolean useCamera2Force;
-    public static boolean useNewBlur;
     public static boolean useSurfaceInStories;
     public static boolean photoViewerBlur = true;
     public static boolean payByInvoice;
@@ -662,6 +663,7 @@ public class SharedConfig {
             useSystemEmoji = preferences.getBoolean("useSystemEmoji", false);
             useSystemBoldFont = preferences.getBoolean("useSystemBoldFont", false);
             forceForumTabs = preferences.getBoolean("forceForumTabs", false);
+            profileNewDesign = preferences.getBoolean("profileNewDesign", false);
             frameMetricsEnabled = preferences.getBoolean("frameMetricsEnabled", false);
             if (useSystemBoldFont) {
                 AndroidUtilities.mediumTypeface = null;
@@ -720,7 +722,6 @@ public class SharedConfig {
             dayNightWallpaperSwitchHint = preferences.getInt("dayNightWallpaperSwitchHint", 0);
             // NagramX: upstream 13.4.4 dropped these with its v1 round camera; the fork keeps that camera (InstantCameraView)
             bigCameraForRound = preferences.getBoolean("bigCameraForRound", false);
-            useNewBlur = preferences.getBoolean("useNewBlur", true);
             // NagramX: a malformed legacy override counts as no choice.
             try {
                 useCamera2Force = !preferences.contains("useCamera2Force_2") ? null : preferences.getBoolean("useCamera2Force_2", false);
@@ -1192,6 +1193,11 @@ public class SharedConfig {
         editor.apply();
     }
 
+    public static void toggleProfileNewDesign() {
+        profileNewDesign = !profileNewDesign;
+        MessagesController.getGlobalMainSettings().edit().putBoolean("profileNewDesign", profileNewDesign).apply();
+    }
+
     public static void toggleFrameMetricsEnabled() {
         frameMetricsEnabled = !frameMetricsEnabled;
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
@@ -1446,10 +1452,6 @@ public class SharedConfig {
         SharedPreferences.Editor editor = preferences.edit();
         editor.putBoolean("compactMode", compactMode);
         editor.apply();
-    }
-
-    public static void toggleChatBlur() {
-        LiteMode.toggleFlag(LiteMode.FLAG_CHAT_BLUR);
     }
 
     public static void toggleForceDisableTabletMode() {
@@ -1889,7 +1891,7 @@ public class SharedConfig {
     }
 
     public static boolean canBlurChat() {
-        return getDevicePerformanceClass() >= (Build.VERSION.SDK_INT >= 31 ? PERFORMANCE_CLASS_AVERAGE : PERFORMANCE_CLASS_HIGH) || BuildVars.DEBUG_PRIVATE_VERSION;
+        return LiteMode.isBlurSupported() && (getDevicePerformanceClass() >= PERFORMANCE_CLASS_AVERAGE || BuildVars.DEBUG_PRIVATE_VERSION);
     }
 
     public static boolean chatBlurEnabled() {
@@ -1965,14 +1967,6 @@ public class SharedConfig {
 
     public static void toggleUseCamera2(int currentAccount) {
         org.telegram.utils.settings.SharedSettings.roundVideoCamera2Enabled.set(!isUsingCamera2(currentAccount));
-    }
-
-    public static void toggleUseNewBlur() {
-        useNewBlur = !useNewBlur;
-        ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
-                .edit()
-                .putBoolean("useNewBlur", useNewBlur)
-                .apply();
     }
 
 

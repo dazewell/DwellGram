@@ -87,7 +87,6 @@ import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.Wallet.WalletActivity;
-import org.telegram.utils.settings.SharedSettings;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.browser.Browser;
@@ -1050,21 +1049,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
             case 100: {
                 presentFragment(new NekoSettingsActivity());
-                break;
-            }
-            case 24: {
-                // NagramX: share the same video message controls as N-Settings.
-                var settings = new com.dazewell.gram.videonote.VideoMessagesSettingsActivity();
-                settings.setCurrentAccount(currentAccount);
-                presentFragment(settings);
-                break;
-            }
-            case 26: {
-                presentFragment(new AudioRecorderSettingsActivity());
-                break;
-            }
-            case 27: {
-                presentFragment(new HeaderSettingsActivity());
                 break;
             }
         }
