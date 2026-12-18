@@ -2515,7 +2515,8 @@ public class MessagesController extends BaseController implements NotificationCe
         getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_EMOJI_STATUS);
         // NagramX: local premium sends nothing for a non-premium account, but the self edit opened above must still
         // close, or getSelfStateVersion() stays -1 and putUsers() keeps dropping the own user from every answer.
-        if (!UserConfig.getInstance(currentAccount).isPremium()) {
+        // Only the own status: a channel's is gated by its boost level, not the admin's premium, so it is always sent.
+        if (myself && !UserConfig.getInstance(currentAccount).isPremium()) {
             AndroidUtilities.runOnUIThread(() -> {
                 if (myself) {
                     endSelfEdit();
