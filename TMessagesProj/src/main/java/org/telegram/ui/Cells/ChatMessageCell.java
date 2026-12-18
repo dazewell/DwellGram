@@ -23055,7 +23055,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
             canvas.save();
             canvas.translate(forwardsX + fw + dp(3), timeY);
-            SpoilerEffect.layoutDrawMaybe(forwardsLayout, canvas);
+            forwardsLayout.draw(canvas); // NagramX: 13.4.6 removed layoutDrawMaybe with the CPU blur canvas it special-cased
             canvas.restore();
             if (useScale) {
                 canvas.restore();

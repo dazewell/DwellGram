@@ -102,13 +102,14 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         fragmentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         SizeNotifierFrameLayout frameLayout = (SizeNotifierFrameLayout) fragmentView;
 
-        actionBar.setDrawBlurBackground(frameLayout);
+        // NagramX: 13.4.6 removed the CPU blur behind this header; draw the plain scrim as its no-blur path did.
+        actionBar.setDrawBlurBackground((canvas, y, rect, scrimPaint) -> canvas.drawRect(rect, scrimPaint));
 
         listView = new BlurredRecyclerView(context);
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                frameLayout.invalidateBlur();
+                frameLayout.invalidate(); // NagramX: keeps the scroll divider in step
             }
         });
         listView.additionalClipBottom = dp(200);
@@ -283,21 +284,6 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
 
         public BlurContentView(Context context) {
             super(context);
-            needBlur = hasWhiteActionBar();
-            blurBehindViews.add(this);
-        }
-
-        @Override
-        protected void drawList(Canvas blurCanvas, boolean top, ArrayList<IViewWithInvalidateCallback> views) {
-            for (int j = 0; j < listView.getChildCount(); j++) {
-                View child = listView.getChildAt(j);
-                if (child.getY() < listView.blurTopPadding + dp(100)) {
-                    int restore = blurCanvas.save();
-                    blurCanvas.translate(getX() + child.getX(), getY() + listView.getY() + child.getY());
-                    child.draw(blurCanvas);
-                    blurCanvas.restoreToCount(restore);
-                }
-            }
         }
 
         @Override
@@ -306,7 +292,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
             if (hasWhiteActionBar() && listView.canScrollVertically(-1)) {
                 rectTmp.set(0, 0, getMeasuredWidth(), 1);
                 blurScrimPaint.setColor(getThemedColor(Theme.key_divider));
-                drawBlurRect(canvas, getY(), rectTmp, blurScrimPaint, true);
+                canvas.drawRect(rectTmp, blurScrimPaint);
             }
         }
     }
