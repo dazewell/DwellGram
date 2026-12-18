@@ -81,9 +81,10 @@ final class SimBindDiagnostics {
 
     /** sim_bind_diagnostics of help.getAppConfig; may be read from any thread. */
     boolean isEnabled() {
-        // NagramX: the fork never reports SIM-binding diagnostics, whatever the server config says; every trigger,
-        // the queue upload and the pre-logout upload are gated here, so off here means nothing is queued or sent.
-        if (true) return false;
+        // NagramX: SIM-binding diagnostics are sent only when the user turned them on in Experimental settings (off by
+        // default), and then only while the server config also asks; every trigger, the queue upload and the
+        // pre-logout upload are gated here, so off here means nothing is queued or sent.
+        if (!xyz.nextalone.nagram.NaConfig.INSTANCE.getSimBindDiagnostics().Bool()) return false;
         return MessagesController.getInstance(account).config.simBindDiagnostics.get();
     }
 

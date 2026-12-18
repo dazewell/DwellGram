@@ -2125,6 +2125,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false // Connecting/Updating as a pulsing icon instead of replacing the header text
         )
+    val simBindDiagnostics =
+        addConfig(
+            "SimBindDiagnostics",
+            ConfigItem.configTypeBool,
+            false // off: account.reportSimBindDiagnostics is never sent, whatever the server config says
+        )
 
     val preferredTranslateTargetLangList = ArrayList<String>()
     fun updatePreferredTranslateTargetLangList() {
