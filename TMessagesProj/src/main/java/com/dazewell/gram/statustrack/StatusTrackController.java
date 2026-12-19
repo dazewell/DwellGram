@@ -553,7 +553,11 @@ public final class StatusTrackController {
                 if (u != null && u.status != null) {
                     // the online status already cached at Clear history is not a new transition
                     boolean fresh = !(u.status instanceof TLRPC.TL_userStatusOnline) || u.status.expires > clearedExpires.get(t.uid, 0);
-                    ch = apply(t, u.status, now, fresh && continuous && now - t.startedAt > GAP_SECONDS);
+                    // a cached offline from before this session began is stale, not its end: when no status push
+                    // arrives it sits there while a typing guess opens a session, and used to close that session
+                    // at its start (a zero-length "seen online")
+                    boolean staleOffline = u.status instanceof TLRPC.TL_userStatusOffline && t.open != null && u.status.expires < t.open.start;
+                    if (!staleOffline) ch = apply(t, u.status, now, fresh && continuous && now - t.startedAt > GAP_SECONDS);
                 }
                 Integer seen = mc.onlinePrivacy.get(t.uid);
                 // an entry from before the last session ended (typing just before going offline) is not a new session
