@@ -1115,7 +1115,7 @@
     <string name="StatusTrackInfo">Sessions are recorded only while DwellGram is connected. Your own status and Ghost Mode stay as they are.</string>
     <string name="StatusTrackAllPeople">All tracked people</string>
     <string name="StatusTrackActive">Active tracking</string>
-    <string name="StatusTrackActiveInfo">Applies to everyone you track. For contacts, DwellGram checks their statuses once a minute and stays connected in the background, with a permanent notification. It only reads, so you don\'t appear online. Uses more battery.</string>
+    <string name="StatusTrackActiveInfo">Applies to everyone you track. On: for contacts, DwellGram checks their statuses once a minute and stays connected in the background, with a permanent notification. It only reads, so you don\'t appear online, but uses more battery. Off: only status updates that arrive while DwellGram is open are recorded. Always on while Ghost Mode hides your online status.</string>
     <string name="StatusTrackActiveGhost">Applies to everyone you track. Always on while Ghost Mode hides your online status. For contacts, DwellGram checks once a minute and stays connected in the background, with a permanent notification.</string>
     <string name="StatusTrackBackgroundChannel">Background tracking</string>
     <string name="StatusTrackBackgroundTitle">Tracking online status</string>
