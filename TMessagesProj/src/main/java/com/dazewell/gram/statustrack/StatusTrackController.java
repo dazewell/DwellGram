@@ -103,11 +103,14 @@ public final class StatusTrackController {
         /** end of a closed session; for the open one, when its status expires */
         int end;
         int flags;
+        /** in memory only: when a status last confirmed this open session (load closes every open one) */
+        int seen;
 
         Session(int start, int end, int flags) {
             this.start = start;
             this.end = end;
             this.flags = flags;
+            this.seen = start;
         }
     }
 
@@ -332,18 +335,12 @@ public final class StatusTrackController {
      */
     private boolean closeAcrossGap(Tracked t, int now) {
         if (t.open == null) return false;
-        int seenUntil;
-        if (covStart > 0) {
-            if (now - covLast <= GAP_SECONDS) return false;
-            seenUntil = covLast;
-        } else {
-            seenUntil = lastCoverageEnd();
-            // a reconnect blip shorter than a tick gap is still one observation
-            if (now - seenUntil <= GAP_SECONDS) return false;
-        }
-        // opened after observation ended (e.g. seeded when tracking started): nothing to cut
-        if (seenUntil <= 0 || seenUntil < t.open.start) return false;
-        close(t, Math.min(t.open.end, seenUntil), true);
+        // the last moment we saw anything: the window's last tick, or a status confirming this session
+        // (which can come between ticks, so a session opened after the last tick still counts as seen)
+        int seenUntil = Math.max(covStart > 0 ? covLast : lastCoverageEnd(), t.open.seen);
+        // within a tick gap (or a reconnect blip shorter than one) it is one continuous observation
+        if (now - seenUntil <= GAP_SECONDS) return false;
+        close(t, Math.max(t.open.start, Math.min(t.open.end, seenUntil)), true);
         return true;
     }
 
@@ -460,6 +457,7 @@ public final class StatusTrackController {
                         ch = true;
                     } else if (until > t.open.end && (t.open.flags & FLAG_PRIVACY) != 0) {
                         t.open.end = until;
+                        t.open.seen = Math.max(t.open.seen, Math.min(seen, now));
                         ch = true;
                     }
                 }
@@ -509,6 +507,7 @@ public final class StatusTrackController {
                 return true;
             }
             boolean ch = false;
+            t.open.seen = Math.max(t.open.seen, now);
             if ((t.open.flags & FLAG_PRIVACY) != 0) {
                 t.open.flags &= ~FLAG_PRIVACY;
                 ch = true;
