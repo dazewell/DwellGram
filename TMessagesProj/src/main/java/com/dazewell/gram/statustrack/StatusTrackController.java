@@ -220,6 +220,8 @@ public final class StatusTrackController {
     private volatile long lastTickMs;
     /** main thread only: elapsedRealtime of the last contacts.getStatuses, so a wall-clock change can't stall it */
     private long lastPollMs;
+    /** main thread only: bumped by every tracking start or stop, so a poll sent before one is not applied after it */
+    private int pollGen;
 
     private static String prefsName(int account) {
         return "statustrack_" + account;
@@ -621,17 +623,22 @@ public final class StatusTrackController {
             contact = u != null && u.contact;
         }
         if (!contact) return;
+        ConnectionsManager cm = ConnectionsManager.getInstance(account);
+        // a tick queued just before tgnet paused must not open a connection; the same guard updateTimerProc uses
+        if (cm.getPauseTime() != 0) return;
         lastPollMs = ms;
-        ConnectionsManager.getInstance(account).sendRequest(new TLRPC.TL_contacts_getStatuses(), (response, error) -> {
+        int gen = pollGen;
+        cm.sendRequest(new TLRPC.TL_contacts_getStatuses(), (response, error) -> {
             if (!(response instanceof org.telegram.tgnet.Vector)) return;
             ArrayList<Object> list = ((org.telegram.tgnet.Vector) response).objects;
-            AndroidUtilities.runOnUIThread(() -> onPolled(list));
+            AndroidUtilities.runOnUIThread(() -> onPolled(list, gen));
         });
     }
 
-    private void onPolled(ArrayList<Object> list) {
-        // a logout (or a rebuilt slot) since the request: these statuses belong to nobody here now
-        if (dead || instances.get(account) != this || !any) return;
+    private void onPolled(ArrayList<Object> list, int gen) {
+        // a logout (or a rebuilt slot) since the request: these statuses belong to nobody here now; a tracking
+        // start or stop since then: they were read before it, so they must not open (and alert) the new interval
+        if (dead || instances.get(account) != this || !any || gen != pollGen) return;
         MessagesController mc = MessagesController.getInstance(account);
         int now = now();
         boolean notifyUi = false;
@@ -648,11 +655,12 @@ public final class StatusTrackController {
             TLRPC.User u = mc.getUser(cs.user_id);
             if (u != null) u.status = st;
             boolean ch = closeAcrossGap(t, now);
-            boolean wasOpen = t.open != null;
+            Session before = t.open;
             // not live: an online seen here began up to a minute ago (approx), and an offline older than the
             // open session's start is stale rather than its end
             if (apply(t, st, now, false)) ch = true;
-            if (!wasOpen && t.open != null && st.expires > clearedExpires.get(t.uid, 0)) notifyOnline(t);
+            // a new session alerts, including one that replaced an expired session inside apply
+            if (t.open != null && t.open != before && st.expires > clearedExpires.get(t.uid, 0)) notifyOnline(t);
             if (ch) {
                 save(t);
                 notifyUi = true;
@@ -836,6 +844,7 @@ public final class StatusTrackController {
 
     public void setTracking(long uid, boolean on) {
         if (dead) return;
+        pollGen++;
         Tracked t = people.get(uid);
         if (on) {
             if (t == null) {
