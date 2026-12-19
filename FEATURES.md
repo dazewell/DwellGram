@@ -130,6 +130,8 @@ Bots can send interactive HTML widgets inside messages, and their code runs on y
 
 Telegram can ask the app to report whether a SIM is present, its slot, carrier code and network type, to prepare SIM-bound accounts in countries such as India. DwellGram never sends these unless you turn on N-Settings → Experimental → Connection → **Send SIM-binding diagnostics** (off by default). When on, Telegram's server still decides whether reports are sent.
 
+### Online status history <!-- #status-track -->
+
 ## Composer and input
 
 ### Composer toolbar <!-- #composer-toolbar --> <!-- #composer-bubbles --> <!-- #toggle-formatting --> <!-- #glass-lone-circle -->

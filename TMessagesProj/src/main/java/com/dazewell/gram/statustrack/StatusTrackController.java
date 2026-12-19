@@ -1,0 +1,609 @@
+package com.dazewell.gram.statustrack;
+
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.util.LongSparseArray;
+
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.NotificationsController;
+import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.UserObject;
+import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.LaunchActivity;
+
+import java.util.ArrayList;
+import java.util.Map;
+
+/**
+ * Records when a tracked person is online, per account (#status-track).
+ *
+ * Passive by design: it only reads statuses Telegram already delivers (updateUserStatus, the in-memory
+ * user, and the client's own onlinePrivacy guess for people who hide their last seen). It never sends a
+ * request, so the user's own online state and Ghost Mode are untouched.
+ *
+ * Threading: every field below except {@link #any} and {@link #lastTickMs} is read and written on the
+ * main thread only. The constructor runs under the class lock before the instance is published, which
+ * may happen on the stage queue (first timer tick); nothing mutates it before that publication.
+ * {@link #onTimerTick()} runs on the stage queue and only reads {@link #any} and its own throttle field
+ * before posting to the main thread. Prefs writes use apply().
+ *
+ * All times are server seconds (ConnectionsManager.getCurrentTime), the clock was_online and expires use.
+ */
+public final class StatusTrackController {
+
+    static final int FLAG_APPROX = 1;
+    /** opened from onlinePrivacy (a hidden-status person messaging or typing), not from a real status */
+    static final int FLAG_PRIVACY = 2;
+
+    private static final int KEEP_SECONDS = 30 * 86400;
+    private static final long TICK_MS = 5000;
+    /** ticks stop while tgnet's network sleeps; a longer silence than this was not observed */
+    private static final int GAP_SECONDS = 15;
+    private static final int HEARTBEAT_WRITE_SECONDS = 60;
+    /** how long MessagesController keeps an onlinePrivacy entry (MessagesController.updateTimerProc) */
+    private static final int PRIVACY_WINDOW = 30;
+    /** an expired online status is given this long for a late refresh before the session is closed */
+    private static final int EXPIRE_GRACE = 10;
+    private static final String CHANNEL_ID = "nax_status_track";
+    private static final int NOTIFICATION_ID = 0x53540001;
+
+    private static final StatusTrackController[] instances = new StatusTrackController[UserConfig.MAX_ACCOUNT_COUNT];
+
+    public static StatusTrackController getInstance(int account) {
+        StatusTrackController c = instances[account];
+        if (c == null) {
+            synchronized (StatusTrackController.class) {
+                c = instances[account];
+                if (c == null) {
+                    instances[account] = c = new StatusTrackController(account);
+                }
+            }
+        }
+        return c;
+    }
+
+    /** Called from MessagesController.performLogout so a reused account slot doesn't inherit the tracked people. */
+    public static void clearAccountState(int account) {
+        synchronized (StatusTrackController.class) {
+            StatusTrackController c = instances[account];
+            if (c != null) {
+                c.any = false;
+                c.dead = true;
+            }
+            instances[account] = null;
+        }
+        try {
+            SharedPreferences p = ApplicationLoader.applicationContext.getSharedPreferences(prefsName(account), Context.MODE_PRIVATE);
+            NotificationManagerCompat nm = NotificationManagerCompat.from(ApplicationLoader.applicationContext);
+            for (String key : p.getAll().keySet()) {
+                if (key.startsWith("o_")) nm.cancel("statustrack_" + account + "_" + key.substring(2), NOTIFICATION_ID);
+            }
+            p.edit().clear().apply();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    static final class Session {
+        int start;
+        /** end of a closed session; for the open one, when its status expires */
+        int end;
+        int flags;
+
+        Session(int start, int end, int flags) {
+            this.start = start;
+            this.end = end;
+            this.flags = flags;
+        }
+    }
+
+    static final class Tracked {
+        final long uid;
+        /** 0 when not tracking (history kept) */
+        int startedAt;
+        boolean notify;
+        final ArrayList<Session> sessions = new ArrayList<>();
+        Session open;
+
+        Tracked(long uid) {
+            this.uid = uid;
+        }
+    }
+
+    private final int account;
+    private final SharedPreferences prefs;
+    private final LongSparseArray<Tracked> people = new LongSparseArray<>();
+    /** closed observed intervals, pairs of start/end, oldest first */
+    private final ArrayList<int[]> coverage = new ArrayList<>();
+    private int covStart;
+    private int covLast;
+    private int covWritten;
+    private final ArrayList<Runnable> listeners = new ArrayList<>();
+    private volatile boolean any;
+    private volatile boolean dead;
+    /** stage queue only */
+    private long lastTickMs;
+
+    private static String prefsName(int account) {
+        return "statustrack_" + account;
+    }
+
+    private StatusTrackController(int account) {
+        this.account = account;
+        prefs = ApplicationLoader.applicationContext.getSharedPreferences(prefsName(account), Context.MODE_PRIVATE);
+        load();
+    }
+
+    // ---- storage ----
+
+    private void load() {
+        try {
+            Map<String, ?> all = prefs.getAll();
+            for (Map.Entry<String, ?> e : all.entrySet()) {
+                String key = e.getKey();
+                if (key.length() < 3 || key.charAt(1) != '_') continue;
+                long uid;
+                try {
+                    uid = Long.parseLong(key.substring(2));
+                } catch (NumberFormatException ex) {
+                    continue;
+                }
+                if (uid <= 0) continue;
+                Tracked t = people.get(uid);
+                if (t == null) {
+                    t = new Tracked(uid);
+                    people.put(uid, t);
+                }
+                Object v = e.getValue();
+                switch (key.charAt(0)) {
+                    case 't':
+                        t.startedAt = v instanceof Integer ? Math.max(0, (Integer) v) : 0;
+                        break;
+                    case 'n':
+                        t.notify = v instanceof Boolean && (Boolean) v;
+                        break;
+                    case 's':
+                        if (v instanceof String) parseSessions((String) v, t.sessions);
+                        break;
+                    case 'o':
+                        if (v instanceof String) {
+                            ArrayList<Session> one = new ArrayList<>(1);
+                            parseSessions((String) v, one);
+                            if (!one.isEmpty()) t.open = one.get(0);
+                        }
+                        break;
+                }
+            }
+            String cov = prefs.getString("cov", null);
+            if (cov != null) {
+                ArrayList<Session> tmp = new ArrayList<>();
+                parseSessions(cov, tmp);
+                for (Session s : tmp) coverage.add(new int[]{s.start, s.end});
+            }
+            // the previous process died while observing: it saw up to its last heartbeat
+            int deadStart = prefs.getInt("covStart", 0);
+            int deadLast = prefs.getInt("covLast", 0);
+            if (deadStart > 0 && deadLast >= deadStart) {
+                coverage.add(new int[]{deadStart, deadLast});
+            }
+            int seenUntil = deadLast > 0 ? deadLast : lastCoverageEnd();
+            SharedPreferences.Editor ed = prefs.edit();
+            ed.remove("covStart").remove("covLast");
+            for (int i = 0; i < people.size(); i++) {
+                Tracked t = people.valueAt(i);
+                if (t.open != null) {
+                    // nobody watched after the process died; end it where observation ended
+                    int end = seenUntil > 0 ? Math.min(t.open.end, seenUntil) : t.open.end;
+                    t.open.end = Math.max(t.open.start, end);
+                    t.open.flags |= FLAG_APPROX;
+                    t.sessions.add(t.open);
+                    t.open = null;
+                    writePerson(ed, t);
+                }
+            }
+            ed.putString("cov", formatCoverage());
+            ed.apply();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        any = hasTracking();
+    }
+
+    private int lastCoverageEnd() {
+        return coverage.isEmpty() ? 0 : coverage.get(coverage.size() - 1)[1];
+    }
+
+    private static void parseSessions(String s, ArrayList<Session> out) {
+        if (s == null || s.isEmpty()) return;
+        for (String part : s.split(";")) {
+            String[] f = part.split(",");
+            if (f.length < 2) continue;
+            try {
+                int start = Integer.parseInt(f[0]);
+                int end = Integer.parseInt(f[1]);
+                int flags = f.length > 2 ? Integer.parseInt(f[2]) : 0;
+                if (start <= 0 || end < start) continue;
+                out.add(new Session(start, end, flags & (FLAG_APPROX | FLAG_PRIVACY)));
+            } catch (NumberFormatException ignore) {
+            }
+        }
+    }
+
+    private static void appendSession(StringBuilder b, Session s) {
+        if (b.length() > 0) b.append(';');
+        b.append(s.start).append(',').append(s.end).append(',').append(s.flags);
+    }
+
+    private void writePerson(SharedPreferences.Editor ed, Tracked t) {
+        String id = Long.toString(t.uid);
+        if (t.startedAt > 0) ed.putInt("t_" + id, t.startedAt); else ed.remove("t_" + id);
+        if (t.notify) ed.putBoolean("n_" + id, true); else ed.remove("n_" + id);
+        int cutoff = now() - KEEP_SECONDS;
+        StringBuilder b = new StringBuilder();
+        for (int i = t.sessions.size() - 1; i >= 0; i--) {
+            if (t.sessions.get(i).end < cutoff) t.sessions.remove(i);
+        }
+        for (Session s : t.sessions) appendSession(b, s);
+        if (b.length() > 0) ed.putString("s_" + id, b.toString()); else ed.remove("s_" + id);
+        if (t.open != null) {
+            StringBuilder o = new StringBuilder();
+            appendSession(o, t.open);
+            ed.putString("o_" + id, o.toString());
+        } else {
+            ed.remove("o_" + id);
+        }
+    }
+
+    private void save(Tracked t) {
+        if (dead) return;
+        SharedPreferences.Editor ed = prefs.edit();
+        if (t.startedAt <= 0 && t.sessions.isEmpty() && t.open == null) {
+            String id = Long.toString(t.uid);
+            ed.remove("t_" + id).remove("n_" + id).remove("s_" + id).remove("o_" + id);
+            people.remove(t.uid);
+        } else {
+            writePerson(ed, t);
+        }
+        ed.apply();
+    }
+
+    private String formatCoverage() {
+        int cutoff = now() - KEEP_SECONDS;
+        StringBuilder b = new StringBuilder();
+        for (int i = coverage.size() - 1; i >= 0; i--) {
+            if (coverage.get(i)[1] < cutoff) coverage.remove(i);
+        }
+        for (int[] c : coverage) appendSession(b, new Session(c[0], c[1], 0));
+        return b.toString();
+    }
+
+    private boolean hasTracking() {
+        for (int i = 0; i < people.size(); i++) {
+            if (people.valueAt(i).startedAt > 0) return true;
+        }
+        return false;
+    }
+
+    private int now() {
+        return ConnectionsManager.getInstance(account).getCurrentTime();
+    }
+
+    // ---- hooks ----
+
+    /** MessagesController, main thread, for every TL_updateUserStatus: gives exact start and end times. */
+    public void onStatus(long uid, TLRPC.UserStatus status) {
+        if (!any || status == null) return;
+        Tracked t = people.get(uid);
+        if (t == null || t.startedAt <= 0) return;
+        if (apply(t, status, now(), true)) changed(t);
+    }
+
+    /** MessagesController.updateTimerProc, stage queue, about once a second while the network is awake. */
+    public void onTimerTick() {
+        if (!any) return;
+        long ms = System.currentTimeMillis();
+        if (ms - lastTickMs < TICK_MS) return;
+        lastTickMs = ms;
+        AndroidUtilities.runOnUIThread(this::tick);
+    }
+
+    private void tick() {
+        if (!any || dead) return;
+        int now = now();
+        ConnectionsManager cm = ConnectionsManager.getInstance(account);
+        int state = cm.getConnectionState();
+        boolean connected = state == ConnectionsManager.ConnectionStateConnected || state == ConnectionsManager.ConnectionStateUpdating;
+        boolean covChanged = false;
+        if (covStart > 0 && now - covLast > GAP_SECONDS) {
+            // the ticks stopped (network asleep or process frozen): observation ended at the last tick
+            closeCoverage();
+            covChanged = true;
+        }
+        if (connected) {
+            if (covStart <= 0) {
+                covStart = now;
+                covChanged = true;
+            }
+            covLast = now;
+        } else if (covStart > 0) {
+            closeCoverage();
+            covChanged = true;
+        }
+        if (covChanged || covStart > 0 && now - covWritten >= HEARTBEAT_WRITE_SECONDS) {
+            covWritten = now;
+            SharedPreferences.Editor ed = prefs.edit();
+            ed.putString("cov", formatCoverage());
+            if (covStart > 0) ed.putInt("covStart", covStart).putInt("covLast", covLast);
+            else ed.remove("covStart").remove("covLast");
+            ed.apply();
+        }
+
+        MessagesController mc = MessagesController.getInstance(account);
+        boolean notifyUi = covChanged;
+        for (int i = 0; i < people.size(); i++) {
+            Tracked t = people.valueAt(i);
+            if (t.startedAt <= 0) continue;
+            boolean ch = false;
+            if (connected) {
+                // statuses that arrived inside User objects (getStatuses, getDifference, full user) or
+                // during a gap are never replayed as updates; the in-memory user has them
+                TLRPC.User u = mc.getUser(t.uid);
+                if (u != null && u.status != null) ch = apply(t, u.status, now, false);
+                Integer seen = mc.onlinePrivacy.get(t.uid);
+                if (seen != null && seen > now - PRIVACY_WINDOW - EXPIRE_GRACE) {
+                    int until = seen + PRIVACY_WINDOW;
+                    if (t.open == null) {
+                        t.open = new Session(Math.min(seen, now), until, FLAG_APPROX | FLAG_PRIVACY);
+                        notifyOnline(t);
+                        ch = true;
+                    } else if (until > t.open.end && (t.open.flags & FLAG_PRIVACY) != 0) {
+                        t.open.end = until;
+                        ch = true;
+                    }
+                }
+            }
+            if (t.open != null && t.open.end + EXPIRE_GRACE < now) {
+                close(t, t.open.end, true);
+                ch = true;
+            }
+            if (ch) {
+                save(t);
+                notifyUi = true;
+            }
+        }
+        if (notifyUi) fireListeners();
+    }
+
+    private void closeCoverage() {
+        if (covStart > 0 && covLast >= covStart) {
+            int[] last = coverage.isEmpty() ? null : coverage.get(coverage.size() - 1);
+            if (last != null && covStart - last[1] <= GAP_SECONDS) {
+                last[1] = Math.max(last[1], covLast);
+            } else {
+                coverage.add(new int[]{covStart, covLast});
+            }
+        }
+        covStart = 0;
+        covLast = 0;
+    }
+
+    /** @return whether the person's state changed */
+    private boolean apply(Tracked t, TLRPC.UserStatus status, int now, boolean live) {
+        if (status instanceof TLRPC.TL_userStatusOnline) {
+            int expires = status.expires;
+            if (expires <= now) return false;
+            if (t.open == null) {
+                // the in-memory user only tells us they are online now, not since when
+                t.open = new Session(now, expires, live ? 0 : FLAG_APPROX);
+                if (live) notifyOnline(t);
+                return true;
+            }
+            boolean ch = false;
+            if ((t.open.flags & FLAG_PRIVACY) != 0) {
+                t.open.flags &= ~FLAG_PRIVACY;
+                ch = true;
+            }
+            if (expires > t.open.end) {
+                t.open.end = expires;
+                ch = true;
+            }
+            return ch;
+        } else if (status instanceof TLRPC.TL_userStatusOffline) {
+            if (t.open == null) return false;
+            int wasOnline = status.expires;
+            if (wasOnline <= 0) return false;
+            // an older offline in memory than this session's start is stale, not its end
+            if (!live && wasOnline < t.open.start) return false;
+            close(t, Math.max(t.open.start, Math.min(wasOnline, now)), false);
+            return true;
+        } else {
+            // recently / last week / last month / empty: no exact end, and an onlinePrivacy session
+            // is left to expire on its own or the next tick would reopen and split it
+            if (t.open == null || (t.open.flags & FLAG_PRIVACY) != 0) return false;
+            close(t, now, true);
+            return true;
+        }
+    }
+
+    private void close(Tracked t, int end, boolean approx) {
+        Session s = t.open;
+        t.open = null;
+        s.end = Math.max(s.start, end);
+        if (approx) s.flags |= FLAG_APPROX;
+        s.flags &= ~FLAG_PRIVACY;
+        t.sessions.add(s);
+        cancelNotification(t.uid);
+    }
+
+    private void changed(Tracked t) {
+        save(t);
+        fireListeners();
+    }
+
+    // ---- notification ----
+
+    private void notifyOnline(Tracked t) {
+        if (!t.notify) return;
+        try {
+            Context ctx = ApplicationLoader.applicationContext;
+            ensureChannel(ctx);
+            TLRPC.User user = MessagesController.getInstance(account).getUser(t.uid);
+            String name = user != null ? UserObject.getUserName(user) : Long.toString(t.uid);
+            Intent intent = new Intent(ctx, LaunchActivity.class);
+            intent.setAction("com.tmessages.openchat" + Math.random() + Integer.MAX_VALUE);
+            intent.putExtra("userId", t.uid);
+            intent.putExtra("currentAccount", account);
+            intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
+            NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)
+                    .setContentTitle(name)
+                    .setContentText(LocaleController.getString(R.string.StatusTrackIsOnline))
+                    .setSmallIcon(NotificationsController.getInstance(account).getNotificationIconResId())
+                    .setColor(tw.nekomimi.nekogram.NekoXConfig.getNotificationColor())
+                    .setAutoCancel(true)
+                    .setContentIntent(pi)
+                    .setCategory(NotificationCompat.CATEGORY_STATUS);
+            NotificationManagerCompat.from(ctx).notify(notificationTag(t.uid), NOTIFICATION_ID, b.build());
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void cancelNotification(long uid) {
+        try {
+            NotificationManagerCompat.from(ApplicationLoader.applicationContext).cancel(notificationTag(uid), NOTIFICATION_ID);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private String notificationTag(long uid) {
+        return "statustrack_" + account + "_" + uid;
+    }
+
+    /** One app-wide channel; sound and importance are the user's to change in Android's settings. */
+    static String ensureChannel(Context ctx) {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
+            try {
+                nm.createNotificationChannel(new NotificationChannel(CHANNEL_ID, LocaleController.getString(R.string.StatusTrackChannel), NotificationManager.IMPORTANCE_DEFAULT));
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+        return CHANNEL_ID;
+    }
+
+    // ---- UI surface (main thread) ----
+
+    public void addListener(Runnable r) {
+        if (!listeners.contains(r)) listeners.add(r);
+    }
+
+    public void removeListener(Runnable r) {
+        listeners.remove(r);
+    }
+
+    private void fireListeners() {
+        for (Runnable r : new ArrayList<>(listeners)) r.run();
+    }
+
+    public boolean isTracking(long uid) {
+        Tracked t = people.get(uid);
+        return t != null && t.startedAt > 0;
+    }
+
+    /** tracking, or history kept from earlier tracking */
+    public boolean hasEntry(long uid) {
+        return people.get(uid) != null;
+    }
+
+    public boolean isNotify(long uid) {
+        Tracked t = people.get(uid);
+        return t != null && t.notify;
+    }
+
+    public int getStartedAt(long uid) {
+        Tracked t = people.get(uid);
+        return t == null ? 0 : t.startedAt;
+    }
+
+    public void setTracking(long uid, boolean on) {
+        if (dead) return;
+        Tracked t = people.get(uid);
+        if (on) {
+            if (t == null) {
+                t = new Tracked(uid);
+                people.put(uid, t);
+            }
+            if (t.startedAt > 0) return;
+            t.startedAt = now();
+            any = true;
+            lastTickMs = 0;
+            TLRPC.User u = MessagesController.getInstance(account).getUser(uid);
+            if (u != null && u.status != null) apply(t, u.status, now(), false);
+        } else {
+            if (t == null || t.startedAt <= 0) return;
+            if (t.open != null) close(t, now(), true);
+            t.startedAt = 0;
+            any = hasTracking();
+        }
+        changed(t);
+    }
+
+    public void setNotify(long uid, boolean on) {
+        Tracked t = people.get(uid);
+        if (t == null || t.notify == on) return;
+        t.notify = on;
+        if (!on) cancelNotification(uid);
+        changed(t);
+    }
+
+    public void clearHistory(long uid) {
+        Tracked t = people.get(uid);
+        if (t == null) return;
+        t.sessions.clear();
+        t.open = null;
+        cancelNotification(uid);
+        changed(t);
+    }
+
+    /** Closed sessions oldest first, plus the open one last (its end is the expiry; show it as "now"). */
+    public ArrayList<Session> getSessions(long uid) {
+        ArrayList<Session> out = new ArrayList<>();
+        Tracked t = people.get(uid);
+        if (t == null) return out;
+        for (Session s : t.sessions) out.add(new Session(s.start, s.end, s.flags));
+        return out;
+    }
+
+    public Session getOpen(long uid) {
+        Tracked t = people.get(uid);
+        return t == null || t.open == null ? null : new Session(t.open.start, t.open.end, t.open.flags);
+    }
+
+    /** Observed intervals, oldest first, the current one ending now. */
+    public ArrayList<int[]> getCoverage() {
+        ArrayList<int[]> out = new ArrayList<>();
+        for (int[] c : coverage) out.add(new int[]{c[0], c[1]});
+        if (covStart > 0) out.add(new int[]{covStart, Math.max(covLast, now())});
+        return out;
+    }
+
+    public int getNow() {
+        return now();
+    }
+}

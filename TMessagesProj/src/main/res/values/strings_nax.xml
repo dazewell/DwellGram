@@ -1105,4 +1105,28 @@
     <!-- Opt-in to Telegram's SIM-binding reports #simbind-fix -->
     <string name="SimBindDiagnostics">Send SIM-binding diagnostics</string>
     <string name="SimBindDiagnosticsInfo">When Telegram\'s servers ask, report whether a SIM is present, its slot, carrier code and network type. Telegram collects this to prepare SIM binding, which India requires. Off by default.</string>
+    <!-- Online status history for one person #status-track -->
+    <string name="StatusTrackStart">Track online status</string>
+    <string name="StatusTrackHistory">Online history</string>
+    <string name="StatusTrackStarted">Tracking when %1$s is online</string>
+    <string name="StatusTrackView">View</string>
+    <string name="StatusTrackNotify">Notify when online</string>
+    <string name="StatusTrackNotifySettings">Notification settings</string>
+    <string name="StatusTrackInfo">Sessions are recorded only while DwellGram is connected. Nothing is sent, so your own status and Ghost Mode stay as they are.</string>
+    <string name="StatusTrackHiddenInfo">%1$s hides their last seen, so sessions are estimated from their messages and typing and marked approx.</string>
+    <string name="StatusTrackToday">Today</string>
+    <string name="StatusTrackTimeOnline">Time online</string>
+    <string name="StatusTrackSessions">Sessions</string>
+    <string name="StatusTrackAverage">Average session</string>
+    <string name="StatusTrackNow">now</string>
+    <string name="StatusTrackApprox">approx.</string>
+    <string name="StatusTrackNotTracked">Not tracked</string>
+    <string name="StatusTrackEmpty">No sessions yet.</string>
+    <string name="StatusTrackClear">Clear history</string>
+    <string name="StatusTrackClearConfirm">Delete the online history recorded for %1$s?</string>
+    <string name="StatusTrackMinutes">%1$d min</string>
+    <string name="StatusTrackHours">%1$d h %2$d min</string>
+    <string name="StatusTrackLessMinute">&lt;1 min</string>
+    <string name="StatusTrackChannel">Online status</string>
+    <string name="StatusTrackIsOnline">is online</string>
 </resources>

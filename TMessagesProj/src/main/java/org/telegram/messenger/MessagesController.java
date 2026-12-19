@@ -8874,6 +8874,8 @@ public class MessagesController extends BaseController implements NotificationCe
         checkDeletingTask(false);
         checkReadTasks();
         SimBindController.getInstance(currentAccount).onTimerTick();
+        // NagramX: #status-track reconciles tracked people and the observed window from the ticks; they stop while the network sleeps
+        com.dazewell.gram.statustrack.StatusTrackController.getInstance(currentAccount).onTimerTick();
 
         if (getUserConfig().isClientActivated() && !getUserConfig().getCurrentUser().bot) {
             if (!ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
@@ -14638,6 +14640,8 @@ public class MessagesController extends BaseController implements NotificationCe
         com.dazewell.gram.helpers.RememberedSendAction.clearAccountState(currentAccount);
         // NagramX: the video memo's chosen person is a user id in this slot; a new login here could know them too
         com.dazewell.gram.videonote.VideoNoteTarget.clearAccountState(currentAccount);
+        // NagramX: the tracked people and their online history are this slot's; a new login here must not inherit them
+        com.dazewell.gram.statustrack.StatusTrackController.clearAccountState(currentAccount);
 
         boolean shouldHandle = true;
         ArrayList<NotificationCenter.NotificationCenterDelegate> observers = getNotificationCenter().getObservers(NotificationCenter.appDidLogout);
@@ -18562,6 +18566,8 @@ public class MessagesController extends BaseController implements NotificationCe
                                 LastSeenHelper.saveLastSeen(update.user_id, lastSeen);
                             }
                         }
+                        // NagramX: #status-track only listens here, so it never sets this account online (Ghost Mode safe)
+                        com.dazewell.gram.statustrack.StatusTrackController.getInstance(currentAccount).onStatus(update.user_id, update.status);
                         if (currentUser != null) {
                             currentUser.id = update.user_id;
                             currentUser.status = update.status;
