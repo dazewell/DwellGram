@@ -104,13 +104,16 @@ public class StatusTrackStrips extends View {
                 else if (s[2] == KIND_APPROX) paint.setColor(Theme.multAlpha(accent, .45f));
                 else paint.setColor(accent);
                 float x1 = left + width * (a - day) / len, x2 = left + width * (b - day) / len;
+                // at least a sliver, so a one-minute session is still visible; widened inward, before mirroring
+                if (x2 - x1 < dp(1.5f)) {
+                    x2 = Math.min(right, x1 + dp(1.5f));
+                    x1 = x2 - dp(1.5f);
+                }
                 if (rtl) {
                     float t1 = right - (x2 - left), t2 = right - (x1 - left);
                     x1 = t1;
                     x2 = t2;
                 }
-                // at least a sliver, so a one-minute session is still visible
-                if (x2 - x1 < dp(1.5f)) x2 = x1 + dp(1.5f);
                 canvas.drawRect(x1, y, x2, y + dp(ROW_DP), paint);
             }
             // the rest of today has not happened yet
@@ -126,8 +129,22 @@ public class StatusTrackStrips extends View {
         // hour marks under the last row
         y += dp(14) - dp(ROW_GAP_DP);
         String[] marks = {"0", "6", "12", "18", "24"};
+        // positions from the clock of the last row's day, so a 23- or 25-hour day still puts 6 at 06:00
+        int labelDay = days.length > 0 ? days[days.length - 1] : 0;
+        int labelEnd = days.length > 0 ? dayEnds[days.length - 1] : 86400;
+        float labelLen = Math.max(1, labelEnd - labelDay);
+        java.util.Calendar cal = java.util.Calendar.getInstance();
         for (int i = 0; i < marks.length; i++) {
-            float f = i / 4f;
+            float f;
+            if (i == 0) {
+                f = 0;
+            } else if (i == marks.length - 1) {
+                f = 1;
+            } else {
+                cal.setTimeInMillis(labelDay * 1000L);
+                cal.set(java.util.Calendar.HOUR_OF_DAY, i * 6);
+                f = (cal.getTimeInMillis() / 1000L - labelDay) / labelLen;
+            }
             float x = rtl ? right - width * f : left + width * f;
             float tw = text.measureText(marks[i]);
             float tx = Math.max(dp(4), Math.min(getMeasuredWidth() - dp(4) - tw, x - tw / 2f));

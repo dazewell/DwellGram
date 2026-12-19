@@ -27,7 +27,10 @@ public final class StatusTrackBadge {
     }
 
     public static boolean shows(int account, TLRPC.User user) {
-        return user != null && !user.bot && StatusTrackController.getInstance(account).isTracking(user.id);
+        if (user == null || user.bot) return false;
+        // never build the tracker from a draw: it reads the prefs file; the timer builds it at startup
+        StatusTrackController c = StatusTrackController.peek(account);
+        return c != null && c.isTracking(user.id);
     }
 
     /** Draws centred on (cx, cy) when the person is tracked. */

@@ -61,6 +61,7 @@ public final class StatusTrackController {
     private static final int NOTIFICATION_ID = 0x53540001;
 
     private static final StatusTrackController[] instances = new StatusTrackController[UserConfig.MAX_ACCOUNT_COUNT];
+    private static final String KEY_OWNER = "owner";
 
     public static StatusTrackController getInstance(int account) {
         StatusTrackController c = instances[account];
@@ -73,6 +74,20 @@ public final class StatusTrackController {
             }
         }
         return c;
+    }
+
+    /** The instance if it exists; never builds one (that reads the prefs file), so draw and update paths stay cheap. */
+    public static StatusTrackController peek(int account) {
+        return instances[account];
+    }
+
+    /**
+     * MessagesController, main thread, for every TL_updateUserStatus. Only an already-built tracker
+     * listens: the stage-queue timer builds it within a second of startup, off the main thread.
+     */
+    public static void onStatusUpdate(int account, long uid, TLRPC.UserStatus status) {
+        StatusTrackController c = instances[account];
+        if (c != null) c.onStatus(uid, status);
     }
 
     /** Called from MessagesController.performLogout so a reused account slot doesn't inherit the tracked people. */
@@ -119,8 +134,6 @@ public final class StatusTrackController {
         /** 0 when not tracking (history kept) */
         int startedAt;
         boolean notify;
-        /** in memory only: a typing guess from before Clear history is not a new session */
-        int clearedAt;
         final ArrayList<Session> sessions = new ArrayList<>();
         Session open;
 
@@ -132,6 +145,8 @@ public final class StatusTrackController {
     private final int account;
     private final SharedPreferences prefs;
     private final LongSparseArray<Tracked> people = new LongSparseArray<>();
+    /** in memory only, kept even when the person's entry goes: a typing guess from before Clear history is not a new session */
+    private final LongSparseArray<Integer> clearedAt = new LongSparseArray<>();
     /** closed observed intervals, pairs of start/end, oldest first */
     private final ArrayList<int[]> coverage = new ArrayList<>();
     private int covStart;
@@ -333,6 +348,32 @@ public final class StatusTrackController {
      * An open session that outlived what we observed (the ticks stopped, or the connection dropped)
      * ends where observation ended, approx; a later status starts a new one instead of extending it.
      */
+    /**
+     * The store is keyed by a reusable account slot; if a logout's clear never reached disk (process
+     * killed in between, or a downgrade that didn't know this store), the next login here must not
+     * inherit it. Checked once the account is signed in, when ticks run.
+     */
+    private boolean verifyOwner() {
+        long self = UserConfig.getInstance(account).getClientUserId();
+        if (self == 0) return true;
+        long owner = prefs.getLong(KEY_OWNER, 0);
+        if (owner == self) return true;
+        if (owner != 0) {
+            FileLog.e("statustrack: slot " + account + " held another account's history, cleared");
+            for (int i = 0; i < people.size(); i++) cancelNotification(people.keyAt(i));
+            people.clear();
+            coverage.clear();
+            covStart = covLast = 0;
+            any = false;
+            anyEntry = false;
+            prefs.edit().clear().putLong(KEY_OWNER, self).apply();
+            fireListeners();
+            return false;
+        }
+        prefs.edit().putLong(KEY_OWNER, self).apply();
+        return true;
+    }
+
     private boolean closeAcrossGap(Tracked t, int now) {
         if (t.open == null) return false;
         // the last moment we saw anything: the window's last tick, or a status confirming this session
@@ -382,8 +423,11 @@ public final class StatusTrackController {
                 people.removeAt(i);
             }
         }
-        if (ed != null) {
-            ed.putString("cov", formatCoverage());
+        int covBefore = coverage.size();
+        String cov = formatCoverage();
+        if (ed != null || coverage.size() != covBefore) {
+            if (ed == null) ed = prefs.edit();
+            ed.putString("cov", cov);
             ed.apply();
             anyEntry = people.size() > 0;
             fireListeners();
@@ -392,7 +436,11 @@ public final class StatusTrackController {
 
     private void tick() {
         if (!any || dead) return;
+        if (!verifyOwner()) return;
         int now = now();
+        // the window was already open before this tick: an online status the in-memory user now shows
+        // arrived while we watched, so it is as live as an update (and alerts like one)
+        boolean continuous = covStart > 0 && now - covLast <= GAP_SECONDS;
         long ms = System.currentTimeMillis();
         if (ms - lastPruneMs > 3600_000L) {
             lastPruneMs = ms;
@@ -445,10 +493,11 @@ public final class StatusTrackController {
                 // statuses that arrived inside User objects (getStatuses, getDifference, full user) or
                 // during a gap are never replayed as updates; the in-memory user has them
                 TLRPC.User u = mc.getUser(t.uid);
-                if (u != null && u.status != null) ch = apply(t, u.status, now, false);
+                if (u != null && u.status != null) ch = apply(t, u.status, now, continuous && now - t.startedAt > GAP_SECONDS);
                 Integer seen = mc.onlinePrivacy.get(t.uid);
                 // an entry from before the last session ended (typing just before going offline) is not a new session
-                int lastEnd = Math.max(t.clearedAt, t.sessions.isEmpty() ? 0 : t.sessions.get(t.sessions.size() - 1).end);
+                // nor is one from before tracking started
+                int lastEnd = Math.max(Math.max(clearedAt.get(t.uid, 0), t.startedAt), t.sessions.isEmpty() ? 0 : t.sessions.get(t.sessions.size() - 1).end);
                 if (seen != null && seen > now - PRIVACY_WINDOW - EXPIRE_GRACE && (t.open != null || seen > lastEnd)) {
                     int until = seen + PRIVACY_WINDOW;
                     if (t.open == null) {
@@ -656,6 +705,8 @@ public final class StatusTrackController {
             if (t.startedAt > 0) return;
             t.startedAt = now();
             any = true;
+            long self = UserConfig.getInstance(account).getClientUserId();
+            if (self != 0) prefs.edit().putLong(KEY_OWNER, self).apply();
             lastTickMs = 0;
             TLRPC.User u = MessagesController.getInstance(account).getUser(uid);
             if (u != null && u.status != null) apply(t, u.status, now(), false);
@@ -681,7 +732,7 @@ public final class StatusTrackController {
         if (t == null) return;
         t.sessions.clear();
         t.open = null;
-        t.clearedAt = now();
+        clearedAt.put(uid, now());
         cancelNotification(uid);
         if (t.startedAt <= 0) {
             people.remove(uid);
