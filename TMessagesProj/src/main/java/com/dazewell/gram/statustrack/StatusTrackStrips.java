@@ -107,7 +107,7 @@ public class StatusTrackStrips extends View {
                 int cut = clockChange(a, b);
                 if (cut > a && cut <= b) {
                     // the first piece ends on the old offset's last second, the second starts on the new one
-                    if (cut - 1 > a) drawPiece(canvas, a, cut - 1, end, left, right, width, y, rtl);
+                    if (cut - 1 >= a) drawPiece(canvas, a, cut - 1, end, left, right, width, y, rtl);
                     if (b > cut) drawPiece(canvas, cut, b, end, left, right, width, y, rtl);
                 } else {
                     drawPiece(canvas, a, b, end, left, right, width, y, rtl);
