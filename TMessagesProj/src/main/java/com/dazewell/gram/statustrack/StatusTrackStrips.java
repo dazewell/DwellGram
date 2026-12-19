@@ -67,6 +67,8 @@ public class StatusTrackStrips extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        // the device zone can change while the screen is open; the day bounds are recomputed in it
+        cal.setTimeZone(java.util.TimeZone.getDefault());
         int accent = Theme.getColor(Theme.key_chats_unreadCounter, rp);
         int grey = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, rp);
         text.setColor(grey);
