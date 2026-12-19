@@ -673,6 +673,7 @@ public final class StatusTrackController {
         boolean want = !dead && any && isActive() && hasTrackedContact(MessagesController.getInstance(account));
         if (want != netHeld) {
             netHeld = want;
+            android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track background " + (want ? "on" : "off") + " acc=" + account + " dead=" + dead + " any=" + any + " active=" + isActive());
             ConnectionsManager.getInstance(account).setAppPaused(!want, false);
         }
         StatusTrackService.update(account, want);

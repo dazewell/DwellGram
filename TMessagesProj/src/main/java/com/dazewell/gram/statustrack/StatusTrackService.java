@@ -45,11 +45,13 @@ public class StatusTrackService extends Service {
         boolean any = anyWanted();
         try {
             if (any && !running) {
+                android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track service start acc=" + account);
                 // only allowed while DwellGram is in the foreground on Android 12+; a refused start is retried
                 // by the next tick, so it lands as soon as the app is opened
                 androidx.core.content.ContextCompat.startForegroundService(ctx, new Intent(ctx, StatusTrackService.class));
                 running = true;
             } else if (!any && running) {
+                android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track service stop acc=" + account);
                 ctx.stopService(new Intent(ctx, StatusTrackService.class));
                 running = false;
             }
@@ -66,6 +68,7 @@ public class StatusTrackService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track service create");
         ApplicationLoader.postInitApplication();
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -120,6 +123,7 @@ public class StatusTrackService extends Service {
 
     @Override
     public void onDestroy() {
+        android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track service destroy");
         running = false;
         super.onDestroy();
     }
