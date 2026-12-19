@@ -41,7 +41,9 @@ public final class StatusTrackMenu {
         item.setOnClickListener(v -> {
             menu.closeSubMenu();
             StatusTrackController c = StatusTrackController.getInstance(account);
-            if (showsHistory[0] || c.hasEntry(userId)) {
+            // a Start label built before the tracker loaded still starts (kept history included); only an
+            // already-tracked person opens history
+            if (showsHistory[0] || c.isTracking(userId)) {
                 fragment.presentFragment(new StatusTrackActivity(userId));
                 return;
             }

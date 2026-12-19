@@ -214,10 +214,12 @@ public final class StatusTrackController {
     /** anything kept (a person, tracked or not, or coverage), so retention still runs with nobody tracked */
     private volatile boolean anyEntry;
     /** retention throttle; a race between the stage queue and main thread only runs one extra prune */
-    private volatile long lastPruneMs;
+    private volatile long lastPruneMs = NEVER;
     private volatile boolean dead;
     /** the tick throttle; written on the stage queue, reset from the main thread when tracking starts (a lost race only delays one tick) */
-    private volatile long lastTickMs;
+    private volatile long lastTickMs = NEVER;
+    /** throttles run on elapsedRealtime (a wall-clock step back must not stall ticks); this is "long ago" even right after boot */
+    private static final long NEVER = Long.MIN_VALUE / 2;
     /** main thread only: elapsedRealtime of the last contacts.getStatuses, so a wall-clock change can't stall it */
     private long lastPollMs;
     /** main thread only: bumped by every tracking start or stop, so a poll sent before one is not applied after it */
@@ -238,6 +240,22 @@ public final class StatusTrackController {
     private void load() {
         try {
             Map<String, ?> all = prefs.getAll();
+            // another account's store left in this slot is never published: wiped with the publish (loadEdit)
+            long self = UserConfig.getInstance(account).getClientUserId();
+            long owner = prefs.getLong(KEY_OWNER, 0);
+            if (self != 0 && owner != 0 && owner != self) {
+                FileLog.e("statustrack: slot " + account + " held another account's history, cleared");
+                for (String key : all.keySet()) {
+                    if (key.length() > 2 && key.charAt(1) == '_') {
+                        try {
+                            loadCancels.add(Long.parseLong(key.substring(2)));
+                        } catch (NumberFormatException ignore) {
+                        }
+                    }
+                }
+                loadEdit = prefs.edit().clear().putLong(KEY_OWNER, self);
+                return;
+            }
             for (Map.Entry<String, ?> e : all.entrySet()) {
                 String key = e.getKey();
                 if (key.length() < 3 || key.charAt(1) != '_') continue;
@@ -453,14 +471,14 @@ public final class StatusTrackController {
     /** MessagesController.updateTimerProc, stage queue, about once a second while the network is awake. */
     public void onTimerTick() {
         if (!any) {
-            long ms = System.currentTimeMillis();
+            long ms = android.os.SystemClock.elapsedRealtime();
             if (anyEntry && ms - lastPruneMs > 3600_000L) {
                 lastPruneMs = ms;
                 AndroidUtilities.runOnUIThread(this::prune);
             }
             return;
         }
-        long ms = System.currentTimeMillis();
+        long ms = android.os.SystemClock.elapsedRealtime();
         if (ms - lastTickMs < TICK_MS) return;
         lastTickMs = ms;
         AndroidUtilities.runOnUIThread(this::tick);
@@ -506,7 +524,7 @@ public final class StatusTrackController {
         // the window was already open before this tick: an online status the in-memory user now shows
         // arrived while we watched, so it is as live as an update (and alerts like one)
         boolean continuous = covStart > 0 && now - covLast <= GAP_SECONDS;
-        long ms = System.currentTimeMillis();
+        long ms = android.os.SystemClock.elapsedRealtime();
         if (ms - lastPruneMs > 3600_000L) {
             lastPruneMs = ms;
             prune();
@@ -847,6 +865,8 @@ public final class StatusTrackController {
         pollGen++;
         Tracked t = people.get(uid);
         if (on) {
+            // claims the store for this account, or wipes another account's first, before anything is written
+            if (!verifyOwner()) t = null;
             if (t == null) {
                 t = new Tracked(uid);
                 people.put(uid, t);
@@ -854,9 +874,7 @@ public final class StatusTrackController {
             if (t.startedAt > 0) return;
             t.startedAt = now();
             any = true;
-            long self = UserConfig.getInstance(account).getClientUserId();
-            if (self != 0) prefs.edit().putLong(KEY_OWNER, self).apply();
-            lastTickMs = 0;
+            lastTickMs = NEVER;
             TLRPC.User u = MessagesController.getInstance(account).getUser(uid);
             if (u != null && u.status != null) apply(t, u.status, now(), false);
         } else {
