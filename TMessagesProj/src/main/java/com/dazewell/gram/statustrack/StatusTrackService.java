@@ -20,7 +20,6 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
-import org.telegram.ui.LaunchActivity;
 
 /**
  * Background tracking (#status-track): a foreground service that keeps the process running while any account
@@ -73,9 +72,12 @@ public class StatusTrackService extends Service {
             if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
                 nm.createNotificationChannel(new NotificationChannel(CHANNEL_ID, LocaleController.getString(R.string.StatusTrackBackgroundChannel), NotificationManager.IMPORTANCE_MIN));
             }
-            Intent intent = new Intent(this, LaunchActivity.class);
-            intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            PendingIntent pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+            // a tap opens this channel's own settings, where it can be turned off; the service keeps running
+            Intent intent = new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())
+                    .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, CHANNEL_ID)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification n = new NotificationCompat.Builder(this, CHANNEL_ID)
                     .setContentTitle(LocaleController.getString(R.string.StatusTrackBackgroundTitle))
                     .setContentText(LocaleController.getString(R.string.StatusTrackBackgroundText))
