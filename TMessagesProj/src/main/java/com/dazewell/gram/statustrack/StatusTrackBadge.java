@@ -44,8 +44,10 @@ public final class StatusTrackBadge {
         canvas.drawCircle(cx, cy, dp(8.5f) * scale, paint);
         paint.setColor(Theme.getColor(Theme.key_chats_unreadCounter, rp));
         canvas.drawCircle(cx, cy, dp(7f) * scale, paint);
-        int half = (int) (dp(5.5f) * scale);
-        eye.setBounds((int) cx - half, (int) cy - half, (int) cx + half, (int) cy + half);
+        // the eye is wider than tall (17x12); keep its proportions or it reads as a ring
+        float w = dp(10.5f) * scale;
+        float h = w * eye.getIntrinsicHeight() / Math.max(1, eye.getIntrinsicWidth());
+        eye.setBounds(Math.round(cx - w / 2f), Math.round(cy - h / 2f), Math.round(cx + w / 2f), Math.round(cy + h / 2f));
         eye.draw(canvas);
     }
 }

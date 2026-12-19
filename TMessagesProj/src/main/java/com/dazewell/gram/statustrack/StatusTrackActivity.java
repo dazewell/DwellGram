@@ -265,7 +265,11 @@ public class StatusTrackActivity extends UniversalFragment {
         if (at < 0) return text;
         android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(text);
         org.telegram.ui.Components.ColoredImageSpan eye = new org.telegram.ui.Components.ColoredImageSpan(R.drawable.msg_views);
-        eye.setSize(org.telegram.messenger.AndroidUtilities.dp(14));
+        int w = org.telegram.messenger.AndroidUtilities.dp(14);
+        eye.setSize(w);
+        // setSize squares the bounds; keep the eye's 17x12 proportions, centred in that square
+        int h = w * eye.drawable.getIntrinsicHeight() / Math.max(1, eye.drawable.getIntrinsicWidth());
+        eye.drawable.setBounds(0, (w - h) / 2, w, (w - h) / 2 + h);
         eye.setOverrideColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chats_unreadCounter, getResourceProvider()));
         b.replace(at, at + 4, "e");
         b.setSpan(eye, at, at + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
