@@ -227,6 +227,7 @@ public final class StatusTrackController {
     private long lastPollMs;
     /** main thread only: bumped by every tracking start or stop, so a poll sent before one is not applied after it */
     private int pollGen;
+    private long probeMs; // NAX_SMOKE_status-track
 
     private static String prefsName(int account) {
         return "statustrack_" + account;
@@ -646,7 +647,14 @@ public final class StatusTrackController {
 
     /** Main thread. Contacts only: getStatuses returns nothing for anyone else. */
     private void maybePoll(MessagesController mc) {
-        if (!isActive()) return;
+        if (!isActive()) {
+            long pm = android.os.SystemClock.elapsedRealtime(); // NAX_SMOKE_status-track
+            if (pm - probeMs >= POLL_MS) {
+                probeMs = pm;
+                android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track poll skip inactive acc=" + account);
+            }
+            return;
+        }
         long ms = android.os.SystemClock.elapsedRealtime();
         if (lastPollMs != 0 && ms - lastPollMs < POLL_MS) return;
         boolean contact = false;
@@ -655,14 +663,27 @@ public final class StatusTrackController {
             TLRPC.User u = t.startedAt > 0 ? mc.getUser(t.uid) : null;
             contact = u != null && u.contact;
         }
-        if (!contact) return;
+        if (!contact) {
+            if (ms - probeMs >= POLL_MS) { // NAX_SMOKE_status-track: rate limit for this probe only
+                probeMs = ms;
+                android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track poll skip no-contact acc=" + account);
+            }
+            return;
+        }
         ConnectionsManager cm = ConnectionsManager.getInstance(account);
         // a tick queued just before tgnet paused must not open a connection; the same guard updateTimerProc uses
-        if (cm.getPauseTime() != 0) return;
+        if (cm.getPauseTime() != 0) {
+            android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track poll skip paused acc=" + account);
+            return;
+        }
         lastPollMs = ms;
+        android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track poll sent acc=" + account + " " + org.telegram.messenger.BuildConfig.BUILD_VERSION_STRING);
         int gen = pollGen;
         cm.sendRequest(new TLRPC.TL_contacts_getStatuses(), (response, error) -> {
-            if (!(response instanceof org.telegram.tgnet.Vector)) return;
+            if (!(response instanceof org.telegram.tgnet.Vector)) {
+                android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track poll failed acc=" + account + " err=" + (error != null ? error.code : 0));
+                return;
+            }
             ArrayList<Object> list = ((org.telegram.tgnet.Vector) response).objects;
             AndroidUtilities.runOnUIThread(() -> onPolled(list, gen));
         });
@@ -671,7 +692,10 @@ public final class StatusTrackController {
     private void onPolled(ArrayList<Object> list, int gen) {
         // a logout (or a rebuilt slot) since the request: these statuses belong to nobody here now; a tracking
         // start or stop since then: they were read before it, so they must not open (and alert) the new interval
-        if (dead || instances.get(account) != this || !any || gen != pollGen) return;
+        if (dead || instances.get(account) != this || !any || gen != pollGen) {
+            android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track poll dropped acc=" + account + " gen=" + (gen != pollGen));
+            return;
+        }
         MessagesController mc = MessagesController.getInstance(account);
         int now = now();
         boolean notifyUi = false;
@@ -681,6 +705,7 @@ public final class StatusTrackController {
             Tracked t = people.get(cs.user_id);
             if (t == null || t.startedAt <= 0 || cs.status == null) continue;
             TLRPC.UserStatus st = cs.status;
+            android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track polled acc=" + account + " uid=" + t.uid + " " + st.getClass().getSimpleName() + " expiresIn=" + (st.expires - now()) + " open=" + (t.open != null));
             // the same placeholder expiries ContactsController.reloadContactsStatuses gives these, for the UI's sorting
             if (st instanceof TLRPC.TL_userStatusRecently) st.expires = st.by_me ? -1000 : -100;
             else if (st instanceof TLRPC.TL_userStatusLastWeek) st.expires = st.by_me ? -1001 : -101;
@@ -775,6 +800,7 @@ public final class StatusTrackController {
 
     private void close(Tracked t, int end, boolean approx) {
         Session s = t.open;
+        android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track close acc=" + account + " uid=" + t.uid + " len=" + (Math.max(s.start, end) - s.start) + " flags=" + s.flags + " approx=" + approx, new Throwable());
         t.open = null;
         s.end = Math.max(s.start, end);
         if (approx) s.flags |= FLAG_APPROX;
