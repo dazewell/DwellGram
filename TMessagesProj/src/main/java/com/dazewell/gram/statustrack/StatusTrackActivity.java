@@ -56,13 +56,30 @@ public class StatusTrackActivity extends UniversalFragment {
     @Override
     public void onFragmentDestroy() {
         controller().removeListener(onChange);
+        org.telegram.messenger.AndroidUtilities.cancelRunOnUIThread(periodic);
         super.onFragmentDestroy();
     }
+
+    /** time alone moves "Today", "– now" and the gap rows, so refresh while visible */
+    private final Runnable periodic = new Runnable() {
+        @Override
+        public void run() {
+            onChange.run();
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(this, 30_000);
+        }
+    };
 
     @Override
     public void onResume() {
         super.onResume();
-        onChange.run();
+        org.telegram.messenger.AndroidUtilities.cancelRunOnUIThread(periodic);
+        periodic.run();
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        org.telegram.messenger.AndroidUtilities.cancelRunOnUIThread(periodic);
     }
 
     @Override
@@ -167,7 +184,7 @@ public class StatusTrackActivity extends UniversalFragment {
         int todayStart = (int) (cal.getTimeInMillis() / 1000);
         int total = 0, count = 0;
         for (Row r : rows) {
-            if (r.gap || r.end < todayStart) continue;
+            if (r.gap || r.end <= todayStart) continue;
             total += r.end - Math.max(r.start, todayStart);
             count++;
         }

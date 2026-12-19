@@ -18566,12 +18566,12 @@ public class MessagesController extends BaseController implements NotificationCe
                                 LastSeenHelper.saveLastSeen(update.user_id, lastSeen);
                             }
                         }
-                        // NagramX: #status-track only listens here, so it never sets this account online (Ghost Mode safe)
-                        com.dazewell.gram.statustrack.StatusTrackController.getInstance(currentAccount).onStatus(update.user_id, update.status);
                         if (currentUser != null) {
                             currentUser.id = update.user_id;
                             currentUser.status = update.status;
                         }
+                        // NagramX: #status-track only listens here, so it never sets this account online (Ghost Mode safe)
+                        com.dazewell.gram.statustrack.StatusTrackController.getInstance(currentAccount).onStatus(update.user_id, update.status);
                         TLRPC.User toDbUser = new TLRPC.TL_user();
                         toDbUser.id = update.user_id;
                         toDbUser.status = update.status;

@@ -84,16 +84,17 @@ public final class StatusTrackController {
                 c.dead = true;
             }
             instances[account] = null;
-        }
-        try {
-            SharedPreferences p = ApplicationLoader.applicationContext.getSharedPreferences(prefsName(account), Context.MODE_PRIVATE);
-            NotificationManagerCompat nm = NotificationManagerCompat.from(ApplicationLoader.applicationContext);
-            for (String key : p.getAll().keySet()) {
-                if (key.startsWith("o_")) nm.cancel("statustrack_" + account + "_" + key.substring(2), NOTIFICATION_ID);
+            // still under the lock: a timer tick's getInstance must not rebuild the slot from the old prefs
+            try {
+                SharedPreferences p = ApplicationLoader.applicationContext.getSharedPreferences(prefsName(account), Context.MODE_PRIVATE);
+                NotificationManagerCompat nm = NotificationManagerCompat.from(ApplicationLoader.applicationContext);
+                for (String key : p.getAll().keySet()) {
+                    if (key.length() > 2 && key.charAt(1) == '_') nm.cancel("statustrack_" + account + "_" + key.substring(2), NOTIFICATION_ID);
+                }
+                p.edit().clear().apply();
+            } catch (Exception e) {
+                FileLog.e(e);
             }
-            p.edit().clear().apply();
-        } catch (Exception e) {
-            FileLog.e(e);
         }
     }
 
@@ -115,6 +116,8 @@ public final class StatusTrackController {
         /** 0 when not tracking (history kept) */
         int startedAt;
         boolean notify;
+        /** in memory only: a typing guess from before Clear history is not a new session */
+        int clearedAt;
         final ArrayList<Session> sessions = new ArrayList<>();
         Session open;
 
@@ -202,16 +205,22 @@ public final class StatusTrackController {
             int seenUntil = deadLast > 0 ? deadLast : lastCoverageEnd();
             SharedPreferences.Editor ed = prefs.edit();
             ed.remove("covStart").remove("covLast");
-            for (int i = 0; i < people.size(); i++) {
+            for (int i = people.size() - 1; i >= 0; i--) {
                 Tracked t = people.valueAt(i);
                 if (t.open != null) {
+                    cancelNotification(t.uid);
                     // nobody watched after the process died; end it where observation ended
                     int end = seenUntil > 0 ? Math.min(t.open.end, seenUntil) : t.open.end;
                     t.open.end = Math.max(t.open.start, end);
                     t.open.flags |= FLAG_APPROX;
                     t.sessions.add(t.open);
                     t.open = null;
-                    writePerson(ed, t);
+                }
+                // prunes history past 30 days even for people no longer tracked
+                writePerson(ed, t);
+                if (t.startedAt <= 0 && t.sessions.isEmpty()) {
+                    removePerson(ed, t.uid);
+                    people.removeAt(i);
                 }
             }
             ed.putString("cov", formatCoverage());
@@ -267,16 +276,15 @@ public final class StatusTrackController {
         }
     }
 
+    private static void removePerson(SharedPreferences.Editor ed, long uid) {
+        String id = Long.toString(uid);
+        ed.remove("t_" + id).remove("n_" + id).remove("s_" + id).remove("o_" + id);
+    }
+
     private void save(Tracked t) {
         if (dead) return;
         SharedPreferences.Editor ed = prefs.edit();
-        if (t.startedAt <= 0 && t.sessions.isEmpty() && t.open == null) {
-            String id = Long.toString(t.uid);
-            ed.remove("t_" + id).remove("n_" + id).remove("s_" + id).remove("o_" + id);
-            people.remove(t.uid);
-        } else {
-            writePerson(ed, t);
-        }
+        writePerson(ed, t);
         ed.apply();
     }
 
@@ -364,7 +372,7 @@ public final class StatusTrackController {
                 if (u != null && u.status != null) ch = apply(t, u.status, now, false);
                 Integer seen = mc.onlinePrivacy.get(t.uid);
                 // an entry from before the last session ended (typing just before going offline) is not a new session
-                int lastEnd = t.sessions.isEmpty() ? 0 : t.sessions.get(t.sessions.size() - 1).end;
+                int lastEnd = Math.max(t.clearedAt, t.sessions.isEmpty() ? 0 : t.sessions.get(t.sessions.size() - 1).end);
                 if (seen != null && seen > now - PRIVACY_WINDOW - EXPIRE_GRACE && (t.open != null || seen > lastEnd)) {
                     int until = seen + PRIVACY_WINDOW;
                     if (t.open == null) {
@@ -409,9 +417,15 @@ public final class StatusTrackController {
         if (status instanceof TLRPC.TL_userStatusOnline) {
             int expires = status.expires;
             if (expires <= now) return false;
+            boolean split = false;
+            if (t.open != null && t.open.end + EXPIRE_GRACE < now) {
+                // it expired unrefreshed (we weren't watching): that session ended, this is a new one
+                close(t, t.open.end, true);
+                split = true;
+            }
             if (t.open == null) {
                 // the in-memory user only tells us they are online now, not since when
-                t.open = new Session(now, expires, live ? 0 : FLAG_APPROX);
+                t.open = new Session(now, expires, live && !split ? 0 : FLAG_APPROX);
                 if (live) notifyOnline(t);
                 return true;
             }
@@ -466,6 +480,11 @@ public final class StatusTrackController {
             ensureChannel(ctx);
             TLRPC.User user = MessagesController.getInstance(account).getUser(t.uid);
             String name = user != null ? UserObject.getUserName(user) : Long.toString(t.uid);
+            // the same preview policy as message notifications while the passcode is up
+            boolean waitingForPasscode = AndroidUtilities.needShowPasscode() || org.telegram.messenger.SharedConfig.isWaitingForPasscodeEnter;
+            if (waitingForPasscode && !xyz.nextalone.nagram.NaConfig.INSTANCE.getShowNotificationPreviewWhenLocked().Bool()) {
+                name = LocaleController.getString(R.string.NotificationHiddenName);
+            }
             Intent intent = new Intent(ctx, LaunchActivity.class);
             intent.setAction("com.tmessages.openchat" + Math.random() + Integer.MAX_VALUE);
             intent.putExtra("userId", t.uid);
@@ -581,8 +600,19 @@ public final class StatusTrackController {
         if (t == null) return;
         t.sessions.clear();
         t.open = null;
+        t.clearedAt = now();
         cancelNotification(uid);
-        changed(t);
+        if (t.startedAt <= 0) {
+            people.remove(uid);
+            if (!dead) {
+                SharedPreferences.Editor ed = prefs.edit();
+                removePerson(ed, uid);
+                ed.apply();
+            }
+            fireListeners();
+        } else {
+            changed(t);
+        }
     }
 
     /** Closed sessions oldest first, plus the open one last (its end is the expiry; show it as "now"). */
@@ -590,7 +620,10 @@ public final class StatusTrackController {
         ArrayList<Session> out = new ArrayList<>();
         Tracked t = people.get(uid);
         if (t == null) return out;
-        for (Session s : t.sessions) out.add(new Session(s.start, s.end, s.flags));
+        int cutoff = now() - KEEP_SECONDS;
+        for (Session s : t.sessions) {
+            if (s.end >= cutoff) out.add(new Session(s.start, s.end, s.flags));
+        }
         return out;
     }
 
@@ -603,7 +636,11 @@ public final class StatusTrackController {
     public ArrayList<int[]> getCoverage() {
         ArrayList<int[]> out = new ArrayList<>();
         for (int[] c : coverage) out.add(new int[]{c[0], c[1]});
-        if (covStart > 0) out.add(new int[]{covStart, Math.max(covLast, now())});
+        if (covStart > 0) {
+            int now = now();
+            // a stale heartbeat means the ticks stopped: observation ended there, not now
+            out.add(new int[]{covStart, now - covLast > GAP_SECONDS ? covLast : Math.max(covLast, now)});
+        }
         return out;
     }
 

@@ -31,17 +31,20 @@ public final class StatusTrackMenu {
             return;
         }
         StatusTrackController c = StatusTrackController.getInstance(account);
+        // the item does what its label says, even if the history was cleared since the menu was built
+        final boolean[] showsHistory = {c.hasEntry(userId)};
         ActionBarMenuSubItem item = menu.addSubItem(MENU_ID, R.drawable.msg_online,
-                getString(c.hasEntry(userId) ? R.string.StatusTrackHistory : R.string.StatusTrackStart));
+                getString(showsHistory[0] ? R.string.StatusTrackHistory : R.string.StatusTrackStart));
         // the default listener is what dismisses the popup, so this one closes it itself
         item.setOnClickListener(v -> {
             menu.closeSubMenu();
-            if (c.hasEntry(userId)) {
+            if (showsHistory[0] || c.hasEntry(userId)) {
                 fragment.presentFragment(new StatusTrackActivity(userId));
                 return;
             }
             c.setTracking(userId, true);
             item.setText(getString(R.string.StatusTrackHistory));
+            showsHistory[0] = true;
             BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check,
                     formatString(R.string.StatusTrackStarted, UserObject.getFirstName(user)),
                     getString(R.string.StatusTrackView),
