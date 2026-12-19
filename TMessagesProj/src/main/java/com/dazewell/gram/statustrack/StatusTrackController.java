@@ -930,7 +930,9 @@ public final class StatusTrackController {
      */
     private static void present(LaunchActivity activity, StatusTrackActivity fragment, int tries) {
         if (activity.isFinishing()) return;
-        if (tries < 5 && activity.getActionBarLayout().checkTransitionAnimation()) {
+        // a tablet presents it in the layers layout instead, so that one's transition counts too
+        org.telegram.ui.ActionBar.INavigationLayout layers = activity.getLayersActionBarLayout();
+        if (tries < 5 && (activity.getActionBarLayout().checkTransitionAnimation() || layers != null && layers.checkTransitionAnimation())) {
             AndroidUtilities.runOnUIThread(() -> present(activity, fragment, tries + 1), 300);
             return;
         }
