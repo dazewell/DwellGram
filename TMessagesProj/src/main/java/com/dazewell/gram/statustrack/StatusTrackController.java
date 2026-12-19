@@ -425,6 +425,7 @@ public final class StatusTrackController {
     /** MessagesController, main thread, for every TL_updateUserStatus: gives exact start and end times. */
     public void onStatus(long uid, TLRPC.UserStatus status) {
         if (!any || status == null) return;
+        ensureOwner();
         Tracked t = people.get(uid);
         if (t == null || t.startedAt <= 0) return;
         int now = now();
@@ -946,6 +947,7 @@ public final class StatusTrackController {
     }
 
     public void setNotify(long uid, boolean on) {
+        ensureOwner();
         Tracked t = people.get(uid);
         if (t == null || t.notify == on) return;
         t.notify = on;
@@ -954,6 +956,7 @@ public final class StatusTrackController {
     }
 
     public void clearHistory(long uid) {
+        ensureOwner();
         Tracked t = people.get(uid);
         if (t == null) return;
         t.sessions.clear();
