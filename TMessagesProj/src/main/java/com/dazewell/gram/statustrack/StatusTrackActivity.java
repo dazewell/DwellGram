@@ -245,7 +245,8 @@ public class StatusTrackActivity extends UniversalFragment {
                 items.add(UItem.asCustom(strip));
             }
             anySession = true;
-            if (!r.open && r.end - r.start < 60) {
+            // a range whenever the session has a length, so a short visit still shows when they left (#status-track)
+            if (!r.open && r.end - r.start < 5) {
                 // a status seen once, with no length to speak of
                 items.add(UItem.asButton(0, time(r.start), getString(R.string.StatusTrackSeenOnline)));
             } else {
