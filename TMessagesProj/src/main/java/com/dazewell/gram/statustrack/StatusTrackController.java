@@ -146,6 +146,8 @@ public final class StatusTrackController {
             if (c != null) {
                 c.any = false;
                 c.dead = true;
+                // dead now, so this releases the connection hold and the service
+                AndroidUtilities.runOnUIThread(c::syncBackground);
             }
             instances.set(account, null);
             pending[account] = null;
@@ -227,6 +229,8 @@ public final class StatusTrackController {
     private long lastPollMs;
     /** main thread only: bumped by every tracking start or stop, so a poll sent before one is not applied after it */
     private int pollGen;
+    /** written on the main thread, read by the stage-queue timer: this account holds the connection awake */
+    private volatile boolean netHeld;
     private long probeMs; // NAX_SMOKE_status-track
 
     private static String prefsName(int account) {
@@ -488,6 +492,8 @@ public final class StatusTrackController {
             });
         }
         if (!any) {
+            // tracking ended (stopped, logout or a wiped store) without a tick to let the connection sleep again
+            if (netHeld) AndroidUtilities.runOnUIThread(this::syncBackground);
             long ms = android.os.SystemClock.elapsedRealtime();
             if (anyEntry && ms - lastPruneMs > 3600_000L) {
                 lastPruneMs = ms;
@@ -631,6 +637,7 @@ public final class StatusTrackController {
             if (t.open != null) notifyUi = true;
         }
         if (connected) maybePoll(mc);
+        syncBackground();
         if (notifyUi) fireListeners();
     }
 
@@ -646,6 +653,31 @@ public final class StatusTrackController {
         return !tw.nekomimi.nekogram.NekoConfig.sendOnlinePackets.Bool() || com.dazewell.gram.ghosthold.GhostHoldController.isGhostOffPending();
     }
 
+    private boolean hasTrackedContact(MessagesController mc) {
+        for (int i = 0; i < people.size(); i++) {
+            Tracked t = people.valueAt(i);
+            TLRPC.User u = t.startedAt > 0 ? mc.getUser(t.uid) : null;
+            if (u != null && u.contact) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Main thread. Background tracking: whenever this account polls (active tracking and a tracked contact),
+     * hold a ConnectionsManager resume reference so tgnet doesn't sleep when DwellGram leaves the screen, and
+     * keep {@link StatusTrackService} running so the process isn't frozen. The hold is the same counter
+     * LaunchActivity's pause and resume move, so it only keeps the network from pausing; it sends nothing,
+     * and Ghost Mode still forces every updateStatus offline.
+     */
+    void syncBackground() {
+        boolean want = !dead && any && isActive() && hasTrackedContact(MessagesController.getInstance(account));
+        if (want != netHeld) {
+            netHeld = want;
+            ConnectionsManager.getInstance(account).setAppPaused(!want, false);
+        }
+        StatusTrackService.update(account, want);
+    }
+
     /** Main thread. Contacts only: getStatuses returns nothing for anyone else. */
     private void maybePoll(MessagesController mc) {
         if (!isActive()) {
@@ -658,12 +690,7 @@ public final class StatusTrackController {
         }
         long ms = android.os.SystemClock.elapsedRealtime();
         if (lastPollMs != 0 && ms - lastPollMs < POLL_MS) return;
-        boolean contact = false;
-        for (int i = 0; i < people.size() && !contact; i++) {
-            Tracked t = people.valueAt(i);
-            TLRPC.User u = t.startedAt > 0 ? mc.getUser(t.uid) : null;
-            contact = u != null && u.contact;
-        }
+        boolean contact = hasTrackedContact(mc);
         if (!contact) {
             if (ms - probeMs >= POLL_MS) { // NAX_SMOKE_status-track: rate limit for this probe only
                 probeMs = ms;
@@ -944,6 +971,8 @@ public final class StatusTrackController {
             any = hasTracking();
         }
         changed(t);
+        // while the screen is up, so the service may start
+        syncBackground();
     }
 
     public void setNotify(long uid, boolean on) {
