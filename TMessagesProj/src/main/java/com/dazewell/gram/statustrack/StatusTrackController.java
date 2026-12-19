@@ -30,9 +30,11 @@ import java.util.Map;
 /**
  * Records when a tracked person is online, per account (#status-track).
  *
- * Passive by design: it only reads statuses Telegram already delivers (updateUserStatus, the in-memory
- * user, and the client's own onlinePrivacy guess for people who hide their last seen). It never sends a
- * request, so the user's own online state and Ghost Mode are untouched.
+ * It reads statuses Telegram already delivers (updateUserStatus, the in-memory user, and the client's own
+ * onlinePrivacy guess for people who hide their last seen), and while a tracked person is a contact it
+ * also asks contacts.getStatuses once a minute: a session that never sets itself online (Ghost Mode, or
+ * just the app in the background) gets no status pushes. That is a read; nothing here ever sends
+ * account.updateStatus, so the user's own online state and Ghost Mode are untouched.
  *
  * Threading: every field below except {@link #any}, {@link #dead} and {@link #lastTickMs} is read and
  * written on the main thread only. The constructor runs under the class lock before the instance is published, which
@@ -57,6 +59,8 @@ public final class StatusTrackController {
     private static final int PRIVACY_WINDOW = 30;
     /** an expired online status is given this long for a late refresh before the session is closed */
     private static final int EXPIRE_GRACE = 10;
+    /** contacts.getStatuses interval while a tracked contact exists and the network is awake */
+    private static final long POLL_MS = 60_000;
     private static final String CHANNEL_ID = "nax_status_track";
     private static final int NOTIFICATION_ID = 0x53540001;
 
@@ -214,6 +218,8 @@ public final class StatusTrackController {
     private volatile boolean dead;
     /** the tick throttle; written on the stage queue, reset from the main thread when tracking starts (a lost race only delays one tick) */
     private volatile long lastTickMs;
+    /** main thread only: elapsedRealtime of the last contacts.getStatuses, so a wall-clock change can't stall it */
+    private long lastPollMs;
 
     private static String prefsName(int account) {
         return "statustrack_" + account;
@@ -587,7 +593,63 @@ public final class StatusTrackController {
             // the history screen shows the open session's length up to now
             if (t.open != null) notifyUi = true;
         }
+        if (connected) maybePoll(mc);
         if (notifyUi) fireListeners();
+    }
+
+    /** Main thread. Contacts only: getStatuses returns nothing for anyone else. */
+    private void maybePoll(MessagesController mc) {
+        long ms = android.os.SystemClock.elapsedRealtime();
+        if (lastPollMs != 0 && ms - lastPollMs < POLL_MS) return;
+        boolean contact = false;
+        for (int i = 0; i < people.size() && !contact; i++) {
+            Tracked t = people.valueAt(i);
+            TLRPC.User u = t.startedAt > 0 ? mc.getUser(t.uid) : null;
+            contact = u != null && u.contact;
+        }
+        if (!contact) return;
+        lastPollMs = ms;
+        ConnectionsManager.getInstance(account).sendRequest(new TLRPC.TL_contacts_getStatuses(), (response, error) -> {
+            if (!(response instanceof org.telegram.tgnet.Vector)) return;
+            ArrayList<Object> list = ((org.telegram.tgnet.Vector) response).objects;
+            AndroidUtilities.runOnUIThread(() -> onPolled(list));
+        });
+    }
+
+    private void onPolled(ArrayList<Object> list) {
+        // a logout (or a rebuilt slot) since the request: these statuses belong to nobody here now
+        if (dead || instances.get(account) != this || !any) return;
+        MessagesController mc = MessagesController.getInstance(account);
+        int now = now();
+        boolean notifyUi = false;
+        for (Object o : list) {
+            if (!(o instanceof TLRPC.TL_contactStatus)) continue;
+            TLRPC.TL_contactStatus cs = (TLRPC.TL_contactStatus) o;
+            Tracked t = people.get(cs.user_id);
+            if (t == null || t.startedAt <= 0 || cs.status == null) continue;
+            TLRPC.UserStatus st = cs.status;
+            // the same placeholder expiries ContactsController.reloadContactsStatuses gives these, for the UI's sorting
+            if (st instanceof TLRPC.TL_userStatusRecently) st.expires = st.by_me ? -1000 : -100;
+            else if (st instanceof TLRPC.TL_userStatusLastWeek) st.expires = st.by_me ? -1001 : -101;
+            else if (st instanceof TLRPC.TL_userStatusLastMonth) st.expires = st.by_me ? -1002 : -102;
+            TLRPC.User u = mc.getUser(cs.user_id);
+            if (u != null) u.status = st;
+            boolean ch = closeAcrossGap(t, now);
+            boolean wasOpen = t.open != null;
+            // not live: an online seen here began up to a minute ago (approx), and an offline older than the
+            // open session's start is stale rather than its end
+            if (apply(t, st, now, false)) ch = true;
+            if (!wasOpen && t.open != null && st.expires > clearedExpires.get(t.uid, 0)) notifyOnline(t);
+            if (ch) {
+                save(t);
+                notifyUi = true;
+            }
+        }
+        if (notifyUi) {
+            refreshAnyEntry();
+            fireListeners();
+        }
+        org.telegram.messenger.NotificationCenter.getInstance(account).postNotificationName(org.telegram.messenger.NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_STATUS);
     }
 
     private void closeCoverage() {
