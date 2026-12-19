@@ -860,12 +860,15 @@ public final class StatusTrackController {
                 name = LocaleController.getString(R.string.NotificationHiddenName);
                 text = LocaleController.getString(R.string.StatusTrackHiddenText);
             }
+            // the online history, not the chat: opening the chat would read its unread messages
             Intent intent = new Intent(ctx, LaunchActivity.class);
-            intent.setAction("com.tmessages.openchat" + Math.random() + Integer.MAX_VALUE);
+            intent.setAction(ACTION_OPEN);
+            // extras don't make PendingIntents distinct; the data does, one per account and person
+            intent.setData(android.net.Uri.parse("dwellgram-statustrack://" + account + "/" + t.uid));
             intent.putExtra("userId", t.uid);
             intent.putExtra("currentAccount", account);
             intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            PendingIntent pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
+            PendingIntent pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)
                     .setContentTitle(name)
                     .setContentText(text)
@@ -893,6 +896,20 @@ public final class StatusTrackController {
     }
 
     /** One app-wide channel; sound and importance are the user's to change in Android's settings. */
+    /** LaunchActivity's intent action for the "is online" alert; handled by {@link #openFromIntent} */
+    public static final String ACTION_OPEN = "com.dazewell.gram.statustrack.OPEN";
+
+    /**
+     * LaunchActivity.handleIntent, main thread, after it has switched to the intent's account and passed the
+     * passcode. Opens only the online history: no chat, no read, no dialog list change.
+     */
+    public static void openFromIntent(LaunchActivity activity, Intent intent) {
+        long uid = intent.getLongExtra("userId", 0);
+        if (uid == 0) return;
+        // after handleIntent has finished building the stack, or the history would sit under the restored screens
+        AndroidUtilities.runOnUIThread(() -> activity.presentFragment(new StatusTrackActivity(uid)));
+    }
+
     static String ensureChannel(Context ctx) {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
