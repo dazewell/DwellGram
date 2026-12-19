@@ -13813,6 +13813,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             menu.addSubItem(add_to_folder, R.drawable.msg_folders, getString(R.string.FilterAddTo));
         }
         menu.addSubItem(clear_cache, R.drawable.msg_clear, getString(R.string.ClearCache));
+        com.dazewell.gram.statustrack.StatusTrackMenu.addTo(this, menu, userId); // NagramX: #status-track, people only; returns for chats
         if (userId == 0 && !ChatObject.hasAdminRights(currentChat)) {
             menu.addSubItem(report, R.drawable.msg_report, getString(R.string.ReportChat)).setColors(getThemedColor(Theme.key_text_RedRegular), getThemedColor(Theme.key_text_RedRegular));
         }

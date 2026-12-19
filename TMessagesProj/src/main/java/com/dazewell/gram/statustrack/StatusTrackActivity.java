@@ -1,0 +1,363 @@
+package com.dazewell.gram.statustrack;
+
+import static org.telegram.messenger.LocaleController.formatString;
+import static org.telegram.messenger.LocaleController.getString;
+
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.provider.Settings;
+import android.view.View;
+
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
+import org.telegram.messenger.UserObject;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.UItem;
+import org.telegram.ui.Components.UniversalAdapter;
+import org.telegram.ui.Components.UniversalFragment;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+
+/** One person's online history (#status-track): switches, today's summary, then sessions by day. */
+public class StatusTrackActivity extends UniversalFragment {
+
+    private static final int ID_TRACK = 1;
+    private static final int ID_NOTIFY = 2;
+    private static final int ID_CHANNEL = 3;
+    private static final int ID_CLEAR = 4;
+    /** a shorter unobserved stretch is noise (reconnects), not worth a row */
+    private static final int MIN_GAP_SECONDS = 120;
+
+    private final long userId;
+    /** the week card and per-day bars, kept across list rebuilds so a refresh only redraws them */
+    private StatusTrackStrips weekStrips;
+    private final android.util.SparseArray<StatusTrackStrips> dayStrips = new android.util.SparseArray<>();
+
+    private final Runnable onChange = () -> {
+        if (listView != null) listView.adapter.update(true);
+    };
+
+    public StatusTrackActivity(long userId) {
+        this.userId = userId;
+    }
+
+    private StatusTrackController controller() {
+        return StatusTrackController.getInstance(currentAccount);
+    }
+
+    @Override
+    public boolean onFragmentCreate() {
+        controller().addListener(onChange);
+        return super.onFragmentCreate();
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        controller().removeListener(onChange);
+        org.telegram.messenger.AndroidUtilities.cancelRunOnUIThread(periodic);
+        super.onFragmentDestroy();
+    }
+
+    /** time alone moves "Today", "– now" and the gap rows, so refresh while visible */
+    private final Runnable periodic = new Runnable() {
+        @Override
+        public void run() {
+            onChange.run();
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(this, 30_000);
+        }
+    };
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        org.telegram.messenger.AndroidUtilities.cancelRunOnUIThread(periodic);
+        periodic.run();
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        org.telegram.messenger.AndroidUtilities.cancelRunOnUIThread(periodic);
+    }
+
+    @Override
+    protected boolean useSimpleActionBar() {
+        return true;
+    }
+
+    @Override
+    public View createView(Context context) {
+        setHasOwnBackground(true);
+        fragmentView = super.createView(context);
+        listView.setSections();
+        listView.setSectionsDrawBackground(true);
+        return fragmentView;
+    }
+
+    @Override
+    protected RecyclerListView getListViewForSimpleGlass() {
+        return listView;
+    }
+
+    @Override
+    public boolean isSupportEdgeToEdge() {
+        return true;
+    }
+
+    @Override
+    protected CharSequence getTitle() {
+        return getString(R.string.StatusTrackHistory);
+    }
+
+    private String userName() {
+        TLRPC.User user = getMessagesController().getUser(userId);
+        return user != null ? UserObject.getUserName(user) : "";
+    }
+
+    private static boolean hidesStatus(TLRPC.User user) {
+        return user != null && user.status != null
+                && !(user.status instanceof TLRPC.TL_userStatusOnline)
+                && !(user.status instanceof TLRPC.TL_userStatusOffline);
+    }
+
+    /** a session or an unobserved stretch, for the list */
+    private static final class Row {
+        final int start;
+        final int end;
+        final boolean open;
+        final boolean approx;
+        final boolean gap;
+
+        Row(int start, int end, boolean open, boolean approx, boolean gap) {
+            this.start = start;
+            this.end = end;
+            this.open = open;
+            this.approx = approx;
+            this.gap = gap;
+        }
+    }
+
+    @Override
+    protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        StatusTrackController c = controller();
+        boolean tracking = c.isTracking(userId);
+        int now = c.getNow();
+
+        items.add(UItem.asHeader(userName()));
+        items.add(UItem.asCheck(ID_TRACK, getString(R.string.StatusTrackStart)).setChecked(tracking));
+        items.add(UItem.asCheck(ID_NOTIFY, getString(R.string.StatusTrackNotify)).setChecked(c.isNotify(userId)).setEnabled(tracking));
+        items.add(UItem.asButton(ID_CHANNEL, getString(R.string.StatusTrackNotifySettings)));
+        TLRPC.User user = getMessagesController().getUser(userId);
+        items.add(UItem.asShadow(hidesStatus(user)
+                ? formatString(R.string.StatusTrackHiddenInfo, userName())
+                : getString(R.string.StatusTrackInfo)));
+        items.add(UItem.asShadow(badgeInfo()));
+
+        ArrayList<Row> rows = new ArrayList<>();
+        for (StatusTrackController.Session s : c.getSessions(userId)) {
+            rows.add(new Row(s.start, s.end, false, (s.flags & StatusTrackController.FLAG_APPROX) != 0, false));
+        }
+        StatusTrackController.Session open = c.getOpen(userId);
+        if (open != null) {
+            rows.add(new Row(open.start, Math.max(open.start, now), true, (open.flags & StatusTrackController.FLAG_APPROX) != 0, false));
+        }
+        // unobserved time goes on the bars only, as a list row it is clutter. In the background Android
+        // wakes the connection for a few seconds every few minutes; those blips are not real
+        // observation, so they are folded into the surrounding gap instead of splitting it.
+        ArrayList<Row> gaps = new ArrayList<>();
+        int startedAt = c.getStartedAt(userId);
+        if (tracking && startedAt > 0) {
+            int from = startedAt;
+            for (int[] cov : c.getCoverage()) {
+                if (cov[1] <= from || cov[1] - cov[0] < MIN_GAP_SECONDS) continue;
+                if (cov[0] - from >= MIN_GAP_SECONDS) gaps.add(new Row(from, cov[0], false, false, true));
+                from = Math.max(from, cov[1]);
+            }
+            if (now - from >= MIN_GAP_SECONDS) gaps.add(new Row(from, now, false, false, true));
+        }
+        Collections.sort(rows, (a, b) -> Integer.compare(b.start, a.start));
+
+        // today's summary, sessions clipped to today
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(now * 1000L);
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        int todayStart = (int) (cal.getTimeInMillis() / 1000);
+        int total = 0, count = 0;
+        for (Row r : rows) {
+            if (r.gap || r.end <= todayStart) continue;
+            total += r.end - Math.max(r.start, todayStart);
+            count++;
+        }
+        items.add(UItem.asHeader(getString(R.string.StatusTrackToday)));
+        items.add(UItem.asButton(0, getString(R.string.StatusTrackTimeOnline), duration(total)));
+        items.add(UItem.asButton(0, getString(R.string.StatusTrackSessions), Integer.toString(count)));
+        items.add(UItem.asButton(0, getString(R.string.StatusTrackAverage), count > 0 ? duration(total / count) : "—"));
+        items.add(UItem.asShadow(null));
+
+        ArrayList<int[]> segs = new ArrayList<>(rows.size());
+        for (Row r : gaps) segs.add(new int[]{r.start, r.end, StatusTrackStrips.KIND_GAP});
+        for (Row r : rows) {
+            segs.add(new int[]{r.start, r.end, r.approx ? StatusTrackStrips.KIND_APPROX : StatusTrackStrips.KIND_EXACT});
+        }
+        int[] week = new int[7];
+        int[] weekEnds = new int[7];
+        int d = todayStart;
+        for (int i = 0; i < 7; i++) {
+            week[i] = d;
+            weekEnds[i] = i == 0 ? nextDay(d) : week[i - 1];
+            d = dayStart(d - 3600);
+        }
+        if (weekStrips == null) weekStrips = new StatusTrackStrips(getContext(), getResourceProvider());
+        weekStrips.set(week, weekEnds, true, segs, now);
+        items.add(UItem.asHeader(getString(R.string.StatusTrackWeek)));
+        items.add(UItem.asCustom(weekStrips));
+        items.add(UItem.asShadow(getString(R.string.StatusTrackBarsInfo)));
+
+        boolean anySession = false;
+        int day = Integer.MIN_VALUE;
+        for (Row r : rows) {
+            int rowDay = dayStart(r.start);
+            if (rowDay != day) {
+                if (day != Integer.MIN_VALUE) items.add(UItem.asShadow(null));
+                day = rowDay;
+                items.add(UItem.asHeader(dayLabel(rowDay, todayStart)));
+                StatusTrackStrips strip = dayStrips.get(rowDay);
+                if (strip == null) {
+                    strip = new StatusTrackStrips(getContext(), getResourceProvider());
+                    dayStrips.put(rowDay, strip);
+                }
+                strip.set(new int[]{rowDay}, new int[]{nextDay(rowDay)}, false, segs, now);
+                items.add(UItem.asCustom(strip));
+            }
+            anySession = true;
+            if (!r.open && r.end - r.start < 60) {
+                // a status seen once, with no length to speak of
+                items.add(UItem.asButton(0, time(r.start), getString(R.string.StatusTrackSeenOnline)));
+            } else {
+                String range = time(r.start) + " – " + (r.open ? getString(R.string.StatusTrackNow) : time(r.end));
+                String value = duration(r.end - r.start);
+                if (r.approx) value = getString(R.string.StatusTrackApprox) + " " + value;
+                items.add(UItem.asButton(0, range, value));
+            }
+        }
+        if (day != Integer.MIN_VALUE) items.add(UItem.asShadow(anySession ? null : getString(R.string.StatusTrackEmpty)));
+        else items.add(UItem.asShadow(getString(R.string.StatusTrackEmpty)));
+
+        if (c.hasEntry(userId) && (!c.getSessions(userId).isEmpty() || open != null)) {
+            items.add(UItem.asButton(ID_CLEAR, getString(R.string.StatusTrackClear)).red());
+            items.add(UItem.asShadow(null));
+        }
+    }
+
+    /** the explanation with the badge's eye inline, tinted like the badge */
+    private CharSequence badgeInfo() {
+        String text = getString(R.string.StatusTrackBadgeInfo);
+        int at = text.indexOf("%1$s");
+        if (at < 0) return text;
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(text);
+        org.telegram.ui.Components.ColoredImageSpan eye = new org.telegram.ui.Components.ColoredImageSpan(R.drawable.msg_views);
+        int w = org.telegram.messenger.AndroidUtilities.dp(14);
+        eye.setSize(w);
+        // setSize squares the bounds; keep the eye's 17x12 proportions, centred in that square
+        int h = w * eye.drawable.getIntrinsicHeight() / Math.max(1, eye.drawable.getIntrinsicWidth());
+        eye.drawable.setBounds(0, (w - h) / 2, w, (w - h) / 2 + h);
+        eye.setOverrideColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chats_unreadCounter, getResourceProvider()));
+        b.replace(at, at + 4, "e");
+        b.setSpan(eye, at, at + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return b;
+    }
+
+    private static int dayStart(int t) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(t * 1000L);
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        return (int) (cal.getTimeInMillis() / 1000);
+    }
+
+    /** the next local midnight; 25 hours on always lands in the next day, DST or not */
+    private static int nextDay(int day) {
+        return dayStart(day + 25 * 3600);
+    }
+
+    private static String dayLabel(int day, int today) {
+        if (day == today) return getString(R.string.StatusTrackToday);
+        if (day == dayStart(today - 3600)) return getString(R.string.Yesterday);
+        return LocaleController.getInstance().getFormatterDayMonth().format(day * 1000L);
+    }
+
+    private static String time(int t) {
+        return LocaleController.getInstance().getFormatterDay().format(t * 1000L);
+    }
+
+    static String duration(int seconds) {
+        int minutes = Math.max(0, seconds) / 60;
+        if (minutes < 1) return getString(R.string.StatusTrackLessMinute);
+        if (minutes < 60) return formatString(R.string.StatusTrackMinutes, minutes);
+        return formatString(R.string.StatusTrackHours, minutes / 60, minutes % 60);
+    }
+
+    @Override
+    protected void onClick(UItem item, View view, int position, float x, float y) {
+        StatusTrackController c = controller();
+        switch (item.id) {
+            case ID_TRACK:
+                c.setTracking(userId, !c.isTracking(userId));
+                break;
+            case ID_NOTIFY:
+                if (!c.isTracking(userId)) return;
+                c.setNotify(userId, !c.isNotify(userId));
+                break;
+            case ID_CHANNEL:
+                openChannelSettings();
+                return;
+            case ID_CLEAR:
+                confirmClear();
+                return;
+            default:
+                return;
+        }
+        listView.adapter.update(true);
+    }
+
+    private void openChannelSettings() {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        try {
+            Intent intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, ctx.getPackageName());
+            intent.putExtra(Settings.EXTRA_CHANNEL_ID, StatusTrackController.ensureChannel(ctx));
+            ctx.startActivity(intent);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private void confirmClear() {
+        if (getParentActivity() == null) return;
+        AlertDialog dialog = new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle(getString(R.string.StatusTrackClear))
+                .setMessage(formatString(R.string.StatusTrackClearConfirm, userName()))
+                .setPositiveButton(getString(R.string.Delete), (d, which) -> controller().clearHistory(userId))
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .makeRed(DialogInterface.BUTTON_POSITIVE)
+                .create();
+        showDialog(dialog);
+    }
+
+    @Override
+    protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+        return false;
+    }
+}

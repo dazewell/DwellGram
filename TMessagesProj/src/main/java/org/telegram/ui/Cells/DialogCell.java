@@ -5275,6 +5275,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     public boolean drawAvatarOverlays(Canvas canvas) {
         boolean needInvalidate = false, stars = false;
+        com.dazewell.gram.statustrack.StatusTrackBadge.draw(canvas, currentAccount, user, LocaleController.isRTL ? storyParams.originalAvatarRect.right - dp(6) : storyParams.originalAvatarRect.left + dp(6), storyParams.originalAvatarRect.top + dp(8), 1f - rightFragmentOpenedProgress, resourcesProvider); // NagramX: #status-track eye, top corner opposite the online dot, which nothing else uses
         if (chat != null && (chat.flags2 & 2048) != 0) {
             stars = true;
             float bottom =  avatarImage.getImageY2();
