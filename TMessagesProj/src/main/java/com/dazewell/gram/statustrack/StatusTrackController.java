@@ -34,8 +34,8 @@ import java.util.Map;
  * user, and the client's own onlinePrivacy guess for people who hide their last seen). It never sends a
  * request, so the user's own online state and Ghost Mode are untouched.
  *
- * Threading: every field below except {@link #any} and {@link #lastTickMs} is read and written on the
- * main thread only. The constructor runs under the class lock before the instance is published, which
+ * Threading: every field below except {@link #any}, {@link #dead} and {@link #lastTickMs} is read and
+ * written on the main thread only. The constructor runs under the class lock before the instance is published, which
  * may happen on the stage queue (first timer tick); nothing mutates it before that publication.
  * {@link #onTimerTick()} runs on the stage queue and only reads {@link #any} and its own throttle field
  * before posting to the main thread. Prefs writes use apply().
@@ -134,8 +134,8 @@ public final class StatusTrackController {
     private final ArrayList<Runnable> listeners = new ArrayList<>();
     private volatile boolean any;
     private volatile boolean dead;
-    /** stage queue only */
-    private long lastTickMs;
+    /** the tick throttle; written on the stage queue, reset from the main thread when tracking starts (a lost race only delays one tick) */
+    private volatile long lastTickMs;
 
     private static String prefsName(int account) {
         return "statustrack_" + account;
@@ -363,7 +363,9 @@ public final class StatusTrackController {
                 TLRPC.User u = mc.getUser(t.uid);
                 if (u != null && u.status != null) ch = apply(t, u.status, now, false);
                 Integer seen = mc.onlinePrivacy.get(t.uid);
-                if (seen != null && seen > now - PRIVACY_WINDOW - EXPIRE_GRACE) {
+                // an entry from before the last session ended (typing just before going offline) is not a new session
+                int lastEnd = t.sessions.isEmpty() ? 0 : t.sessions.get(t.sessions.size() - 1).end;
+                if (seen != null && seen > now - PRIVACY_WINDOW - EXPIRE_GRACE && (t.open != null || seen > lastEnd)) {
                     int until = seen + PRIVACY_WINDOW;
                     if (t.open == null) {
                         t.open = new Session(Math.min(seen, now), until, FLAG_APPROX | FLAG_PRIVACY);
@@ -383,6 +385,8 @@ public final class StatusTrackController {
                 save(t);
                 notifyUi = true;
             }
+            // the history screen shows the open session's length up to now
+            if (t.open != null) notifyUi = true;
         }
         if (notifyUi) fireListeners();
     }
