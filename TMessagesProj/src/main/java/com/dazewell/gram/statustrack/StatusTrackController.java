@@ -60,7 +60,8 @@ public final class StatusTrackController {
     private static final String CHANNEL_ID = "nax_status_track";
     private static final int NOTIFICATION_ID = 0x53540001;
 
-    private static final StatusTrackController[] instances = new StatusTrackController[UserConfig.MAX_ACCOUNT_COUNT];
+    /** atomic elements: peek() and the getInstance fast path read without the lock, so publication must be safe */
+    private static final java.util.concurrent.atomic.AtomicReferenceArray<StatusTrackController> instances = new java.util.concurrent.atomic.AtomicReferenceArray<>(UserConfig.MAX_ACCOUNT_COUNT);
     /** under the class lock: updates that came while the slot was still loading, replayed in order on the main thread */
     private static final ArrayList<Object[]>[] pending = new ArrayList[UserConfig.MAX_ACCOUNT_COUNT];
     private static final int PENDING_MAX = 256;
@@ -70,11 +71,11 @@ public final class StatusTrackController {
 
     public static StatusTrackController getInstance(int account) {
         while (true) {
-            StatusTrackController c = instances[account];
+            StatusTrackController c = instances.get(account);
             if (c != null) return c;
             int gen;
             synchronized (StatusTrackController.class) {
-                c = instances[account];
+                c = instances.get(account);
                 if (c != null) return c;
                 gen = generation[account];
             }
@@ -83,10 +84,14 @@ public final class StatusTrackController {
             StatusTrackController built = new StatusTrackController(account);
             synchronized (StatusTrackController.class) {
                 if (generation[account] != gen) continue; // a logout cleared the slot during the load
-                if (instances[account] != null) return instances[account];
+                StatusTrackController won = instances.get(account);
+                if (won != null) return won;
                 if (built.loadEdit != null) built.loadEdit.apply();
                 built.loadEdit = null;
-                instances[account] = built;
+                // only the winning load cancels, or a losing one could cancel an alert the winner just posted
+                for (int i = 0; i < built.loadCancels.size(); i++) built.cancelNotification(built.loadCancels.get(i));
+                built.loadCancels.clear();
+                instances.set(account, built);
                 if (pending[account] != null) AndroidUtilities.runOnUIThread(built::replayPending);
                 return built;
             }
@@ -96,7 +101,7 @@ public final class StatusTrackController {
     private void replayPending() {
         ArrayList<Object[]> list;
         synchronized (StatusTrackController.class) {
-            if (instances[account] != this) return;
+            if (instances.get(account) != this) return;
             list = pending[account];
             pending[account] = null;
         }
@@ -106,7 +111,7 @@ public final class StatusTrackController {
 
     /** The instance if it exists; never builds one (that reads the prefs file), so draw and update paths stay cheap. */
     public static StatusTrackController peek(int account) {
-        return instances[account];
+        return instances.get(account);
     }
 
     /**
@@ -118,7 +123,7 @@ public final class StatusTrackController {
         if (status == null) return;
         StatusTrackController c;
         synchronized (StatusTrackController.class) {
-            c = instances[account];
+            c = instances.get(account);
             if (c == null || pending[account] != null) {
                 ArrayList<Object[]> list = pending[account];
                 if (list == null) pending[account] = list = new ArrayList<>();
@@ -133,12 +138,12 @@ public final class StatusTrackController {
     /** Called from MessagesController.performLogout so a reused account slot doesn't inherit the tracked people. */
     public static void clearAccountState(int account) {
         synchronized (StatusTrackController.class) {
-            StatusTrackController c = instances[account];
+            StatusTrackController c = instances.get(account);
             if (c != null) {
                 c.any = false;
                 c.dead = true;
             }
-            instances[account] = null;
+            instances.set(account, null);
             pending[account] = null;
             generation[account]++;
             // still under the lock: a timer tick's getInstance must not rebuild the slot from the old prefs
@@ -188,6 +193,8 @@ public final class StatusTrackController {
     private final SharedPreferences prefs;
     /** load()'s cleanup, written only once this instance is published, so a discarded load can't resurrect a logged-out store */
     private SharedPreferences.Editor loadEdit;
+    /** load()'s notification cancels, likewise run only on publish */
+    private final java.util.ArrayList<Long> loadCancels = new java.util.ArrayList<>();
     private final LongSparseArray<Tracked> people = new LongSparseArray<>();
     /** in memory only, kept even when the person's entry goes: a typing guess from before Clear history is not a new session */
     private final LongSparseArray<Integer> clearedAt = new LongSparseArray<>();
@@ -276,7 +283,7 @@ public final class StatusTrackController {
             for (int i = people.size() - 1; i >= 0; i--) {
                 Tracked t = people.valueAt(i);
                 if (t.open != null) {
-                    cancelNotification(t.uid);
+                    loadCancels.add(t.uid);
                     // nobody watched after the process died; end it where observation ended
                     int end = seenUntil > 0 ? Math.min(t.open.end, seenUntil) : t.open.end;
                     t.open.end = Math.max(t.open.start, end);
