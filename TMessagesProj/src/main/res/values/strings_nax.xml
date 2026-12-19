@@ -1115,6 +1115,7 @@
     <string name="StatusTrackInfo">Sessions are recorded only while DwellGram is connected. Nothing is sent, so your own status and Ghost Mode stay as they are.</string>
     <string name="StatusTrackHiddenInfo">%1$s hides their last seen, so sessions are estimated from their messages and typing and marked approx.</string>
     <string name="StatusTrackToday">Today</string>
+    <string name="StatusTrackWeek">Last 7 days</string>
     <string name="StatusTrackTimeOnline">Time online</string>
     <string name="StatusTrackSessions">Sessions</string>
     <string name="StatusTrackAverage">Average session</string>

@@ -35,6 +35,10 @@ public class StatusTrackActivity extends UniversalFragment {
     private static final int MIN_GAP_SECONDS = 120;
 
     private final long userId;
+    /** the week card and per-day bars, kept across list rebuilds so a refresh only redraws them */
+    private StatusTrackStrips weekStrips;
+    private final android.util.SparseArray<StatusTrackStrips> dayStrips = new android.util.SparseArray<>();
+
     private final Runnable onChange = () -> {
         if (listView != null) listView.adapter.update(true);
     };
@@ -195,6 +199,24 @@ public class StatusTrackActivity extends UniversalFragment {
         items.add(UItem.asButton(0, getString(R.string.StatusTrackAverage), count > 0 ? duration(total / count) : "—"));
         items.add(UItem.asShadow(null));
 
+        ArrayList<int[]> segs = new ArrayList<>(rows.size());
+        for (Row r : rows) {
+            segs.add(new int[]{r.start, r.end, r.gap ? StatusTrackStrips.KIND_GAP : r.approx ? StatusTrackStrips.KIND_APPROX : StatusTrackStrips.KIND_EXACT});
+        }
+        int[] week = new int[7];
+        int[] weekEnds = new int[7];
+        int d = todayStart;
+        for (int i = 0; i < 7; i++) {
+            week[i] = d;
+            weekEnds[i] = i == 0 ? nextDay(d) : week[i - 1];
+            d = dayStart(d - 3600);
+        }
+        if (weekStrips == null) weekStrips = new StatusTrackStrips(getContext(), getResourceProvider());
+        weekStrips.set(week, weekEnds, true, segs, now);
+        items.add(UItem.asHeader(getString(R.string.StatusTrackWeek)));
+        items.add(UItem.asCustom(weekStrips));
+        items.add(UItem.asShadow(null));
+
         boolean anySession = false;
         int day = Integer.MIN_VALUE;
         for (Row r : rows) {
@@ -203,6 +225,13 @@ public class StatusTrackActivity extends UniversalFragment {
                 if (day != Integer.MIN_VALUE) items.add(UItem.asShadow(null));
                 day = rowDay;
                 items.add(UItem.asHeader(dayLabel(rowDay, todayStart)));
+                StatusTrackStrips strip = dayStrips.get(rowDay);
+                if (strip == null) {
+                    strip = new StatusTrackStrips(getContext(), getResourceProvider());
+                    dayStrips.put(rowDay, strip);
+                }
+                strip.set(new int[]{rowDay}, new int[]{nextDay(rowDay)}, false, segs, now);
+                items.add(UItem.asCustom(strip));
             }
             if (r.gap) {
                 items.add(UItem.asButton(0, getString(R.string.StatusTrackNotTracked), time(r.start) + " – " + time(r.end)));
@@ -245,6 +274,11 @@ public class StatusTrackActivity extends UniversalFragment {
         cal.set(Calendar.SECOND, 0);
         cal.set(Calendar.MILLISECOND, 0);
         return (int) (cal.getTimeInMillis() / 1000);
+    }
+
+    /** the next local midnight; 25 hours on always lands in the next day, DST or not */
+    private static int nextDay(int day) {
+        return dayStart(day + 25 * 3600);
     }
 
     private static String dayLabel(int day, int today) {
