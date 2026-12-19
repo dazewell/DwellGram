@@ -329,6 +329,8 @@ public class StatusTrackActivity extends UniversalFragment {
             case ID_ACTIVE:
                 if (StatusTrackController.isActiveForced()) return;
                 xyz.nextalone.nagram.NaConfig.INSTANCE.getStatusTrackActive().toggleConfigBool();
+                // now rather than at the next tick, so switching it off lets the connection sleep at once
+                c.syncBackground();
                 break;
             case ID_CHANNEL:
                 openChannelSettings();
