@@ -30,7 +30,10 @@ public final class StatusTrackMenu {
                 || MessagesController.isSupportUser(user) || userId == UserConfig.getInstance(account).getClientUserId()) {
             return;
         }
-        StatusTrackController c = StatusTrackController.getInstance(account);
+        // built by the stage-queue timer within a second of startup; only a profile opened before that
+        // pays the one small prefs read here
+        StatusTrackController built = StatusTrackController.peek(account);
+        StatusTrackController c = built != null ? built : StatusTrackController.getInstance(account);
         // the item does what its label says, even if the history was cleared since the menu was built
         final boolean[] showsHistory = {c.hasEntry(userId)};
         ActionBarMenuSubItem item = menu.addSubItem(MENU_ID, R.drawable.msg_online,

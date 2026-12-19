@@ -61,6 +61,9 @@ public final class StatusTrackController {
     private static final int NOTIFICATION_ID = 0x53540001;
 
     private static final StatusTrackController[] instances = new StatusTrackController[UserConfig.MAX_ACCOUNT_COUNT];
+    /** under the class lock: updates that came while the slot was still loading, replayed in order on the main thread */
+    private static final ArrayList<Object[]>[] pending = new ArrayList[UserConfig.MAX_ACCOUNT_COUNT];
+    private static final int PENDING_MAX = 256;
     private static final String KEY_OWNER = "owner";
 
     public static StatusTrackController getInstance(int account) {
@@ -70,10 +73,25 @@ public final class StatusTrackController {
                 c = instances[account];
                 if (c == null) {
                     instances[account] = c = new StatusTrackController(account);
+                    if (pending[account] != null) {
+                        StatusTrackController built = c;
+                        AndroidUtilities.runOnUIThread(() -> built.replayPending());
+                    }
                 }
             }
         }
         return c;
+    }
+
+    private void replayPending() {
+        ArrayList<Object[]> list;
+        synchronized (StatusTrackController.class) {
+            if (instances[account] != this) return;
+            list = pending[account];
+            pending[account] = null;
+        }
+        if (list == null) return;
+        for (Object[] u : list) onStatus((Long) u[0], (TLRPC.UserStatus) u[1]);
     }
 
     /** The instance if it exists; never builds one (that reads the prefs file), so draw and update paths stay cheap. */
@@ -82,12 +100,24 @@ public final class StatusTrackController {
     }
 
     /**
-     * MessagesController, main thread, for every TL_updateUserStatus. Only an already-built tracker
-     * listens: the stage-queue timer builds it within a second of startup, off the main thread.
+     * MessagesController, main thread, for every TL_updateUserStatus. The stage-queue timer builds the
+     * tracker within a second of startup, off the main thread; an update before then (or before the
+     * replay of earlier ones has run, so the order holds) is queued for it rather than lost.
      */
     public static void onStatusUpdate(int account, long uid, TLRPC.UserStatus status) {
-        StatusTrackController c = instances[account];
-        if (c != null) c.onStatus(uid, status);
+        if (status == null) return;
+        StatusTrackController c;
+        synchronized (StatusTrackController.class) {
+            c = instances[account];
+            if (c == null || pending[account] != null) {
+                ArrayList<Object[]> list = pending[account];
+                if (list == null) pending[account] = list = new ArrayList<>();
+                if (list.size() >= PENDING_MAX) list.remove(0);
+                list.add(new Object[]{uid, status});
+                return;
+            }
+        }
+        c.onStatus(uid, status);
     }
 
     /** Called from MessagesController.performLogout so a reused account slot doesn't inherit the tracked people. */
@@ -99,6 +129,7 @@ public final class StatusTrackController {
                 c.dead = true;
             }
             instances[account] = null;
+            pending[account] = null;
             // still under the lock: a timer tick's getInstance must not rebuild the slot from the old prefs
             try {
                 SharedPreferences p = ApplicationLoader.applicationContext.getSharedPreferences(prefsName(account), Context.MODE_PRIVATE);
@@ -147,6 +178,8 @@ public final class StatusTrackController {
     private final LongSparseArray<Tracked> people = new LongSparseArray<>();
     /** in memory only, kept even when the person's entry goes: a typing guess from before Clear history is not a new session */
     private final LongSparseArray<Integer> clearedAt = new LongSparseArray<>();
+    /** in memory only: the expiry of the online status cached at Clear history, so the next tick doesn't alert on it again */
+    private final LongSparseArray<Integer> clearedExpires = new LongSparseArray<>();
     /** closed observed intervals, pairs of start/end, oldest first */
     private final ArrayList<int[]> coverage = new ArrayList<>();
     private int covStart;
@@ -154,7 +187,7 @@ public final class StatusTrackController {
     private int covWritten;
     private final ArrayList<Runnable> listeners = new ArrayList<>();
     private volatile boolean any;
-    /** anyone kept, tracked or not, so retention still runs with nobody tracked */
+    /** anything kept (a person, tracked or not, or coverage), so retention still runs with nobody tracked */
     private volatile boolean anyEntry;
     /** retention throttle; a race between the stage queue and main thread only runs one extra prune */
     private volatile long lastPruneMs;
@@ -251,7 +284,11 @@ public final class StatusTrackController {
             FileLog.e(e);
         }
         any = hasTracking();
-        anyEntry = people.size() > 0;
+        refreshAnyEntry();
+    }
+
+    private void refreshAnyEntry() {
+        anyEntry = people.size() > 0 || !coverage.isEmpty();
     }
 
     private int lastCoverageEnd() {
@@ -429,7 +466,7 @@ public final class StatusTrackController {
             if (ed == null) ed = prefs.edit();
             ed.putString("cov", cov);
             ed.apply();
-            anyEntry = people.size() > 0;
+            refreshAnyEntry();
             fireListeners();
         }
     }
@@ -493,7 +530,11 @@ public final class StatusTrackController {
                 // statuses that arrived inside User objects (getStatuses, getDifference, full user) or
                 // during a gap are never replayed as updates; the in-memory user has them
                 TLRPC.User u = mc.getUser(t.uid);
-                if (u != null && u.status != null) ch = apply(t, u.status, now, continuous && now - t.startedAt > GAP_SECONDS);
+                if (u != null && u.status != null) {
+                    // the online status already cached at Clear history is not a new transition
+                    boolean fresh = !(u.status instanceof TLRPC.TL_userStatusOnline) || u.status.expires > clearedExpires.get(t.uid, 0);
+                    ch = apply(t, u.status, now, fresh && continuous && now - t.startedAt > GAP_SECONDS);
+                }
                 Integer seen = mc.onlinePrivacy.get(t.uid);
                 // an entry from before the last session ended (typing just before going offline) is not a new session
                 // nor is one from before tracking started
@@ -595,7 +636,7 @@ public final class StatusTrackController {
 
     private void changed(Tracked t) {
         save(t);
-        anyEntry = people.size() > 0;
+        refreshAnyEntry();
         fireListeners();
     }
 
@@ -733,10 +774,12 @@ public final class StatusTrackController {
         t.sessions.clear();
         t.open = null;
         clearedAt.put(uid, now());
+        TLRPC.User u = MessagesController.getInstance(account).getUser(uid);
+        if (u != null && u.status instanceof TLRPC.TL_userStatusOnline) clearedExpires.put(uid, u.status.expires);
         cancelNotification(uid);
         if (t.startedAt <= 0) {
             people.remove(uid);
-            anyEntry = people.size() > 0;
+            refreshAnyEntry();
             if (!dead) {
                 SharedPreferences.Editor ed = prefs.edit();
                 removePerson(ed, uid);

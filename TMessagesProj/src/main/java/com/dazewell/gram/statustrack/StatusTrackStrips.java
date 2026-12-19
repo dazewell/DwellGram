@@ -102,18 +102,15 @@ public class StatusTrackStrips extends View {
                 if (s[2] == KIND_GAP) paint.setColor(Theme.multAlpha(grey, .35f));
                 else if (s[2] == KIND_APPROX) paint.setColor(Theme.multAlpha(accent, .45f));
                 else paint.setColor(accent);
-                float x1 = left + width * clockFraction(a, end), x2 = left + width * clockFraction(b, end);
-                // at least a sliver, so a one-minute session is still visible; widened inward, before mirroring
-                if (x2 - x1 < dp(1.5f)) {
-                    x2 = Math.min(right, x1 + dp(1.5f));
-                    x1 = x2 - dp(1.5f);
+                // a span across a clock change is drawn as two pieces: after a fall-back the wall clock
+                // runs backwards, so one piece would come out reversed (and shrink to a sliver)
+                int cut = clockChange(a, b);
+                if (cut > a && cut < b) {
+                    drawPiece(canvas, a, cut, end, left, right, width, y, rtl);
+                    drawPiece(canvas, cut, b, end, left, right, width, y, rtl);
+                } else {
+                    drawPiece(canvas, a, b, end, left, right, width, y, rtl);
                 }
-                if (rtl) {
-                    float t1 = right - (x2 - left), t2 = right - (x1 - left);
-                    x1 = t1;
-                    x2 = t2;
-                }
-                canvas.drawRect(x1, y, x2, y + dp(ROW_DP), paint);
             }
             // the rest of today has not happened yet
             if (now > day && now < end) {
@@ -136,6 +133,35 @@ public class StatusTrackStrips extends View {
             float tx = Math.max(dp(4), Math.min(getMeasuredWidth() - dp(4) - tw, x - tw / 2f));
             canvas.drawText(marks[i], tx, y, text);
         }
+    }
+
+    private void drawPiece(Canvas canvas, int a, int b, int end, float left, float right, float width, float y, boolean rtl) {
+        float x1 = left + width * clockFraction(a, end), x2 = left + width * clockFraction(b, end);
+        // at least a sliver, so a one-minute session is still visible; widened inward, before mirroring
+        if (x2 - x1 < dp(1.5f)) {
+            x2 = Math.min(right, x1 + dp(1.5f));
+            x1 = x2 - dp(1.5f);
+        }
+        if (rtl) {
+            float t1 = right - (x2 - left), t2 = right - (x1 - left);
+            x1 = t1;
+            x2 = t2;
+        }
+        canvas.drawRect(x1, y, x2, y + dp(ROW_DP), paint);
+    }
+
+    /** The first second on the new offset if the zone's offset changes between a and b, else 0. */
+    private static int clockChange(int a, int b) {
+        java.util.TimeZone tz = java.util.TimeZone.getDefault();
+        int before = tz.getOffset(a * 1000L);
+        if (tz.getOffset(b * 1000L) == before) return 0;
+        // a bar spans at most a day, which holds at most one change
+        int lo = a, hi = b;
+        while (hi - lo > 1) {
+            int mid = lo + (hi - lo) / 2;
+            if (tz.getOffset(mid * 1000L) == before) lo = mid; else hi = mid;
+        }
+        return hi;
     }
 
     private final java.util.Calendar cal = java.util.Calendar.getInstance();
