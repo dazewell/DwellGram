@@ -167,15 +167,19 @@ public class StatusTrackActivity extends UniversalFragment {
         if (open != null) {
             rows.add(new Row(open.start, Math.max(open.start, now), true, (open.flags & StatusTrackController.FLAG_APPROX) != 0, false));
         }
+        // unobserved time goes on the bars only, as a list row it is clutter. In the background Android
+        // wakes the connection for a few seconds every few minutes; those blips are not real
+        // observation, so they are folded into the surrounding gap instead of splitting it.
+        ArrayList<Row> gaps = new ArrayList<>();
         int startedAt = c.getStartedAt(userId);
         if (tracking && startedAt > 0) {
             int from = startedAt;
             for (int[] cov : c.getCoverage()) {
-                if (cov[1] <= from) continue;
-                if (cov[0] - from >= MIN_GAP_SECONDS) rows.add(new Row(from, cov[0], false, false, true));
+                if (cov[1] <= from || cov[1] - cov[0] < MIN_GAP_SECONDS) continue;
+                if (cov[0] - from >= MIN_GAP_SECONDS) gaps.add(new Row(from, cov[0], false, false, true));
                 from = Math.max(from, cov[1]);
             }
-            if (now - from >= MIN_GAP_SECONDS) rows.add(new Row(from, now, false, false, true));
+            if (now - from >= MIN_GAP_SECONDS) gaps.add(new Row(from, now, false, false, true));
         }
         Collections.sort(rows, (a, b) -> Integer.compare(b.start, a.start));
 
@@ -200,8 +204,9 @@ public class StatusTrackActivity extends UniversalFragment {
         items.add(UItem.asShadow(null));
 
         ArrayList<int[]> segs = new ArrayList<>(rows.size());
+        for (Row r : gaps) segs.add(new int[]{r.start, r.end, StatusTrackStrips.KIND_GAP});
         for (Row r : rows) {
-            segs.add(new int[]{r.start, r.end, r.gap ? StatusTrackStrips.KIND_GAP : r.approx ? StatusTrackStrips.KIND_APPROX : StatusTrackStrips.KIND_EXACT});
+            segs.add(new int[]{r.start, r.end, r.approx ? StatusTrackStrips.KIND_APPROX : StatusTrackStrips.KIND_EXACT});
         }
         int[] week = new int[7];
         int[] weekEnds = new int[7];
@@ -215,7 +220,7 @@ public class StatusTrackActivity extends UniversalFragment {
         weekStrips.set(week, weekEnds, true, segs, now);
         items.add(UItem.asHeader(getString(R.string.StatusTrackWeek)));
         items.add(UItem.asCustom(weekStrips));
-        items.add(UItem.asShadow(null));
+        items.add(UItem.asShadow(getString(R.string.StatusTrackBarsInfo)));
 
         boolean anySession = false;
         int day = Integer.MIN_VALUE;
@@ -233,10 +238,11 @@ public class StatusTrackActivity extends UniversalFragment {
                 strip.set(new int[]{rowDay}, new int[]{nextDay(rowDay)}, false, segs, now);
                 items.add(UItem.asCustom(strip));
             }
-            if (r.gap) {
-                items.add(UItem.asButton(0, getString(R.string.StatusTrackNotTracked), time(r.start) + " – " + time(r.end)));
+            anySession = true;
+            if (!r.open && r.end - r.start < 60) {
+                // a status seen once, with no length to speak of
+                items.add(UItem.asButton(0, time(r.start), getString(R.string.StatusTrackSeenOnline)));
             } else {
-                anySession = true;
                 String range = time(r.start) + " – " + (r.open ? getString(R.string.StatusTrackNow) : time(r.end));
                 String value = duration(r.end - r.start);
                 if (r.approx) value = getString(R.string.StatusTrackApprox) + " " + value;

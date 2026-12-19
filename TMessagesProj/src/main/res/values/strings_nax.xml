@@ -1121,7 +1121,8 @@
     <string name="StatusTrackAverage">Average session</string>
     <string name="StatusTrackNow">now</string>
     <string name="StatusTrackApprox">approx.</string>
-    <string name="StatusTrackNotTracked">Not tracked</string>
+    <string name="StatusTrackBarsInfo">The filled part is online time and the lighter part is approximate. Grey is time DwellGram wasn\'t connected, so nothing could be seen.</string>
+    <string name="StatusTrackSeenOnline">seen online</string>
     <string name="StatusTrackEmpty">No sessions yet.</string>
     <string name="StatusTrackClear">Clear history</string>
     <string name="StatusTrackClearConfirm">Delete the online history recorded for %1$s?</string>
