@@ -31,9 +31,9 @@ import java.util.Map;
  * Records when a tracked person is online, per account (#status-track).
  *
  * It reads statuses Telegram already delivers (updateUserStatus, the in-memory user, and the client's own
- * onlinePrivacy guess for people who hide their last seen), and while Ghost Mode withholds online packets
- * and a tracked person is a contact it also asks contacts.getStatuses once a minute: a session that never
- * sets itself online gets no status pushes. That is a read; nothing here ever sends
+ * onlinePrivacy guess for people who hide their last seen), and with active tracking (forced on while Ghost
+ * Mode withholds online packets) and a tracked contact it also asks contacts.getStatuses once a minute: a
+ * session that never sets itself online gets no status pushes. That is a read; nothing here ever sends
  * account.updateStatus, so the user's own online state and Ghost Mode are untouched.
  *
  * Threading: every field below except {@link #any}, {@link #dead} and {@link #lastTickMs} is read and
@@ -597,11 +597,21 @@ public final class StatusTrackController {
         if (notifyUi) fireListeners();
     }
 
-    /** Main thread. Ghost Mode on and contacts only: getStatuses returns nothing for anyone else. */
+    /**
+     * Active tracking, for every tracked person on every account. Forced on by the same test AyuGhostUtils
+     * uses to withhold online packets, which is what stops the pushes.
+     */
+    static boolean isActive() {
+        return isActiveForced() || xyz.nextalone.nagram.NaConfig.INSTANCE.getStatusTrackActive().Bool();
+    }
+
+    static boolean isActiveForced() {
+        return !tw.nekomimi.nekogram.NekoConfig.sendOnlinePackets.Bool() || com.dazewell.gram.ghosthold.GhostHoldController.isGhostOffPending();
+    }
+
+    /** Main thread. Contacts only: getStatuses returns nothing for anyone else. */
     private void maybePoll(MessagesController mc) {
-        // the same test AyuGhostUtils uses to withhold online packets, which is what stops the pushes; with
-        // packets going out they arrive and a poll adds nothing
-        if (tw.nekomimi.nekogram.NekoConfig.sendOnlinePackets.Bool() && !com.dazewell.gram.ghosthold.GhostHoldController.isGhostOffPending()) return;
+        if (!isActive()) return;
         long ms = android.os.SystemClock.elapsedRealtime();
         if (lastPollMs != 0 && ms - lastPollMs < POLL_MS) return;
         boolean contact = false;

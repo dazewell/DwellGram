@@ -1112,7 +1112,11 @@
     <string name="StatusTrackView">View</string>
     <string name="StatusTrackNotify">Notify when online</string>
     <string name="StatusTrackNotifySettings">Notification settings</string>
-    <string name="StatusTrackInfo">Sessions are recorded only while DwellGram is connected. Nothing is sent, so your own status and Ghost Mode stay as they are.</string>
+    <string name="StatusTrackInfo">Sessions are recorded only while DwellGram is connected. Your own status and Ghost Mode stay as they are.</string>
+    <string name="StatusTrackAllPeople">All tracked people</string>
+    <string name="StatusTrackActive">Active tracking</string>
+    <string name="StatusTrackActiveInfo">Applies to everyone you track. For contacts, DwellGram asks Telegram for their statuses once a minute instead of waiting for updates. It only reads, so you don\'t appear online.</string>
+    <string name="StatusTrackActiveGhost">Applies to everyone you track. Always on while Ghost Mode hides your online status, because Telegram then sends no status updates. Contacts only.</string>
     <string name="StatusTrackHiddenInfo">%1$s hides their last seen, so sessions are estimated from their messages and typing and marked approx.</string>
     <string name="StatusTrackToday">Today</string>
     <string name="StatusTrackWeek">Last 7 days</string>

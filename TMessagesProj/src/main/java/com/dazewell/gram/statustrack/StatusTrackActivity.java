@@ -31,6 +31,7 @@ public class StatusTrackActivity extends UniversalFragment {
     private static final int ID_NOTIFY = 2;
     private static final int ID_CHANNEL = 3;
     private static final int ID_CLEAR = 4;
+    private static final int ID_ACTIVE = 5;
     /** a shorter unobserved stretch is noise (reconnects), not worth a row */
     private static final int MIN_GAP_SECONDS = 120;
 
@@ -158,6 +159,11 @@ public class StatusTrackActivity extends UniversalFragment {
                 ? formatString(R.string.StatusTrackHiddenInfo, userName())
                 : getString(R.string.StatusTrackInfo)));
         items.add(UItem.asShadow(badgeInfo()));
+        // global, so it sits under its own header rather than among this person's switches
+        boolean forced = StatusTrackController.isActiveForced();
+        items.add(UItem.asHeader(getString(R.string.StatusTrackAllPeople)));
+        items.add(UItem.asCheck(ID_ACTIVE, getString(R.string.StatusTrackActive)).setChecked(StatusTrackController.isActive()).setEnabled(!forced));
+        items.add(UItem.asShadow(getString(forced ? R.string.StatusTrackActiveGhost : R.string.StatusTrackActiveInfo)));
 
         ArrayList<Row> rows = new ArrayList<>();
         for (StatusTrackController.Session s : c.getSessions(userId)) {
@@ -318,6 +324,10 @@ public class StatusTrackActivity extends UniversalFragment {
             case ID_NOTIFY:
                 if (!c.isTracking(userId)) return;
                 c.setNotify(userId, !c.isNotify(userId));
+                break;
+            case ID_ACTIVE:
+                if (StatusTrackController.isActiveForced()) return;
+                xyz.nextalone.nagram.NaConfig.INSTANCE.getStatusTrackActive().toggleConfigBool();
                 break;
             case ID_CHANNEL:
                 openChannelSettings();

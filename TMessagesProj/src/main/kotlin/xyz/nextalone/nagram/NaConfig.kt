@@ -2131,6 +2131,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false // off: account.reportSimBindDiagnostics is never sent, whatever the server config says
         )
+    val statusTrackActive =
+        addConfig(
+            "StatusTrackActive",
+            ConfigItem.configTypeBool,
+            false // #status-track: poll contacts' statuses with Ghost Mode off too; Ghost Mode forces it on
+        )
 
     val preferredTranslateTargetLangList = ArrayList<String>()
     fun updatePreferredTranslateTargetLangList() {
