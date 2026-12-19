@@ -617,7 +617,7 @@ public final class StatusTrackController {
                     }
                 }
             }
-            if (t.open != null && t.open.end + EXPIRE_GRACE < now) {
+            if (t.open != null && t.open.end + expireGrace(t.open) < now) {
                 close(t, t.open.end, true);
                 ch = true;
             }
@@ -719,13 +719,22 @@ public final class StatusTrackController {
         covLast = 0;
     }
 
+    /**
+     * How long past its expiry an open session waits for a refresh. Without pushes the next refresh is the
+     * next poll, up to a minute away, and an online status often expires sooner, so a 10 s grace split one
+     * online stretch into a run of short "seen online" rows. A typing guess (FLAG_PRIVACY) has no poll behind it.
+     */
+    private static int expireGrace(Session open) {
+        return (open.flags & FLAG_PRIVACY) == 0 && isActive() ? (int) (POLL_MS / 1000) + EXPIRE_GRACE : EXPIRE_GRACE;
+    }
+
     /** @return whether the person's state changed */
     private boolean apply(Tracked t, TLRPC.UserStatus status, int now, boolean live) {
         if (status instanceof TLRPC.TL_userStatusOnline) {
             int expires = status.expires;
             if (expires <= now) return false;
             boolean split = false;
-            if (t.open != null && t.open.end + EXPIRE_GRACE < now) {
+            if (t.open != null && t.open.end + expireGrace(t.open) < now) {
                 // it expired unrefreshed (we weren't watching): that session ended, this is a new one
                 close(t, t.open.end, true);
                 split = true;
