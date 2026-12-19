@@ -924,10 +924,17 @@ public final class StatusTrackController {
         AndroidUtilities.runOnUIThread(() -> present(activity, fragment, 0));
     }
 
-    /** presentFragment refuses during a transition; the alert is already gone, so retry briefly. */
+    /**
+     * presentFragment refuses during a transition; the alert is already gone, so wait it out briefly. Only the
+     * transition is retried: a false return can also mean the tablet delegate presented it elsewhere.
+     */
     private static void present(LaunchActivity activity, StatusTrackActivity fragment, int tries) {
-        if (activity.isFinishing() || activity.presentFragment(fragment, false, false) || tries >= 5) return;
-        AndroidUtilities.runOnUIThread(() -> present(activity, fragment, tries + 1), 300);
+        if (activity.isFinishing()) return;
+        if (tries < 5 && activity.getActionBarLayout().checkTransitionAnimation()) {
+            AndroidUtilities.runOnUIThread(() -> present(activity, fragment, tries + 1), 300);
+            return;
+        }
+        activity.presentFragment(fragment);
     }
 
     static String ensureChannel(Context ctx) {
