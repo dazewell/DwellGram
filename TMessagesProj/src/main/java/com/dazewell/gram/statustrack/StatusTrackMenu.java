@@ -30,17 +30,17 @@ public final class StatusTrackMenu {
                 || MessagesController.isSupportUser(user) || userId == UserConfig.getInstance(account).getClientUserId()) {
             return;
         }
-        // built by the stage-queue timer within a second of startup; only a profile opened before that
-        // pays the one small prefs read here
+        // the stage-queue timer builds the tracker within a second of startup; a menu built before that
+        // doesn't wait for the load: it says Start, and the tap (which may load) opens history if there is one
         StatusTrackController built = StatusTrackController.peek(account);
-        StatusTrackController c = built != null ? built : StatusTrackController.getInstance(account);
         // the item does what its label says, even if the history was cleared since the menu was built
-        final boolean[] showsHistory = {c.hasEntry(userId)};
+        final boolean[] showsHistory = {built != null && built.hasEntry(userId)};
         ActionBarMenuSubItem item = menu.addSubItem(MENU_ID, R.drawable.msg_online,
                 getString(showsHistory[0] ? R.string.StatusTrackHistory : R.string.StatusTrackStart));
         // the default listener is what dismisses the popup, so this one closes it itself
         item.setOnClickListener(v -> {
             menu.closeSubMenu();
+            StatusTrackController c = StatusTrackController.getInstance(account);
             if (showsHistory[0] || c.hasEntry(userId)) {
                 fragment.presentFragment(new StatusTrackActivity(userId));
                 return;

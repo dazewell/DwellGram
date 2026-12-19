@@ -64,23 +64,33 @@ public final class StatusTrackController {
     /** under the class lock: updates that came while the slot was still loading, replayed in order on the main thread */
     private static final ArrayList<Object[]>[] pending = new ArrayList[UserConfig.MAX_ACCOUNT_COUNT];
     private static final int PENDING_MAX = 256;
+    /** under the class lock: bumped by a logout, so a load that began before it is never published */
+    private static final int[] generation = new int[UserConfig.MAX_ACCOUNT_COUNT];
     private static final String KEY_OWNER = "owner";
 
     public static StatusTrackController getInstance(int account) {
-        StatusTrackController c = instances[account];
-        if (c == null) {
+        while (true) {
+            StatusTrackController c = instances[account];
+            if (c != null) return c;
+            int gen;
             synchronized (StatusTrackController.class) {
                 c = instances[account];
-                if (c == null) {
-                    instances[account] = c = new StatusTrackController(account);
-                    if (pending[account] != null) {
-                        StatusTrackController built = c;
-                        AndroidUtilities.runOnUIThread(() -> built.replayPending());
-                    }
-                }
+                if (c != null) return c;
+                gen = generation[account];
+            }
+            // the prefs read runs outside the lock, so a main-thread status update queued meanwhile never
+            // waits on it; a losing racer's load is dropped unwritten (see loadEdit)
+            StatusTrackController built = new StatusTrackController(account);
+            synchronized (StatusTrackController.class) {
+                if (generation[account] != gen) continue; // a logout cleared the slot during the load
+                if (instances[account] != null) return instances[account];
+                if (built.loadEdit != null) built.loadEdit.apply();
+                built.loadEdit = null;
+                instances[account] = built;
+                if (pending[account] != null) AndroidUtilities.runOnUIThread(built::replayPending);
+                return built;
             }
         }
-        return c;
     }
 
     private void replayPending() {
@@ -130,6 +140,7 @@ public final class StatusTrackController {
             }
             instances[account] = null;
             pending[account] = null;
+            generation[account]++;
             // still under the lock: a timer tick's getInstance must not rebuild the slot from the old prefs
             try {
                 SharedPreferences p = ApplicationLoader.applicationContext.getSharedPreferences(prefsName(account), Context.MODE_PRIVATE);
@@ -175,6 +186,8 @@ public final class StatusTrackController {
 
     private final int account;
     private final SharedPreferences prefs;
+    /** load()'s cleanup, written only once this instance is published, so a discarded load can't resurrect a logged-out store */
+    private SharedPreferences.Editor loadEdit;
     private final LongSparseArray<Tracked> people = new LongSparseArray<>();
     /** in memory only, kept even when the person's entry goes: a typing guess from before Clear history is not a new session */
     private final LongSparseArray<Integer> clearedAt = new LongSparseArray<>();
@@ -279,7 +292,7 @@ public final class StatusTrackController {
                 }
             }
             ed.putString("cov", formatCoverage());
-            ed.apply();
+            loadEdit = ed;
         } catch (Exception e) {
             FileLog.e(e);
         }
