@@ -214,6 +214,9 @@ public final class StatusTrackController {
     private volatile boolean dead;
     /** the tick throttle; written on the stage queue, reset from the main thread when tracking starts (a lost race only delays one tick) */
     private volatile long lastTickMs = NEVER;
+    /** the store's owner was checked against a signed-in account (main thread writes; the timer reads) */
+    private volatile boolean ownerChecked;
+    private volatile boolean ownerCheckPosted;
     /** throttles run on elapsedRealtime (a wall-clock step back must not stall ticks); this is "long ago" even right after boot */
     private static final long NEVER = Long.MIN_VALUE / 2;
 
@@ -235,6 +238,7 @@ public final class StatusTrackController {
             // another account's store left in this slot is never published: wiped with the publish (loadEdit)
             long self = UserConfig.getInstance(account).getClientUserId();
             long owner = prefs.getLong(KEY_OWNER, 0);
+            ownerChecked = self != 0 && owner == self;
             if (self != 0 && owner != 0 && owner != self) {
                 FileLog.e("statustrack: slot " + account + " held another account's history, cleared");
                 for (String key : all.keySet()) {
@@ -431,6 +435,7 @@ public final class StatusTrackController {
     private boolean verifyOwner() {
         long self = UserConfig.getInstance(account).getClientUserId();
         if (self == 0) return true;
+        ownerChecked = true;
         long owner = prefs.getLong(KEY_OWNER, 0);
         if (owner == self) return true;
         if (owner != 0) {
@@ -442,7 +447,8 @@ public final class StatusTrackController {
             any = false;
             anyEntry = false;
             prefs.edit().clear().putLong(KEY_OWNER, self).apply();
-            fireListeners();
+            // posted: this can run from a getter inside a draw
+            AndroidUtilities.runOnUIThread(this::fireListeners);
             return false;
         }
         prefs.edit().putLong(KEY_OWNER, self).apply();
@@ -462,6 +468,15 @@ public final class StatusTrackController {
 
     /** MessagesController.updateTimerProc, stage queue, about once a second while the network is awake. */
     public void onTimerTick() {
+        // a tracker built before login took the store unchecked; check it once the account is known,
+        // even with nobody tracked (then tick() never runs)
+        if (!ownerChecked && !ownerCheckPosted && UserConfig.getInstance(account).getClientUserId() != 0) {
+            ownerCheckPosted = true;
+            AndroidUtilities.runOnUIThread(() -> {
+                ownerCheckPosted = false;
+                ensureOwner();
+            });
+        }
         if (!any) {
             long ms = android.os.SystemClock.elapsedRealtime();
             if (anyEntry && ms - lastPruneMs > 3600_000L) {
@@ -757,22 +772,31 @@ public final class StatusTrackController {
         for (Runnable r : new ArrayList<>(listeners)) r.run();
     }
 
+    /** main thread; every read below calls it, so no history is shown before the owner is checked */
+    private void ensureOwner() {
+        if (!ownerChecked && !dead) verifyOwner();
+    }
+
     public boolean isTracking(long uid) {
+        ensureOwner();
         Tracked t = people.get(uid);
         return t != null && t.startedAt > 0;
     }
 
     /** tracking, or history kept from earlier tracking */
     public boolean hasEntry(long uid) {
+        ensureOwner();
         return people.get(uid) != null;
     }
 
     public boolean isNotify(long uid) {
+        ensureOwner();
         Tracked t = people.get(uid);
         return t != null && t.notify;
     }
 
     public int getStartedAt(long uid) {
+        ensureOwner();
         Tracked t = people.get(uid);
         return t == null ? 0 : t.startedAt;
     }
@@ -835,6 +859,7 @@ public final class StatusTrackController {
 
     /** Closed sessions oldest first, plus the open one last (its end is the expiry; show it as "now"). */
     public ArrayList<Session> getSessions(long uid) {
+        ensureOwner();
         ArrayList<Session> out = new ArrayList<>();
         Tracked t = people.get(uid);
         if (t == null) return out;
@@ -846,12 +871,14 @@ public final class StatusTrackController {
     }
 
     public Session getOpen(long uid) {
+        ensureOwner();
         Tracked t = people.get(uid);
         return t == null || t.open == null ? null : new Session(t.open.start, t.open.end, t.open.flags);
     }
 
     /** Observed intervals, oldest first, the current one ending now. */
     public ArrayList<int[]> getCoverage() {
+        ensureOwner();
         ArrayList<int[]> out = new ArrayList<>();
         for (int[] c : coverage) out.add(new int[]{c[0], c[1]});
         if (covStart > 0) {
