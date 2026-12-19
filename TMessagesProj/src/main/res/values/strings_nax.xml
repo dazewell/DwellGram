@@ -1127,6 +1127,7 @@
     <string name="StatusTrackMinutes">%1$d min</string>
     <string name="StatusTrackHours">%1$d h %2$d min</string>
     <string name="StatusTrackLessMinute">&lt;1 min</string>
+    <string name="StatusTrackBadgeInfo">While tracking, %1$s marks their avatar in Chats and Contacts.</string>
     <string name="StatusTrackChannel">Online status</string>
     <string name="StatusTrackIsOnline">is online</string>
 </resources>

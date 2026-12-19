@@ -153,6 +153,7 @@ public class StatusTrackActivity extends UniversalFragment {
         items.add(UItem.asShadow(hidesStatus(user)
                 ? formatString(R.string.StatusTrackHiddenInfo, userName())
                 : getString(R.string.StatusTrackInfo)));
+        items.add(UItem.asShadow(badgeInfo()));
 
         ArrayList<Row> rows = new ArrayList<>();
         for (StatusTrackController.Session s : c.getSessions(userId)) {
@@ -220,6 +221,20 @@ public class StatusTrackActivity extends UniversalFragment {
             items.add(UItem.asButton(ID_CLEAR, getString(R.string.StatusTrackClear)).red());
             items.add(UItem.asShadow(null));
         }
+    }
+
+    /** the explanation with the badge's eye inline, tinted like the badge */
+    private CharSequence badgeInfo() {
+        String text = getString(R.string.StatusTrackBadgeInfo);
+        int at = text.indexOf("%1$s");
+        if (at < 0) return text;
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(text);
+        org.telegram.ui.Components.ColoredImageSpan eye = new org.telegram.ui.Components.ColoredImageSpan(R.drawable.msg_views);
+        eye.setSize(org.telegram.messenger.AndroidUtilities.dp(14));
+        eye.setOverrideColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chats_unreadCounter, getResourceProvider()));
+        b.replace(at, at + 4, "e");
+        b.setSpan(eye, at, at + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return b;
     }
 
     private static int dayStart(int t) {
