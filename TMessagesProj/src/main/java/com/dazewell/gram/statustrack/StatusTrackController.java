@@ -482,8 +482,10 @@ public final class StatusTrackController {
             String name = user != null ? UserObject.getUserName(user) : Long.toString(t.uid);
             // the same preview policy as message notifications while the passcode is up
             boolean waitingForPasscode = AndroidUtilities.needShowPasscode() || org.telegram.messenger.SharedConfig.isWaitingForPasscodeEnter;
+            String text = LocaleController.getString(R.string.StatusTrackIsOnline);
             if (waitingForPasscode && !xyz.nextalone.nagram.NaConfig.INSTANCE.getShowNotificationPreviewWhenLocked().Bool()) {
                 name = LocaleController.getString(R.string.NotificationHiddenName);
+                text = LocaleController.getString(R.string.StatusTrackHiddenText);
             }
             Intent intent = new Intent(ctx, LaunchActivity.class);
             intent.setAction("com.tmessages.openchat" + Math.random() + Integer.MAX_VALUE);
@@ -493,7 +495,7 @@ public final class StatusTrackController {
             PendingIntent pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
             NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)
                     .setContentTitle(name)
-                    .setContentText(LocaleController.getString(R.string.StatusTrackIsOnline))
+                    .setContentText(text)
                     .setSmallIcon(NotificationsController.getInstance(account).getNotificationIconResId())
                     .setColor(tw.nekomimi.nekogram.NekoXConfig.getNotificationColor())
                     .setAutoCancel(true)

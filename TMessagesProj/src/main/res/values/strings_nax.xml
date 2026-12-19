@@ -1130,4 +1130,5 @@
     <string name="StatusTrackBadgeInfo">While tracking, %1$s marks their avatar in Chats and Contacts.</string>
     <string name="StatusTrackChannel">Online status</string>
     <string name="StatusTrackIsOnline">is online</string>
+    <string name="StatusTrackHiddenText">Status update</string>
 </resources>
