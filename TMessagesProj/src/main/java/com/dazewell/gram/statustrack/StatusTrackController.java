@@ -674,7 +674,17 @@ public final class StatusTrackController {
         if (want != netHeld) {
             netHeld = want;
             android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track background " + (want ? "on" : "off") + " acc=" + account + " dead=" + dead + " any=" + any + " active=" + isActive());
-            ConnectionsManager.getInstance(account).setAppPaused(!want, false);
+            ConnectionsManager cm = ConnectionsManager.getInstance(account);
+            cm.setAppPaused(!want, false);
+            // the counter is shared, so a ref someone else took too few of may have been ours: give a visible
+            // account its foreground ref back rather than pause the screen the user is looking at
+            if (!want && account == UserConfig.selectedAccount && !ApplicationLoader.mainInterfacePaused && cm.getPauseTime() != 0) {
+                cm.setAppPaused(false, false);
+            }
+        } else if (want && ConnectionsManager.getInstance(account).getPauseTime() != 0) {
+            // paused with our ref held means someone released it: LaunchActivity.switchToAccount from a paused
+            // activity (a notification tap) drops one more than it took. Take it back so tracking keeps running.
+            ConnectionsManager.getInstance(account).setAppPaused(false, false);
         }
         StatusTrackService.update(account, want);
     }
@@ -721,7 +731,8 @@ public final class StatusTrackController {
     private void onPolled(ArrayList<Object> list, int gen) {
         // a logout (or a rebuilt slot) since the request: these statuses belong to nobody here now; a tracking
         // start or stop since then: they were read before it, so they must not open (and alert) the new interval
-        if (dead || instances.get(account) != this || !any || gen != pollGen) {
+        // Active tracking turned off since the request: the user stopped polling, so its answer must not record
+        if (dead || instances.get(account) != this || !any || gen != pollGen || !isActive()) {
             android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track poll dropped acc=" + account + " gen=" + (gen != pollGen));
             return;
         }
@@ -905,9 +916,18 @@ public final class StatusTrackController {
      */
     public static void openFromIntent(LaunchActivity activity, Intent intent) {
         long uid = intent.getLongExtra("userId", 0);
-        if (uid == 0) return;
+        // a refused switch (inactive slot) leaves another account selected: never show its history for this uid
+        if (uid == 0 || intent.getIntExtra("currentAccount", -1) != UserConfig.selectedAccount) return;
+        // built now, while the intent's account is selected: the fragment binds its account at construction
+        StatusTrackActivity fragment = new StatusTrackActivity(uid);
         // after handleIntent has finished building the stack, or the history would sit under the restored screens
-        AndroidUtilities.runOnUIThread(() -> activity.presentFragment(new StatusTrackActivity(uid)));
+        AndroidUtilities.runOnUIThread(() -> present(activity, fragment, 0));
+    }
+
+    /** presentFragment refuses during a transition; the alert is already gone, so retry briefly. */
+    private static void present(LaunchActivity activity, StatusTrackActivity fragment, int tries) {
+        if (activity.isFinishing() || activity.presentFragment(fragment, false, false) || tries >= 5) return;
+        AndroidUtilities.runOnUIThread(() -> present(activity, fragment, tries + 1), 300);
     }
 
     static String ensureChannel(Context ctx) {
