@@ -85,7 +85,6 @@ public class StatusTrackStrips extends View {
         for (int i = 0; i < days.length; i++) {
             int day = days[i];
             int end = dayEnds[i];
-            float len = Math.max(1, end - day);
             if (labels) {
                 String w = weekday(day);
                 float tx = rtl ? right + dp(8) : dp(21);
@@ -103,7 +102,7 @@ public class StatusTrackStrips extends View {
                 if (s[2] == KIND_GAP) paint.setColor(Theme.multAlpha(grey, .35f));
                 else if (s[2] == KIND_APPROX) paint.setColor(Theme.multAlpha(accent, .45f));
                 else paint.setColor(accent);
-                float x1 = left + width * (a - day) / len, x2 = left + width * (b - day) / len;
+                float x1 = left + width * clockFraction(a, end), x2 = left + width * clockFraction(b, end);
                 // at least a sliver, so a one-minute session is still visible; widened inward, before mirroring
                 if (x2 - x1 < dp(1.5f)) {
                     x2 = Math.min(right, x1 + dp(1.5f));
@@ -118,7 +117,7 @@ public class StatusTrackStrips extends View {
             }
             // the rest of today has not happened yet
             if (now > day && now < end) {
-                float xn = left + width * (now - day) / len;
+                float xn = left + width * clockFraction(now, end);
                 if (rtl) xn = right - (xn - left);
                 paint.setColor(grey);
                 canvas.drawRect(xn - dp(0.75f), y, xn + dp(0.75f), y + dp(ROW_DP), paint);
@@ -129,27 +128,27 @@ public class StatusTrackStrips extends View {
         // hour marks under the last row
         y += dp(14) - dp(ROW_GAP_DP);
         String[] marks = {"0", "6", "12", "18", "24"};
-        // positions from the clock of the last row's day, so a 23- or 25-hour day still puts 6 at 06:00
-        int labelDay = days.length > 0 ? days[days.length - 1] : 0;
-        int labelEnd = days.length > 0 ? dayEnds[days.length - 1] : 86400;
-        float labelLen = Math.max(1, labelEnd - labelDay);
-        java.util.Calendar cal = java.util.Calendar.getInstance();
+        // every row is on the local-clock scale (see clockFraction), so fixed quarters are 0/6/12/18/24
         for (int i = 0; i < marks.length; i++) {
-            float f;
-            if (i == 0) {
-                f = 0;
-            } else if (i == marks.length - 1) {
-                f = 1;
-            } else {
-                cal.setTimeInMillis(labelDay * 1000L);
-                cal.set(java.util.Calendar.HOUR_OF_DAY, i * 6);
-                f = (cal.getTimeInMillis() / 1000L - labelDay) / labelLen;
-            }
+            float f = i / 4f;
             float x = rtl ? right - width * f : left + width * f;
             float tw = text.measureText(marks[i]);
             float tx = Math.max(dp(4), Math.min(getMeasuredWidth() - dp(4) - tw, x - tw / 2f));
             canvas.drawText(marks[i], tx, y, text);
         }
+    }
+
+    private final java.util.Calendar cal = java.util.Calendar.getInstance();
+
+    /**
+     * Where a moment sits on its day's bar by the wall clock (06:00 is always a quarter), so every row
+     * shares one scale and the hour marks, even on a 23- or 25-hour DST day. The next midnight is 1.
+     */
+    private float clockFraction(int t, int dayEnd) {
+        if (t >= dayEnd) return 1f;
+        cal.setTimeInMillis(t * 1000L);
+        int sec = cal.get(java.util.Calendar.HOUR_OF_DAY) * 3600 + cal.get(java.util.Calendar.MINUTE) * 60 + cal.get(java.util.Calendar.SECOND);
+        return sec / 86400f;
     }
 
     private static String weekday(int day) {
