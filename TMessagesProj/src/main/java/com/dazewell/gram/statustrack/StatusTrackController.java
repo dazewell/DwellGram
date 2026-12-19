@@ -136,6 +136,10 @@ public final class StatusTrackController {
     private int covWritten;
     private final ArrayList<Runnable> listeners = new ArrayList<>();
     private volatile boolean any;
+    /** anyone kept, tracked or not, so retention still runs with nobody tracked */
+    private volatile boolean anyEntry;
+    /** retention throttle; a race between the stage queue and main thread only runs one extra prune */
+    private volatile long lastPruneMs;
     private volatile boolean dead;
     /** the tick throttle; written on the stage queue, reset from the main thread when tracking starts (a lost race only delays one tick) */
     private volatile long lastTickMs;
@@ -229,6 +233,7 @@ public final class StatusTrackController {
             FileLog.e(e);
         }
         any = hasTracking();
+        anyEntry = people.size() > 0;
     }
 
     private int lastCoverageEnd() {
@@ -316,21 +321,95 @@ public final class StatusTrackController {
         if (!any || status == null) return;
         Tracked t = people.get(uid);
         if (t == null || t.startedAt <= 0) return;
-        if (apply(t, status, now(), true)) changed(t);
+        int now = now();
+        boolean ch = closeAcrossGap(t, now);
+        if (apply(t, status, now, true) || ch) changed(t);
+    }
+
+    /**
+     * An open session that outlived what we observed (the ticks stopped, or the connection dropped)
+     * ends where observation ended, approx; a later status starts a new one instead of extending it.
+     */
+    private boolean closeAcrossGap(Tracked t, int now) {
+        if (t.open == null) return false;
+        int seenUntil;
+        if (covStart > 0) {
+            if (now - covLast <= GAP_SECONDS) return false;
+            seenUntil = covLast;
+        } else {
+            seenUntil = lastCoverageEnd();
+            // a reconnect blip shorter than a tick gap is still one observation
+            if (now - seenUntil <= GAP_SECONDS) return false;
+        }
+        // opened after observation ended (e.g. seeded when tracking started): nothing to cut
+        if (seenUntil <= 0 || seenUntil < t.open.start) return false;
+        close(t, Math.min(t.open.end, seenUntil), true);
+        return true;
     }
 
     /** MessagesController.updateTimerProc, stage queue, about once a second while the network is awake. */
     public void onTimerTick() {
-        if (!any) return;
+        if (!any) {
+            long ms = System.currentTimeMillis();
+            if (anyEntry && ms - lastPruneMs > 3600_000L) {
+                lastPruneMs = ms;
+                AndroidUtilities.runOnUIThread(this::prune);
+            }
+            return;
+        }
         long ms = System.currentTimeMillis();
         if (ms - lastTickMs < TICK_MS) return;
         lastTickMs = ms;
         AndroidUtilities.runOnUIThread(this::tick);
     }
 
+    /** retention: drops sessions past 30 days, and people left with nothing, while the process runs */
+    private void prune() {
+        if (dead) return;
+        int cutoff = now() - KEEP_SECONDS;
+        SharedPreferences.Editor ed = null;
+        for (int i = people.size() - 1; i >= 0; i--) {
+            Tracked t = people.valueAt(i);
+            boolean expired = false;
+            for (Session s : t.sessions) {
+                if (s.end < cutoff) {
+                    expired = true;
+                    break;
+                }
+            }
+            if (!expired) continue;
+            if (ed == null) ed = prefs.edit();
+            writePerson(ed, t);
+            if (t.startedAt <= 0 && t.sessions.isEmpty() && t.open == null) {
+                removePerson(ed, t.uid);
+                people.removeAt(i);
+            }
+        }
+        if (ed != null) {
+            ed.putString("cov", formatCoverage());
+            ed.apply();
+            anyEntry = people.size() > 0;
+            fireListeners();
+        }
+    }
+
     private void tick() {
         if (!any || dead) return;
         int now = now();
+        long ms = System.currentTimeMillis();
+        if (ms - lastPruneMs > 3600_000L) {
+            lastPruneMs = ms;
+            prune();
+        }
+        // before the window is updated, so an unobserved stretch still shows as one
+        boolean gapClosed = false;
+        for (int i = 0; i < people.size(); i++) {
+            Tracked t = people.valueAt(i);
+            if (t.startedAt > 0 && closeAcrossGap(t, now)) {
+                save(t);
+                gapClosed = true;
+            }
+        }
         ConnectionsManager cm = ConnectionsManager.getInstance(account);
         int state = cm.getConnectionState();
         boolean connected = state == ConnectionsManager.ConnectionStateConnected || state == ConnectionsManager.ConnectionStateUpdating;
@@ -360,7 +439,7 @@ public final class StatusTrackController {
         }
 
         MessagesController mc = MessagesController.getInstance(account);
-        boolean notifyUi = covChanged;
+        boolean notifyUi = covChanged || gapClosed;
         for (int i = 0; i < people.size(); i++) {
             Tracked t = people.valueAt(i);
             if (t.startedAt <= 0) continue;
@@ -468,6 +547,7 @@ public final class StatusTrackController {
 
     private void changed(Tracked t) {
         save(t);
+        anyEntry = people.size() > 0;
         fireListeners();
     }
 
@@ -606,6 +686,7 @@ public final class StatusTrackController {
         cancelNotification(uid);
         if (t.startedAt <= 0) {
             people.remove(uid);
+            anyEntry = people.size() > 0;
             if (!dead) {
                 SharedPreferences.Editor ed = prefs.edit();
                 removePerson(ed, uid);
