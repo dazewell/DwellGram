@@ -52,4 +52,20 @@ public final class StatusTrackMenu {
             fragment.presentFragment(new StatusTrackActivity(userId));
         });
     }
+
+    /**
+     * Main thread, after the profile sets a person's status line: while they are tracked a tap on it opens
+     * their history. Only this binds a listener on a person's line, so clearing it touches nothing else.
+     */
+    public static void bindStatusTap(BaseFragment fragment, android.view.View line, long userId) {
+        if (fragment == null || line == null) return;
+        // peek: the profile must not build the tracker (it reads prefs); the timer has it built by now
+        StatusTrackController c = userId > 0 ? StatusTrackController.peek(fragment.getCurrentAccount()) : null;
+        if (c != null && c.isTracking(userId)) {
+            line.setOnClickListener(v -> fragment.presentFragment(new StatusTrackActivity(userId)));
+        } else if (line.hasOnClickListeners()) {
+            line.setOnClickListener(null);
+            line.setClickable(false);
+        }
+    }
 }

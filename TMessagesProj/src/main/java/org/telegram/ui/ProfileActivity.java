@@ -13002,6 +13002,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             profileStatusText = newString2;
             updateOnlineText(true);
+            com.dazewell.gram.statustrack.StatusTrackMenu.bindStatusTap(this, onlineTextView, userId); // NagramX: #status-track, a tracked person's last seen opens their history
 
             if (previousTransitionFragment != null) {
                 previousTransitionFragment.checkAndUpdateAvatar();
