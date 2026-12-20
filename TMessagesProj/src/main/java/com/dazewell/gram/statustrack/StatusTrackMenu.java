@@ -77,7 +77,10 @@ public final class StatusTrackMenu {
                 else subtitleTap.remove(header);
             } else if (action == android.view.MotionEvent.ACTION_UP) {
                 long[] tap = subtitleTap.get(header);
-                if (tap != null) tap[1] = android.os.SystemClock.uptimeMillis();
+                long up = android.os.SystemClock.uptimeMillis();
+                // held past the long-press timeout it opened search, not a click: forget it
+                if (tap != null && up - tap[0] < android.view.ViewConfiguration.getLongPressTimeout()) tap[1] = up;
+                else subtitleTap.remove(header);
             } else if (action == android.view.MotionEvent.ACTION_CANCEL) {
                 subtitleTap.remove(header);
             }
