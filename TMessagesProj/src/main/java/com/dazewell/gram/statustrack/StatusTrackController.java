@@ -30,9 +30,11 @@ import java.util.Map;
 /**
  * Records when a tracked person is online, per account (#status-track).
  *
- * Passive by design: it only reads statuses Telegram already delivers (updateUserStatus, the in-memory
- * user, and the client's own onlinePrivacy guess for people who hide their last seen). It never sends a
- * request, so the user's own online state and Ghost Mode are untouched.
+ * It reads statuses Telegram already delivers (updateUserStatus, the in-memory user, and the client's own
+ * onlinePrivacy guess for people who hide their last seen), and with active tracking (forced on while Ghost
+ * Mode withholds online packets) and a tracked contact it also asks contacts.getStatuses once a minute: a
+ * session that never sets itself online gets no status pushes. That is a read; nothing here ever sends
+ * account.updateStatus, so the user's own online state and Ghost Mode are untouched.
  *
  * Threading: every field below except {@link #any}, {@link #dead} and {@link #lastTickMs} is read and
  * written on the main thread only. The constructor runs under the class lock before the instance is published, which
@@ -57,6 +59,8 @@ public final class StatusTrackController {
     private static final int PRIVACY_WINDOW = 30;
     /** an expired online status is given this long for a late refresh before the session is closed */
     private static final int EXPIRE_GRACE = 10;
+    /** contacts.getStatuses interval while a tracked contact exists and the network is awake */
+    private static final long POLL_MS = 60_000;
     private static final String CHANNEL_ID = "nax_status_track";
     private static final int NOTIFICATION_ID = 0x53540001;
 
@@ -142,6 +146,8 @@ public final class StatusTrackController {
             if (c != null) {
                 c.any = false;
                 c.dead = true;
+                // dead now, so this releases the connection hold and the service
+                AndroidUtilities.runOnUIThread(c::syncBackground);
             }
             instances.set(account, null);
             pending[account] = null;
@@ -219,6 +225,12 @@ public final class StatusTrackController {
     private volatile boolean ownerCheckPosted;
     /** throttles run on elapsedRealtime (a wall-clock step back must not stall ticks); this is "long ago" even right after boot */
     private static final long NEVER = Long.MIN_VALUE / 2;
+    /** main thread only: elapsedRealtime of the last contacts.getStatuses, so a wall-clock change can't stall it */
+    private long lastPollMs;
+    /** main thread only: bumped by every tracking start or stop, so a poll sent before one is not applied after it */
+    private int pollGen;
+    /** written on the main thread, read by the stage-queue timer: this account holds the connection awake */
+    private volatile boolean netHeld;
 
     private static String prefsName(int account) {
         return "statustrack_" + account;
@@ -479,6 +491,8 @@ public final class StatusTrackController {
             });
         }
         if (!any) {
+            // tracking ended (stopped, logout or a wiped store) without a tick to let the connection sleep again
+            if (netHeld) AndroidUtilities.runOnUIThread(this::syncBackground);
             long ms = android.os.SystemClock.elapsedRealtime();
             if (anyEntry && ms - lastPruneMs > 3600_000L) {
                 lastPruneMs = ms;
@@ -610,7 +624,7 @@ public final class StatusTrackController {
                     }
                 }
             }
-            if (t.open != null && t.open.end + EXPIRE_GRACE < now) {
+            if (t.open != null && t.open.end + expireGrace(t) < now) {
                 close(t, t.open.end, true);
                 ch = true;
             }
@@ -621,7 +635,151 @@ public final class StatusTrackController {
             // the history screen shows the open session's length up to now
             if (t.open != null) notifyUi = true;
         }
+        if (connected) maybePoll(mc);
+        syncBackground();
         if (notifyUi) fireListeners();
+    }
+
+    /**
+     * Active tracking, for every tracked person on every account. Forced on by the same test AyuGhostUtils
+     * uses to withhold online packets, which is what stops the pushes.
+     */
+    static boolean isActive() {
+        return isActiveForced() || xyz.nextalone.nagram.NaConfig.INSTANCE.getStatusTrackActive().Bool();
+    }
+
+    static boolean isActiveForced() {
+        return !tw.nekomimi.nekogram.NekoConfig.sendOnlinePackets.Bool() || com.dazewell.gram.ghosthold.GhostHoldController.isGhostOffPending();
+    }
+
+    private boolean hasTrackedContact(MessagesController mc) {
+        for (int i = 0; i < people.size(); i++) {
+            Tracked t = people.valueAt(i);
+            TLRPC.User u = t.startedAt > 0 ? mc.getUser(t.uid) : null;
+            if (u != null && u.contact) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Main thread. Background tracking: whenever this account polls (active tracking and a tracked contact),
+     * hold a ConnectionsManager resume reference so tgnet doesn't sleep when DwellGram leaves the screen, and
+     * keep {@link StatusTrackService} running so the process isn't frozen. The hold is the same counter
+     * LaunchActivity's pause and resume move, so it only keeps the network from pausing; it sends nothing,
+     * and Ghost Mode still forces every updateStatus offline.
+     */
+    void syncBackground() {
+        boolean want = !dead && any && isActive() && hasTrackedContact(MessagesController.getInstance(account));
+        if (want != netHeld) {
+            netHeld = want;
+            ConnectionsManager cm = ConnectionsManager.getInstance(account);
+            cm.setAppPaused(!want, false);
+            // the counter is shared, so a ref someone else took too few of may have been ours: give a visible
+            // account its foreground ref back rather than pause the screen the user is looking at
+            if (!want && account == UserConfig.selectedAccount && !ApplicationLoader.mainInterfacePaused && cm.getPauseTime() != 0) {
+                cm.setAppPaused(false, false);
+            }
+        } else if (want && ConnectionsManager.getInstance(account).getPauseTime() != 0) {
+            // paused with our ref held means someone released it: LaunchActivity.switchToAccount from a paused
+            // activity (a notification tap) drops one more than it took. Take it back so tracking keeps running.
+            ConnectionsManager.getInstance(account).setAppPaused(false, false);
+        }
+        StatusTrackService.update(account, want);
+    }
+
+    /**
+     * Any thread (ConnectionsManager.sendRequestInternal). The resume ref held for tracking lets this account's
+     * status timer think it is on screen while another account is selected; it must not report it online.
+     * The Ayu Mode row's user-tapped pulse is left alone, as Ghost Mode leaves it.
+     */
+    /** bumped on every Active tracking switch, so an answer from before an off-then-on is still dropped */
+    private static volatile int activeGen;
+
+    /** Main thread, from the Active tracking switch. */
+    static void onActiveToggled() {
+        activeGen++;
+    }
+
+    /** Any thread. Whether only the tracker keeps this account's network awake: it is not the one on screen. */
+    public static boolean holdsUnselected(int account) {
+        StatusTrackController c = instances.get(account);
+        return c != null && c.netHeld && account != UserConfig.selectedAccount;
+    }
+
+    public static void keepOffline(int account, org.telegram.tgnet.TLObject req) {
+        if (!holdsUnselected(account)) return;
+        if (req instanceof org.telegram.tgnet.tl.TL_account.updateStatus u && !u.offline
+                && !(req instanceof com.dazewell.gram.ownlastseen.StatusRefresh.OnlinePulse)) {
+            u.offline = true;
+        }
+    }
+
+    /** Main thread. Contacts only: getStatuses returns nothing for anyone else. */
+    private void maybePoll(MessagesController mc) {
+        if (!isActive()) return;
+        long ms = android.os.SystemClock.elapsedRealtime();
+        if (lastPollMs != 0 && ms - lastPollMs < POLL_MS) return;
+        if (!hasTrackedContact(mc)) return;
+        ConnectionsManager cm = ConnectionsManager.getInstance(account);
+        // a tick queued just before tgnet paused must not open a connection; the same guard updateTimerProc uses
+        if (cm.getPauseTime() != 0) return;
+        lastPollMs = ms;
+        int gen = pollGen;
+        int active = activeGen;
+        int sentAt = now();
+        cm.sendRequest(new TLRPC.TL_contacts_getStatuses(), (response, error) -> {
+            if (!(response instanceof org.telegram.tgnet.Vector)) return;
+            ArrayList<Object> list = ((org.telegram.tgnet.Vector) response).objects;
+            AndroidUtilities.runOnUIThread(() -> onPolled(list, gen, sentAt, active));
+        });
+    }
+
+    private void onPolled(ArrayList<Object> list, int gen, int sentAt, int active) {
+        // a logout (or a rebuilt slot) since the request: these statuses belong to nobody here now; a tracking
+        // start or stop since then: they were read before it, so they must not open (and alert) the new interval
+        // Active tracking turned off since the request: the user stopped polling, so its answer must not record
+        if (dead || instances.get(account) != this || !any || gen != pollGen || !isActive() || active != activeGen) {
+            return;
+        }
+        MessagesController mc = MessagesController.getInstance(account);
+        int now = now();
+        boolean notifyUi = false;
+        for (Object o : list) {
+            if (!(o instanceof TLRPC.TL_contactStatus)) continue;
+            TLRPC.TL_contactStatus cs = (TLRPC.TL_contactStatus) o;
+            Tracked t = people.get(cs.user_id);
+            if (t == null || t.startedAt <= 0 || cs.status == null) continue;
+            TLRPC.UserStatus st = cs.status;
+            // the same placeholder expiries ContactsController.reloadContactsStatuses gives these, for the UI's sorting
+            if (st instanceof TLRPC.TL_userStatusRecently) st.expires = st.by_me ? -1000 : -100;
+            else if (st instanceof TLRPC.TL_userStatusLastWeek) st.expires = st.by_me ? -1001 : -101;
+            else if (st instanceof TLRPC.TL_userStatusLastMonth) st.expires = st.by_me ? -1002 : -102;
+            TLRPC.User u = mc.getUser(cs.user_id);
+            // a push that saw them go offline after this request left is newer: this snapshot must not reopen
+            // (and re-alert) a session that already ended
+            if (u != null && u.status instanceof TLRPC.TL_userStatusOffline && u.status.expires >= sentAt
+                    && !(st instanceof TLRPC.TL_userStatusOffline)) continue;
+            // both offline: keep whichever went offline later
+            if (u != null && u.status instanceof TLRPC.TL_userStatusOffline && st instanceof TLRPC.TL_userStatusOffline
+                    && u.status.expires > st.expires) continue;
+            if (u != null) u.status = st;
+            boolean ch = closeAcrossGap(t, now);
+            Session before = t.open;
+            // not live: an online seen here began up to a minute ago (approx), and an offline older than the
+            // open session's start is stale rather than its end
+            if (apply(t, st, now, false)) ch = true;
+            // a new session alerts, including one that replaced an expired session inside apply
+            if (t.open != null && t.open != before && st.expires > clearedExpires.get(t.uid, 0)) notifyOnline(t);
+            if (ch) {
+                save(t);
+                notifyUi = true;
+            }
+        }
+        if (notifyUi) {
+            refreshAnyEntry();
+            fireListeners();
+        }
+        org.telegram.messenger.NotificationCenter.getInstance(account).postNotificationName(org.telegram.messenger.NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_STATUS);
     }
 
     private void closeCoverage() {
@@ -637,13 +795,25 @@ public final class StatusTrackController {
         covLast = 0;
     }
 
+    /**
+     * How long past its expiry an open session waits for a refresh. Without pushes the next refresh is the
+     * next poll, up to a minute away, and an online status often expires sooner, so a 10 s grace split one
+     * online stretch into a run of short "seen online" rows. A typing guess (FLAG_PRIVACY) has no poll behind it.
+     */
+    private int expireGrace(Tracked t) {
+        // only a contact is polled; anyone else gets no refresh to wait for
+        TLRPC.User u = MessagesController.getInstance(account).getUser(t.uid);
+        boolean polled = isActive() && u != null && u.contact;
+        return (t.open.flags & FLAG_PRIVACY) == 0 && polled ? (int) (POLL_MS / 1000) + EXPIRE_GRACE : EXPIRE_GRACE;
+    }
+
     /** @return whether the person's state changed */
     private boolean apply(Tracked t, TLRPC.UserStatus status, int now, boolean live) {
         if (status instanceof TLRPC.TL_userStatusOnline) {
             int expires = status.expires;
             if (expires <= now) return false;
             boolean split = false;
-            if (t.open != null && t.open.end + EXPIRE_GRACE < now) {
+            if (t.open != null && t.open.end + expireGrace(t) < now) {
                 // it expired unrefreshed (we weren't watching): that session ended, this is a new one
                 close(t, t.open.end, true);
                 split = true;
@@ -714,12 +884,15 @@ public final class StatusTrackController {
                 name = LocaleController.getString(R.string.NotificationHiddenName);
                 text = LocaleController.getString(R.string.StatusTrackHiddenText);
             }
+            // the online history, not the chat: opening the chat would read its unread messages
             Intent intent = new Intent(ctx, LaunchActivity.class);
-            intent.setAction("com.tmessages.openchat" + Math.random() + Integer.MAX_VALUE);
+            intent.setAction(ACTION_OPEN);
+            // extras don't make PendingIntents distinct; the data does, one per account and person
+            intent.setData(android.net.Uri.parse("dwellgram-statustrack://" + account + "/" + t.uid));
             intent.putExtra("userId", t.uid);
             intent.putExtra("currentAccount", account);
             intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            PendingIntent pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
+            PendingIntent pi = PendingIntent.getActivity(ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)
                     .setContentTitle(name)
                     .setContentText(text)
@@ -747,6 +920,43 @@ public final class StatusTrackController {
     }
 
     /** One app-wide channel; sound and importance are the user's to change in Android's settings. */
+    /** LaunchActivity's intent action for the "is online" alert; handled by {@link #openFromIntent} */
+    public static final String ACTION_OPEN = "com.dazewell.gram.statustrack.OPEN";
+
+    /**
+     * LaunchActivity.handleIntent, main thread, after it has switched to the intent's account and passed the
+     * passcode. Opens only the online history: no chat, no read, no dialog list change.
+     */
+    public static void openFromIntent(LaunchActivity activity, Intent intent) {
+        long uid = intent.getLongExtra("userId", 0);
+        // a refused switch (inactive slot) leaves another account selected: never show its history for this uid
+        if (uid == 0 || intent.getIntExtra("currentAccount", -1) != UserConfig.selectedAccount) return;
+        // the launcher activity is exported: open only someone this account tracks or has history for, as the
+        // genuine alert always is, never a fresh start page for whoever a caller names
+        StatusTrackController c = getInstance(UserConfig.selectedAccount);
+        if (!c.isTracking(uid) && !c.hasEntry(uid)) return;
+        // built now, while the intent's account is selected: the fragment binds its account at construction
+        StatusTrackActivity fragment = new StatusTrackActivity(uid);
+        // after handleIntent has finished building the stack, or the history would sit under the restored screens
+        AndroidUtilities.runOnUIThread(() -> present(activity, fragment, 0));
+    }
+
+    /**
+     * presentFragment refuses during a transition; the alert is already gone, so wait it out briefly. Only the
+     * transition is retried: a false return can also mean the tablet delegate presented it elsewhere.
+     */
+    private static void present(LaunchActivity activity, StatusTrackActivity fragment, int tries) {
+        // another alert switched accounts while this one waited: its history must not land in that stack
+        if (activity.isFinishing() || fragment.getCurrentAccount() != UserConfig.selectedAccount) return;
+        // a tablet presents it in the layers layout instead, so that one's transition counts too
+        org.telegram.ui.ActionBar.INavigationLayout layers = activity.getLayersActionBarLayout();
+        if (tries < 5 && (activity.getActionBarLayout().checkTransitionAnimation() || layers != null && layers.checkTransitionAnimation())) {
+            AndroidUtilities.runOnUIThread(() -> present(activity, fragment, tries + 1), 300);
+            return;
+        }
+        activity.presentFragment(fragment);
+    }
+
     static String ensureChannel(Context ctx) {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
@@ -804,6 +1014,7 @@ public final class StatusTrackController {
 
     public void setTracking(long uid, boolean on) {
         if (dead) return;
+        pollGen++;
         Tracked t = people.get(uid);
         if (on) {
             // claims the store for this account, or wipes another account's first, before anything is written
@@ -825,6 +1036,8 @@ public final class StatusTrackController {
             any = hasTracking();
         }
         changed(t);
+        // while the screen is up, so the service may start
+        syncBackground();
     }
 
     public void setNotify(long uid, boolean on) {
@@ -846,6 +1059,8 @@ public final class StatusTrackController {
         TLRPC.User u = MessagesController.getInstance(account).getUser(uid);
         if (u != null && u.status instanceof TLRPC.TL_userStatusOnline) clearedExpires.put(uid, u.status.expires);
         cancelNotification(uid);
+        // a poll already in flight read the history the user just deleted: it must not refill it
+        pollGen++;
         if (t.startedAt <= 0) {
             people.remove(uid);
             refreshAnyEntry();

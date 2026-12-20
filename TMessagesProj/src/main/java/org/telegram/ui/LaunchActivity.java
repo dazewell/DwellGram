@@ -3101,6 +3101,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                         NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
                         push_user_id = userId;
                     }
+                } else if (intent.getAction().equals(com.dazewell.gram.statustrack.StatusTrackController.ACTION_OPEN)) {
+                    // NagramX: #status-track's "is online" alert opens the person's online history, never the chat, so nothing gets read
+                    com.dazewell.gram.statustrack.StatusTrackController.openFromIntent(this, intent);
                 } else if (intent.getAction().startsWith("com.tmessages.openchat")) {
 //                    Integer chatIdInt = intent.getIntExtra("chatId", 0);
                     long chatId = intent.getLongExtra("chatId", 0);

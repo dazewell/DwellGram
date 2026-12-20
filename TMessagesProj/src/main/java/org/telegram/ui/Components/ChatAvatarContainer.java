@@ -500,6 +500,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 setOnClickListener(v -> {
                     openProfile(false);
                 });
+                com.dazewell.gram.statustrack.StatusTrackMenu.watchHeader(this); // NagramX: #status-track, notes whether a tap began on the last seen line
             }
 
             TLRPC.Chat chat = parentFragment.getCurrentChat();
@@ -791,6 +792,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     public void openProfile(boolean byAvatar, boolean fromChatAnimation, boolean removeLast) {
+        if (!byAvatar && com.dazewell.gram.statustrack.StatusTrackMenu.openFromHeader(this, parentFragment)) return; // NagramX: #status-track, a tracked person's last seen opens their history
         if (byAvatar && (AndroidUtilities.isTablet() || AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y || !avatarImageView.getImageReceiver().hasNotThumb())) {
             byAvatar = false;
         }

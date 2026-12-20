@@ -31,13 +31,24 @@ public class StatusTrackActivity extends UniversalFragment {
     private static final int ID_NOTIFY = 2;
     private static final int ID_CHANNEL = 3;
     private static final int ID_CLEAR = 4;
+    private static final int ID_ACTIVE = 5;
     /** a shorter unobserved stretch is noise (reconnects), not worth a row */
     private static final int MIN_GAP_SECONDS = 120;
+    private static final int ID_SHOW_ALL = 6;
+    private static final int SESSIONS_SHOWN = 5;
 
     private final long userId;
+    /** the summary's day (local midnight), 0 for today; a past day keeps showing until changed */
+    private int summaryDay;
+    /** the neighbouring days with sessions, as the last fill found them; 0 for none that way */
+    private int prevSumDay, nextSumDay;
+    /** kept across list rebuilds, like the strips */
+    private StatusTrackDayBar dayBar;
     /** the week card and per-day bars, kept across list rebuilds so a refresh only redraws them */
     private StatusTrackStrips weekStrips;
-    private final android.util.SparseArray<StatusTrackStrips> dayStrips = new android.util.SparseArray<>();
+    private StatusTrackStrips dayStrip;
+    /** the chosen day's list in full rather than its latest SESSIONS_SHOWN; back to short on a day switch */
+    private boolean showAll;
 
     private final Runnable onChange = () -> {
         if (listView != null) listView.adapter.update(true);
@@ -154,10 +165,8 @@ public class StatusTrackActivity extends UniversalFragment {
         items.add(UItem.asCheck(ID_NOTIFY, getString(R.string.StatusTrackNotify)).setChecked(c.isNotify(userId)).setEnabled(tracking));
         items.add(UItem.asButton(ID_CHANNEL, getString(R.string.StatusTrackNotifySettings)));
         TLRPC.User user = getMessagesController().getUser(userId);
-        items.add(UItem.asShadow(hidesStatus(user)
-                ? formatString(R.string.StatusTrackHiddenInfo, userName())
-                : getString(R.string.StatusTrackInfo)));
-        items.add(UItem.asShadow(badgeInfo()));
+        if (hidesStatus(user)) items.add(UItem.asShadow(formatString(R.string.StatusTrackHiddenInfo, userName())));
+        items.add(UItem.asShadow(info()));
 
         ArrayList<Row> rows = new ArrayList<>();
         for (StatusTrackController.Session s : c.getSessions(userId)) {
@@ -191,23 +200,67 @@ public class StatusTrackActivity extends UniversalFragment {
         cal.set(Calendar.SECOND, 0);
         cal.set(Calendar.MILLISECOND, 0);
         int todayStart = (int) (cal.getTimeInMillis() / 1000);
+        // the chosen day's summary, sessions clipped to that day
+        // re-snapped, so a time zone change since the pick still lands on a local midnight
+        int sumStart = summaryDay != 0 && dayStart(summaryDay) < todayStart ? dayStart(summaryDay) : todayStart;
+        int sumEnd = nextDay(sumStart);
         int total = 0, count = 0;
         for (Row r : rows) {
-            if (r.gap || r.end <= todayStart) continue;
-            total += r.end - Math.max(r.start, todayStart);
+            // the last second a session covers; a zero-length one is a point on its own second
+            if (r.gap || Math.max(r.start, r.end - 1) < sumStart || r.start >= sumEnd) continue;
+            total += Math.min(r.end, sumEnd) - Math.max(r.start, sumStart);
             count++;
         }
-        items.add(UItem.asHeader(getString(R.string.StatusTrackToday)));
+        // step through the days that have sessions; each button only while there is a day that way
+        ArrayList<Integer> days = summaryDays(rows, todayStart);
+        prevSumDay = 0;
+        for (int day : days) if (day < sumStart) { prevSumDay = day; break; }
+        nextSumDay = 0;
+        for (int day : days) if (day > sumStart) nextSumDay = day;
+        if (sumStart < todayStart && nextSumDay == 0) nextSumDay = todayStart;
+        // ‹ day › in place of the section header, so switching days sits where the day is named
+        if (dayBar == null) dayBar = new StatusTrackDayBar(getContext(), getResourceProvider());
+        int todayNow = todayStart;
+        dayBar.set(dayLabel(sumStart, todayStart),
+                prevSumDay != 0 ? () -> showDay(prevSumDay, todayNow) : null,
+                nextSumDay != 0 ? () -> showDay(nextSumDay, todayNow) : null);
+        items.add(UItem.asCustom(dayBar));
         items.add(UItem.asButton(0, getString(R.string.StatusTrackTimeOnline), duration(total)));
         items.add(UItem.asButton(0, getString(R.string.StatusTrackSessions), Integer.toString(count)));
         items.add(UItem.asButton(0, getString(R.string.StatusTrackAverage), count > 0 ? duration(total / count) : "—"));
-        items.add(UItem.asShadow(null));
 
         ArrayList<int[]> segs = new ArrayList<>(rows.size());
         for (Row r : gaps) segs.add(new int[]{r.start, r.end, StatusTrackStrips.KIND_GAP});
         for (Row r : rows) {
             segs.add(new int[]{r.start, r.end, r.approx ? StatusTrackStrips.KIND_APPROX : StatusTrackStrips.KIND_EXACT});
         }
+        // the same day's bar and sessions in the same card, so the one ‹ day › switch drives all of it
+        if (dayStrip == null) dayStrip = new StatusTrackStrips(getContext(), getResourceProvider());
+        dayStrip.set(new int[]{sumStart}, new int[]{sumEnd}, false, segs, now);
+        items.add(UItem.asCustom(dayStrip));
+        int shown = 0;
+        for (Row r : rows) {
+            // the same test as the totals, so a session crossing midnight is listed on both days
+            if (Math.max(r.start, r.end - 1) < sumStart || r.start >= sumEnd) continue;
+            if (!showAll && shown == SESSIONS_SHOWN) break;
+            shown++;
+            // a range whenever the session has a length, so a short visit still shows when they left (#status-track)
+            if (!r.open && r.end - r.start < 5) {
+                // a status seen once, with no length to speak of
+                items.add(UItem.asButton(0, time(r.start), getString(R.string.StatusTrackSeenOnline)));
+            } else {
+                // clipped to the day like its total; "now" only while the open end is inside it
+                int from = Math.max(r.start, sumStart), to = Math.min(r.end, sumEnd);
+                String range = time(from) + " – " + (r.open && r.end < sumEnd ? getString(R.string.StatusTrackNow) : time(to));
+                String value = duration(to - from);
+                if (r.approx) value = getString(R.string.StatusTrackApprox) + " " + value;
+                items.add(UItem.asButton(0, range, value));
+            }
+        }
+        if (!showAll && count > shown) {
+            items.add(UItem.asButton(ID_SHOW_ALL, R.drawable.arrow_more, formatString(R.string.StatusTrackShowAll, count)).accent());
+        }
+        items.add(UItem.asShadow(count > 0 ? null : getString(R.string.StatusTrackEmpty)));
         int[] week = new int[7];
         int[] weekEnds = new int[7];
         int d = todayStart;
@@ -222,45 +275,20 @@ public class StatusTrackActivity extends UniversalFragment {
         items.add(UItem.asCustom(weekStrips));
         items.add(UItem.asShadow(getString(R.string.StatusTrackBarsInfo)));
 
-        boolean anySession = false;
-        int day = Integer.MIN_VALUE;
-        for (Row r : rows) {
-            int rowDay = dayStart(r.start);
-            if (rowDay != day) {
-                if (day != Integer.MIN_VALUE) items.add(UItem.asShadow(null));
-                day = rowDay;
-                items.add(UItem.asHeader(dayLabel(rowDay, todayStart)));
-                StatusTrackStrips strip = dayStrips.get(rowDay);
-                if (strip == null) {
-                    strip = new StatusTrackStrips(getContext(), getResourceProvider());
-                    dayStrips.put(rowDay, strip);
-                }
-                strip.set(new int[]{rowDay}, new int[]{nextDay(rowDay)}, false, segs, now);
-                items.add(UItem.asCustom(strip));
-            }
-            anySession = true;
-            if (!r.open && r.end - r.start < 60) {
-                // a status seen once, with no length to speak of
-                items.add(UItem.asButton(0, time(r.start), getString(R.string.StatusTrackSeenOnline)));
-            } else {
-                String range = time(r.start) + " – " + (r.open ? getString(R.string.StatusTrackNow) : time(r.end));
-                String value = duration(r.end - r.start);
-                if (r.approx) value = getString(R.string.StatusTrackApprox) + " " + value;
-                items.add(UItem.asButton(0, range, value));
-            }
-        }
-        if (day != Integer.MIN_VALUE) items.add(UItem.asShadow(anySession ? null : getString(R.string.StatusTrackEmpty)));
-        else items.add(UItem.asShadow(getString(R.string.StatusTrackEmpty)));
-
         if (c.hasEntry(userId) && (!c.getSessions(userId).isEmpty() || open != null)) {
             items.add(UItem.asButton(ID_CLEAR, getString(R.string.StatusTrackClear)).red());
             items.add(UItem.asShadow(null));
         }
+        // global, so it comes last under its own header, after everything about this person
+        boolean forced = StatusTrackController.isActiveForced();
+        items.add(UItem.asHeader(getString(R.string.StatusTrackAllPeople)));
+        items.add(UItem.asCheck(ID_ACTIVE, getString(R.string.StatusTrackActive)).setChecked(StatusTrackController.isActive()).setEnabled(!forced));
+        items.add(UItem.asShadow(getString(forced ? R.string.StatusTrackActiveGhost : R.string.StatusTrackActiveInfo)));
     }
 
     /** the explanation with the badge's eye inline, tinted like the badge */
-    private CharSequence badgeInfo() {
-        String text = getString(R.string.StatusTrackBadgeInfo);
+    private CharSequence info() {
+        String text = getString(R.string.StatusTrackInfo);
         int at = text.indexOf("%1$s");
         if (at < 0) return text;
         android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(text);
@@ -293,7 +321,7 @@ public class StatusTrackActivity extends UniversalFragment {
 
     private static String dayLabel(int day, int today) {
         if (day == today) return getString(R.string.StatusTrackToday);
-        if (day == dayStart(today - 3600)) return getString(R.string.Yesterday);
+        if (day == dayStart(today - 3600)) return getString(R.string.StatusTrackYesterday);
         return LocaleController.getInstance().getFormatterDayMonth().format(day * 1000L);
     }
 
@@ -319,16 +347,46 @@ public class StatusTrackActivity extends UniversalFragment {
                 if (!c.isTracking(userId)) return;
                 c.setNotify(userId, !c.isNotify(userId));
                 break;
+            case ID_ACTIVE:
+                if (StatusTrackController.isActiveForced()) return;
+                xyz.nextalone.nagram.NaConfig.INSTANCE.getStatusTrackActive().toggleConfigBool();
+                StatusTrackController.onActiveToggled();
+                // now rather than at the next tick, so switching it off lets the connection sleep at once
+                c.syncBackground();
+                break;
             case ID_CHANNEL:
                 openChannelSettings();
                 return;
             case ID_CLEAR:
                 confirmClear();
                 return;
+            case ID_SHOW_ALL:
+                showAll = true;
+                break;
             default:
                 return;
         }
         listView.adapter.update(true);
+    }
+
+    private void showDay(int day, int todayStart) {
+        summaryDay = day >= todayStart ? 0 : day;
+        showAll = false;
+        listView.adapter.update(true);
+    }
+
+    /** past days with a session, newest first */
+    private static ArrayList<Integer> summaryDays(ArrayList<Row> rows, int todayStart) {
+        ArrayList<Integer> days = new ArrayList<>();
+        for (Row r : rows) {
+            if (r.gap) continue;
+            // a session crossing midnight counts for both days
+            for (int day = dayStart(r.start); day < todayStart && day <= Math.max(r.start, r.end - 1); day = nextDay(day)) {
+                if (!days.contains(day)) days.add(day);
+            }
+        }
+        Collections.sort(days, Collections.reverseOrder());
+        return days;
     }
 
     private void openChannelSettings() {

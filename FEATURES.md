@@ -132,7 +132,7 @@ Telegram can ask the app to report whether a SIM is present, its slot, carrier c
 
 ### Online status history <!-- #status-track -->
 
-Track when someone is online: on their profile tap ⋮ → **Track online status**. Its history page shows today's time online, a 7-day chart and each session's start, end and length, with uncertain times marked approx. An eye on their avatar in chats and contacts marks who you track. **Notify when online** is off by default. Tracking never sets you online, even in Ghost Mode.
+Track when someone is online: profile ⋮ → **Track online status**; once tracked, tap their last seen in a chat header for the history: it shows each day's time online and sessions (switch days with ‹ ›) and a 7-day chart. An eye on their avatar marks who you track. **Active tracking** checks contacts every minute, even in the background, always on in Ghost Mode. Tracking never sets you online.
 
 ## Composer and input
 
