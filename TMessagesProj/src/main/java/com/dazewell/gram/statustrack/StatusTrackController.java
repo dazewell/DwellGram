@@ -625,7 +625,7 @@ public final class StatusTrackController {
                     }
                 }
             }
-            if (t.open != null && t.open.end + expireGrace(t.open) < now) {
+            if (t.open != null && t.open.end + expireGrace(t) < now) {
                 close(t, t.open.end, true);
                 ch = true;
             }
@@ -689,6 +689,20 @@ public final class StatusTrackController {
         StatusTrackService.update(account, want);
     }
 
+    /**
+     * Any thread (ConnectionsManager.sendRequestInternal). The resume ref held for tracking lets this account's
+     * status timer think it is on screen while another account is selected; it must not report it online.
+     * The Ayu Mode row's user-tapped pulse is left alone, as Ghost Mode leaves it.
+     */
+    public static void keepOffline(int account, org.telegram.tgnet.TLObject req) {
+        StatusTrackController c = instances.get(account);
+        if (c == null || !c.netHeld || account == UserConfig.selectedAccount) return;
+        if (req instanceof org.telegram.tgnet.tl.TL_account.updateStatus u && !u.offline
+                && !(req instanceof com.dazewell.gram.ownlastseen.StatusRefresh.OnlinePulse)) {
+            u.offline = true;
+        }
+    }
+
     /** Main thread. Contacts only: getStatuses returns nothing for anyone else. */
     private void maybePoll(MessagesController mc) {
         if (!isActive()) {
@@ -718,17 +732,18 @@ public final class StatusTrackController {
         lastPollMs = ms;
         android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track poll sent acc=" + account + " " + org.telegram.messenger.BuildConfig.BUILD_VERSION_STRING);
         int gen = pollGen;
+        int sentAt = now();
         cm.sendRequest(new TLRPC.TL_contacts_getStatuses(), (response, error) -> {
             if (!(response instanceof org.telegram.tgnet.Vector)) {
                 android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track poll failed acc=" + account + " err=" + (error != null ? error.code : 0));
                 return;
             }
             ArrayList<Object> list = ((org.telegram.tgnet.Vector) response).objects;
-            AndroidUtilities.runOnUIThread(() -> onPolled(list, gen));
+            AndroidUtilities.runOnUIThread(() -> onPolled(list, gen, sentAt));
         });
     }
 
-    private void onPolled(ArrayList<Object> list, int gen) {
+    private void onPolled(ArrayList<Object> list, int gen, int sentAt) {
         // a logout (or a rebuilt slot) since the request: these statuses belong to nobody here now; a tracking
         // start or stop since then: they were read before it, so they must not open (and alert) the new interval
         // Active tracking turned off since the request: the user stopped polling, so its answer must not record
@@ -751,6 +766,10 @@ public final class StatusTrackController {
             else if (st instanceof TLRPC.TL_userStatusLastWeek) st.expires = st.by_me ? -1001 : -101;
             else if (st instanceof TLRPC.TL_userStatusLastMonth) st.expires = st.by_me ? -1002 : -102;
             TLRPC.User u = mc.getUser(cs.user_id);
+            // a push that saw them go offline after this request left is newer: this snapshot must not reopen
+            // (and re-alert) a session that already ended
+            if (u != null && u.status instanceof TLRPC.TL_userStatusOffline && u.status.expires >= sentAt
+                    && !(st instanceof TLRPC.TL_userStatusOffline)) continue;
             if (u != null) u.status = st;
             boolean ch = closeAcrossGap(t, now);
             Session before = t.open;
@@ -789,8 +808,11 @@ public final class StatusTrackController {
      * next poll, up to a minute away, and an online status often expires sooner, so a 10 s grace split one
      * online stretch into a run of short "seen online" rows. A typing guess (FLAG_PRIVACY) has no poll behind it.
      */
-    private static int expireGrace(Session open) {
-        return (open.flags & FLAG_PRIVACY) == 0 && isActive() ? (int) (POLL_MS / 1000) + EXPIRE_GRACE : EXPIRE_GRACE;
+    private int expireGrace(Tracked t) {
+        // only a contact is polled; anyone else gets no refresh to wait for
+        TLRPC.User u = MessagesController.getInstance(account).getUser(t.uid);
+        boolean polled = isActive() && u != null && u.contact;
+        return (t.open.flags & FLAG_PRIVACY) == 0 && polled ? (int) (POLL_MS / 1000) + EXPIRE_GRACE : EXPIRE_GRACE;
     }
 
     /** @return whether the person's state changed */
@@ -799,7 +821,7 @@ public final class StatusTrackController {
             int expires = status.expires;
             if (expires <= now) return false;
             boolean split = false;
-            if (t.open != null && t.open.end + expireGrace(t.open) < now) {
+            if (t.open != null && t.open.end + expireGrace(t) < now) {
                 // it expired unrefreshed (we weren't watching): that session ended, this is a new one
                 close(t, t.open.end, true);
                 split = true;
@@ -929,7 +951,8 @@ public final class StatusTrackController {
      * transition is retried: a false return can also mean the tablet delegate presented it elsewhere.
      */
     private static void present(LaunchActivity activity, StatusTrackActivity fragment, int tries) {
-        if (activity.isFinishing()) return;
+        // another alert switched accounts while this one waited: its history must not land in that stack
+        if (activity.isFinishing() || fragment.getCurrentAccount() != UserConfig.selectedAccount) return;
         // a tablet presents it in the layers layout instead, so that one's transition counts too
         org.telegram.ui.ActionBar.INavigationLayout layers = activity.getLayersActionBarLayout();
         if (tries < 5 && (activity.getActionBarLayout().checkTransitionAnimation() || layers != null && layers.checkTransitionAnimation())) {

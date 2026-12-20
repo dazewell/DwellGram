@@ -453,6 +453,8 @@ public class ConnectionsManager extends BaseController {
         }
         // NagramX: a send landing while the app is in the background marks us online, and the status timer has already sent its one offline
         final var onComplete = com.dazewell.gram.ownlastseen.BackgroundSendOffline.wrap(currentAccount, object, interceptResult.effectiveOnComplete());
+        // NagramX: #status-track's background hold keeps an unselected account's network awake, which its status timer reads as on screen
+        com.dazewell.gram.statustrack.StatusTrackController.keepOffline(currentAccount, object);
         // --- Ghost Mode ---
 
         try {
