@@ -1120,6 +1120,8 @@
     <string name="StatusTrackBackgroundText">Tap to hide. Tracking keeps running.</string>
     <string name="StatusTrackHiddenInfo">%1$s hides their last seen. Sessions are guessed from messages and typing and marked approx.</string>
     <string name="StatusTrackToday">Today</string>
+    <string name="StatusTrackPrevDay">Previous day</string>
+    <string name="StatusTrackNextDay">Next day</string>
     <string name="StatusTrackWeek">Last 7 days</string>
     <string name="StatusTrackTimeOnline">Time online</string>
     <string name="StatusTrackSessions">Sessions</string>
