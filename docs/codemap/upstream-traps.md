@@ -3528,8 +3528,10 @@ within one account and dialog (`args[3]`), since channels number their messages 
 `MP4Builder` drops a track's start offset only while every sample's PTS is in
 order: the `stts` deltas start from the first sample. One sample out of order
 sets `outOfOrder` and writes a `ctts` box (`Track.java:371-375`) whose offsets
-equal the track's absolute first PTS. A round-video file whose PTS do not start
-at zero (pause, Infinite Recording rollover) then claims start + length (a 59 s
-file showed 1:59, went out as a plain video and played one second). The
+equal the track's absolute first PTS (box written by `MP4Builder.createCtts`,
+`MP4Builder.java:458-477`). Every Infinite Recording file after the first starts
+past zero; add one out-of-order audio frame (as after a resume) and the file
+claims start + length (a 59 s file showed 1:59, went out as a plain video and
+played one second). The
 recorder rebases every file to zero in `SegmentTimestamps`, reset in
 `InstantCameraView.createMuxer()` (`InstantCameraView.java:4039`).
