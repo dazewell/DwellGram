@@ -34,6 +34,8 @@ public class StatusTrackActivity extends UniversalFragment {
     private static final int ID_ACTIVE = 5;
     /** a shorter unobserved stretch is noise (reconnects), not worth a row */
     private static final int MIN_GAP_SECONDS = 120;
+    private static final int ID_SHOW_ALL = 6;
+    private static final int SESSIONS_SHOWN = 5;
 
     private final long userId;
     /** the summary's day (local midnight), 0 for today; a past day keeps showing until changed */
@@ -44,7 +46,9 @@ public class StatusTrackActivity extends UniversalFragment {
     private StatusTrackDayBar dayBar;
     /** the week card and per-day bars, kept across list rebuilds so a refresh only redraws them */
     private StatusTrackStrips weekStrips;
-    private final android.util.SparseArray<StatusTrackStrips> dayStrips = new android.util.SparseArray<>();
+    private StatusTrackStrips dayStrip;
+    /** the chosen day's list in full rather than its latest SESSIONS_SHOWN; back to short on a day switch */
+    private boolean showAll;
 
     private final Runnable onChange = () -> {
         if (listView != null) listView.adapter.update(true);
@@ -223,13 +227,37 @@ public class StatusTrackActivity extends UniversalFragment {
         items.add(UItem.asButton(0, getString(R.string.StatusTrackTimeOnline), duration(total)));
         items.add(UItem.asButton(0, getString(R.string.StatusTrackSessions), Integer.toString(count)));
         items.add(UItem.asButton(0, getString(R.string.StatusTrackAverage), count > 0 ? duration(total / count) : "—"));
-        items.add(UItem.asShadow(null));
 
         ArrayList<int[]> segs = new ArrayList<>(rows.size());
         for (Row r : gaps) segs.add(new int[]{r.start, r.end, StatusTrackStrips.KIND_GAP});
         for (Row r : rows) {
             segs.add(new int[]{r.start, r.end, r.approx ? StatusTrackStrips.KIND_APPROX : StatusTrackStrips.KIND_EXACT});
         }
+        // the same day's bar and sessions in the same card, so the one ‹ day › switch drives all of it
+        if (dayStrip == null) dayStrip = new StatusTrackStrips(getContext(), getResourceProvider());
+        dayStrip.set(new int[]{sumStart}, new int[]{sumEnd}, false, segs, now);
+        items.add(UItem.asCustom(dayStrip));
+        int shown = 0;
+        for (Row r : rows) {
+            // the same test as the totals, so a session crossing midnight is listed on both days
+            if (Math.max(r.start, r.end - 1) < sumStart || r.start >= sumEnd) continue;
+            if (!showAll && shown == SESSIONS_SHOWN) break;
+            shown++;
+            // a range whenever the session has a length, so a short visit still shows when they left (#status-track)
+            if (!r.open && r.end - r.start < 5) {
+                // a status seen once, with no length to speak of
+                items.add(UItem.asButton(0, time(r.start), getString(R.string.StatusTrackSeenOnline)));
+            } else {
+                String range = time(r.start) + " – " + (r.open ? getString(R.string.StatusTrackNow) : time(r.end));
+                String value = duration(r.end - r.start);
+                if (r.approx) value = getString(R.string.StatusTrackApprox) + " " + value;
+                items.add(UItem.asButton(0, range, value));
+            }
+        }
+        if (!showAll && count > shown) {
+            items.add(UItem.asButton(ID_SHOW_ALL, R.drawable.arrow_more, formatString(R.string.StatusTrackShowAll, count)).accent());
+        }
+        items.add(UItem.asShadow(count > 0 ? null : getString(R.string.StatusTrackEmpty)));
         int[] week = new int[7];
         int[] weekEnds = new int[7];
         int d = todayStart;
@@ -243,37 +271,6 @@ public class StatusTrackActivity extends UniversalFragment {
         items.add(UItem.asHeader(getString(R.string.StatusTrackWeek)));
         items.add(UItem.asCustom(weekStrips));
         items.add(UItem.asShadow(getString(R.string.StatusTrackBarsInfo)));
-
-        boolean anySession = false;
-        int day = Integer.MIN_VALUE;
-        for (Row r : rows) {
-            int rowDay = dayStart(r.start);
-            if (rowDay != day) {
-                if (day != Integer.MIN_VALUE) items.add(UItem.asShadow(null));
-                day = rowDay;
-                items.add(UItem.asHeader(dayLabel(rowDay, todayStart)));
-                StatusTrackStrips strip = dayStrips.get(rowDay);
-                if (strip == null) {
-                    strip = new StatusTrackStrips(getContext(), getResourceProvider());
-                    dayStrips.put(rowDay, strip);
-                }
-                strip.set(new int[]{rowDay}, new int[]{nextDay(rowDay)}, false, segs, now);
-                items.add(UItem.asCustom(strip));
-            }
-            anySession = true;
-            // a range whenever the session has a length, so a short visit still shows when they left (#status-track)
-            if (!r.open && r.end - r.start < 5) {
-                // a status seen once, with no length to speak of
-                items.add(UItem.asButton(0, time(r.start), getString(R.string.StatusTrackSeenOnline)));
-            } else {
-                String range = time(r.start) + " – " + (r.open ? getString(R.string.StatusTrackNow) : time(r.end));
-                String value = duration(r.end - r.start);
-                if (r.approx) value = getString(R.string.StatusTrackApprox) + " " + value;
-                items.add(UItem.asButton(0, range, value));
-            }
-        }
-        if (day != Integer.MIN_VALUE) items.add(UItem.asShadow(anySession ? null : getString(R.string.StatusTrackEmpty)));
-        else items.add(UItem.asShadow(getString(R.string.StatusTrackEmpty)));
 
         if (c.hasEntry(userId) && (!c.getSessions(userId).isEmpty() || open != null)) {
             items.add(UItem.asButton(ID_CLEAR, getString(R.string.StatusTrackClear)).red());
@@ -360,6 +357,9 @@ public class StatusTrackActivity extends UniversalFragment {
             case ID_CLEAR:
                 confirmClear();
                 return;
+            case ID_SHOW_ALL:
+                showAll = true;
+                break;
             default:
                 return;
         }
@@ -368,6 +368,7 @@ public class StatusTrackActivity extends UniversalFragment {
 
     private void showDay(int day, int todayStart) {
         summaryDay = day >= todayStart ? 0 : day;
+        showAll = false;
         listView.adapter.update(true);
     }
 

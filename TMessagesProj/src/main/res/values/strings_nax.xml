@@ -1131,6 +1131,7 @@
     <string name="StatusTrackBarsInfo">Solid: online. Light: approximate. Grey: DwellGram wasn\'t connected.</string>
     <string name="StatusTrackSeenOnline">seen online</string>
     <string name="StatusTrackEmpty">No sessions yet.</string>
+    <string name="StatusTrackShowAll">Show all %1$d</string>
     <string name="StatusTrackClear">Clear history</string>
     <string name="StatusTrackClearConfirm">Delete the online history recorded for %1$s?</string>
     <string name="StatusTrackMinutes">%1$d min</string>
