@@ -103,6 +103,13 @@ public final class StatusTrackMenu {
                 left = l;
                 right = r;
             }
+        } else if (line instanceof org.telegram.ui.Components.AnimatedTextView) {
+            org.telegram.ui.Components.AnimatedTextView text = (org.telegram.ui.Components.AnimatedTextView) line;
+            float w = text.getDrawable().getCurrentWidth();
+            boolean centred = (text.getDrawable().getGravity() & android.view.Gravity.HORIZONTAL_GRAVITY_MASK) == android.view.Gravity.CENTER_HORIZONTAL;
+            float l = centred ? line.getX() + (line.getWidth() - w) / 2f : line.getX() + line.getPaddingLeft();
+            left = l;
+            right = l + w;
         }
         int slop = org.telegram.messenger.AndroidUtilities.dp(8);
         return x >= left - slop && x <= right + slop;

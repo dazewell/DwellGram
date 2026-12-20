@@ -201,7 +201,8 @@ public class StatusTrackActivity extends UniversalFragment {
         int sumEnd = nextDay(sumStart);
         int total = 0, count = 0;
         for (Row r : rows) {
-            if (r.gap || r.end <= sumStart || r.start >= sumEnd) continue;
+            // the last second a session covers; a zero-length one is a point on its own second
+            if (r.gap || Math.max(r.start, r.end - 1) < sumStart || r.start >= sumEnd) continue;
             total += Math.min(r.end, sumEnd) - Math.max(r.start, sumStart);
             count++;
         }
@@ -345,6 +346,7 @@ public class StatusTrackActivity extends UniversalFragment {
             case ID_ACTIVE:
                 if (StatusTrackController.isActiveForced()) return;
                 xyz.nextalone.nagram.NaConfig.INSTANCE.getStatusTrackActive().toggleConfigBool();
+                StatusTrackController.onActiveToggled();
                 // now rather than at the next tick, so switching it off lets the connection sleep at once
                 c.syncBackground();
                 break;
@@ -374,7 +376,7 @@ public class StatusTrackActivity extends UniversalFragment {
         for (Row r : rows) {
             if (r.gap) continue;
             // a session crossing midnight counts for both days
-            for (int day = dayStart(r.start); day < todayStart && day < r.end; day = nextDay(day)) {
+            for (int day = dayStart(r.start); day < todayStart && day <= Math.max(r.start, r.end - 1); day = nextDay(day)) {
                 if (!days.contains(day)) days.add(day);
             }
         }

@@ -694,6 +694,14 @@ public final class StatusTrackController {
      * status timer think it is on screen while another account is selected; it must not report it online.
      * The Ayu Mode row's user-tapped pulse is left alone, as Ghost Mode leaves it.
      */
+    /** bumped on every Active tracking switch, so an answer from before an off-then-on is still dropped */
+    private static volatile int activeGen;
+
+    /** Main thread, from the Active tracking switch. */
+    static void onActiveToggled() {
+        activeGen++;
+    }
+
     /** Any thread. Whether only the tracker keeps this account's network awake: it is not the one on screen. */
     public static boolean holdsUnselected(int account) {
         StatusTrackController c = instances.get(account);
@@ -737,6 +745,7 @@ public final class StatusTrackController {
         lastPollMs = ms;
         android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track poll sent acc=" + account + " " + org.telegram.messenger.BuildConfig.BUILD_VERSION_STRING);
         int gen = pollGen;
+        int active = activeGen;
         int sentAt = now();
         cm.sendRequest(new TLRPC.TL_contacts_getStatuses(), (response, error) -> {
             if (!(response instanceof org.telegram.tgnet.Vector)) {
@@ -744,15 +753,15 @@ public final class StatusTrackController {
                 return;
             }
             ArrayList<Object> list = ((org.telegram.tgnet.Vector) response).objects;
-            AndroidUtilities.runOnUIThread(() -> onPolled(list, gen, sentAt));
+            AndroidUtilities.runOnUIThread(() -> onPolled(list, gen, sentAt, active));
         });
     }
 
-    private void onPolled(ArrayList<Object> list, int gen, int sentAt) {
+    private void onPolled(ArrayList<Object> list, int gen, int sentAt, int active) {
         // a logout (or a rebuilt slot) since the request: these statuses belong to nobody here now; a tracking
         // start or stop since then: they were read before it, so they must not open (and alert) the new interval
         // Active tracking turned off since the request: the user stopped polling, so its answer must not record
-        if (dead || instances.get(account) != this || !any || gen != pollGen || !isActive()) {
+        if (dead || instances.get(account) != this || !any || gen != pollGen || !isActive() || active != activeGen) {
             android.util.Log.i("StatusTrack", "NAX_SMOKE_status-track poll dropped acc=" + account + " gen=" + (gen != pollGen));
             return;
         }
@@ -775,6 +784,9 @@ public final class StatusTrackController {
             // (and re-alert) a session that already ended
             if (u != null && u.status instanceof TLRPC.TL_userStatusOffline && u.status.expires >= sentAt
                     && !(st instanceof TLRPC.TL_userStatusOffline)) continue;
+            // both offline: keep whichever went offline later
+            if (u != null && u.status instanceof TLRPC.TL_userStatusOffline && st instanceof TLRPC.TL_userStatusOffline
+                    && u.status.expires > st.expires) continue;
             if (u != null) u.status = st;
             boolean ch = closeAcrossGap(t, now);
             Session before = t.open;
