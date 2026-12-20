@@ -155,15 +155,8 @@ public class StatusTrackActivity extends UniversalFragment {
         items.add(UItem.asCheck(ID_NOTIFY, getString(R.string.StatusTrackNotify)).setChecked(c.isNotify(userId)).setEnabled(tracking));
         items.add(UItem.asButton(ID_CHANNEL, getString(R.string.StatusTrackNotifySettings)));
         TLRPC.User user = getMessagesController().getUser(userId);
-        items.add(UItem.asShadow(hidesStatus(user)
-                ? formatString(R.string.StatusTrackHiddenInfo, userName())
-                : getString(R.string.StatusTrackInfo)));
-        items.add(UItem.asShadow(badgeInfo()));
-        // global, so it sits under its own header rather than among this person's switches
-        boolean forced = StatusTrackController.isActiveForced();
-        items.add(UItem.asHeader(getString(R.string.StatusTrackAllPeople)));
-        items.add(UItem.asCheck(ID_ACTIVE, getString(R.string.StatusTrackActive)).setChecked(StatusTrackController.isActive()).setEnabled(!forced));
-        items.add(UItem.asShadow(getString(forced ? R.string.StatusTrackActiveGhost : R.string.StatusTrackActiveInfo)));
+        if (hidesStatus(user)) items.add(UItem.asShadow(formatString(R.string.StatusTrackHiddenInfo, userName())));
+        items.add(UItem.asShadow(info()));
 
         ArrayList<Row> rows = new ArrayList<>();
         for (StatusTrackController.Session s : c.getSessions(userId)) {
@@ -263,11 +256,16 @@ public class StatusTrackActivity extends UniversalFragment {
             items.add(UItem.asButton(ID_CLEAR, getString(R.string.StatusTrackClear)).red());
             items.add(UItem.asShadow(null));
         }
+        // global, so it comes last under its own header, after everything about this person
+        boolean forced = StatusTrackController.isActiveForced();
+        items.add(UItem.asHeader(getString(R.string.StatusTrackAllPeople)));
+        items.add(UItem.asCheck(ID_ACTIVE, getString(R.string.StatusTrackActive)).setChecked(StatusTrackController.isActive()).setEnabled(!forced));
+        items.add(UItem.asShadow(getString(forced ? R.string.StatusTrackActiveGhost : R.string.StatusTrackActiveInfo)));
     }
 
     /** the explanation with the badge's eye inline, tinted like the badge */
-    private CharSequence badgeInfo() {
-        String text = getString(R.string.StatusTrackBadgeInfo);
+    private CharSequence info() {
+        String text = getString(R.string.StatusTrackInfo);
         int at = text.indexOf("%1$s");
         if (at < 0) return text;
         android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(text);
