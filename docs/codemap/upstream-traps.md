@@ -3522,3 +3522,16 @@ an observer that counts confirmations can't halve its count: deduplicate on the 
 within one account and dialog (`args[3]`), since channels number their messages separately.
 
 *(Established 2026-12-14, `#text-memo-signature`.)*
+
+## `Track.prepare` keeps a track's absolute start offset once any sample is out of order
+
+`MP4Builder` drops a track's start offset only while every sample's PTS is in
+order: the `stts` deltas start from the first sample. One sample out of order
+sets `outOfOrder` and writes a `ctts` box (`Track.java:371-375`) whose offsets
+equal the track's absolute first PTS (box written by `MP4Builder.createCtts`,
+`MP4Builder.java:458-477`). Every Infinite Recording file after the first starts
+past zero; add one out-of-order audio frame (as after a resume) and the file
+claims start + length (a 59 s file showed 1:59, went out as a plain video and
+played one second). The
+recorder rebases every file to zero in `SegmentTimestamps`, reset in
+`InstantCameraView.createMuxer()` (`InstantCameraView.java:4039`).

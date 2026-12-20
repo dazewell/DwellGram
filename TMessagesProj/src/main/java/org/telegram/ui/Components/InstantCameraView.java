@@ -3064,6 +3064,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         // NagramX: kept so a segment rollover can re-add both tracks to the next file's muxer
         private MediaFormat videoTrackFormat;
         private MediaFormat audioTrackFormat;
+        private final com.dazewell.gram.videonote.SegmentTimestamps segmentTimestamps = new com.dazewell.gram.videonote.SegmentTimestamps(); // NagramX (#video-pause-pts-fix)
         private volatile File rolloverFile;
         private boolean waitingForSyncFrame;
 
@@ -4008,8 +4009,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             }
             // NagramX: unlike a pause, nothing here stops the camera, AudioRecord or either MediaCodec, so
             // the A/V sync fields are left alone rather than reset -- resetting them here is what used to
-            // re-arm start-of-recording sync and discard audio right at the boundary (Track.prepare rebases
-            // each file to its own first sample anyway, so a climbing PTS across segments is fine).
+            // re-arm start-of-recording sync and discard audio right at the boundary (createMuxer's
+            // SegmentTimestamps.reset rebases each file to zero, so a climbing PTS across segments is fine).
             // segmentAudioStartTime is the one exception: it needs a fresh per-segment baseline for the
             // 60s cutoff above.
             segmentAudioStartTime = -1;
@@ -4037,6 +4038,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             movie.setRotation(0);
             movie.setSize(videoWidth, videoHeight);
             mediaMuxer = new MP4Builder().createMovie(movie, isSecretChat, false);
+            segmentTimestamps.reset(); // NagramX (#video-pause-pts-fix): a new file, fresh or rollover, rebases to zero
             mediaMuxer.setAllowSyncFiles(allowSendingWhileRecording = SharedConfig.deviceIsHigh());
         }
 
@@ -4787,6 +4789,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                                 }
                                 firstEncode = false;
                             }
+                            videoBufferInfo.presentationTimeUs = segmentTimestamps.video(videoBufferInfo.presentationTimeUs); // NagramX (#video-pause-pts-fix): each file starts at zero, see SegmentTimestamps
                             if (WRITE_TO_FILE_IN_BACKGROUND) {
                                 MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
                                 bufferInfo.size = videoBufferInfo.size;
@@ -4889,6 +4892,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                     audioBufferInfo.size = 0;
                 }
                 if (audioBufferInfo.size != 0) {
+                    audioBufferInfo.presentationTimeUs = segmentTimestamps.audio(audioBufferInfo.presentationTimeUs); // NagramX: one frame out of order after a resume leaked the climbing offset into a ctts box (#video-pause-pts-fix)
                     if (WRITE_TO_FILE_IN_BACKGROUND) {
                         MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
                         bufferInfo.size = audioBufferInfo.size;
