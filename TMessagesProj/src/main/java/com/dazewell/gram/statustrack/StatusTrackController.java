@@ -1073,6 +1073,8 @@ public final class StatusTrackController {
         TLRPC.User u = MessagesController.getInstance(account).getUser(uid);
         if (u != null && u.status instanceof TLRPC.TL_userStatusOnline) clearedExpires.put(uid, u.status.expires);
         cancelNotification(uid);
+        // a poll already in flight read the history the user just deleted: it must not refill it
+        pollGen++;
         if (t.startedAt <= 0) {
             people.remove(uid);
             refreshAnyEntry();
