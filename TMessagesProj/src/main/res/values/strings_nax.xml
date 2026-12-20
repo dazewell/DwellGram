@@ -1108,8 +1108,6 @@
     <!-- Online status history for one person #status-track -->
     <string name="StatusTrackStart">Track online status</string>
     <string name="StatusTrackHistory">Online history</string>
-    <string name="StatusTrackStarted">Tracking when %1$s is online</string>
-    <string name="StatusTrackView">View</string>
     <string name="StatusTrackNotify">Notify when online</string>
     <string name="StatusTrackNotifySettings">Notification settings</string>
     <string name="StatusTrackInfo">Sessions are recorded only while DwellGram is connected. Your own status and Ghost Mode stay as they are.</string>

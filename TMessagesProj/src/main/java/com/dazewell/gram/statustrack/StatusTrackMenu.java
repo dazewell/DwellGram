@@ -1,6 +1,5 @@
 package com.dazewell.gram.statustrack;
 
-import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
 import org.telegram.messenger.MessagesController;
@@ -11,7 +10,6 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.Components.BulletinFactory;
 
 /** The profile ⋮ item (#status-track): starts tracking, then opens the history. */
 public final class StatusTrackMenu {
@@ -50,10 +48,8 @@ public final class StatusTrackMenu {
             c.setTracking(userId, true);
             item.setText(getString(R.string.StatusTrackHistory));
             showsHistory[0] = true;
-            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check,
-                    formatString(R.string.StatusTrackStarted, UserObject.getFirstName(user)),
-                    getString(R.string.StatusTrackView),
-                    () -> fragment.presentFragment(new StatusTrackActivity(userId))).show();
+            // straight to the page: its switches (alerts, active tracking) are what a new tracker wants next
+            fragment.presentFragment(new StatusTrackActivity(userId));
         });
     }
 }

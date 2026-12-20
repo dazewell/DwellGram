@@ -3,7 +3,6 @@ package com.dazewell.gram.statustrack;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -22,6 +21,7 @@ public final class StatusTrackBadge {
 
     private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static Drawable eye;
+    private static int eyeColor;
 
     private StatusTrackBadge() {
     }
@@ -38,12 +38,16 @@ public final class StatusTrackBadge {
         if (scale <= 0 || !shows(account, user)) return;
         if (eye == null) {
             eye = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.msg_views).mutate();
-            eye.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
+        }
+        // accent eye on a background-coloured disc: quieter than a filled accent badge; tinted per draw so a
+        // theme switch follows
+        int accent = Theme.getColor(Theme.key_chats_unreadCounter, rp);
+        if (accent != eyeColor) {
+            eyeColor = accent;
+            eye.setColorFilter(new PorterDuffColorFilter(accent, PorterDuff.Mode.SRC_IN));
         }
         paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, rp));
         canvas.drawCircle(cx, cy, dp(8.5f) * scale, paint);
-        paint.setColor(Theme.getColor(Theme.key_chats_unreadCounter, rp));
-        canvas.drawCircle(cx, cy, dp(7f) * scale, paint);
         // the eye is wider than tall (17x12); keep its proportions or it reads as a ring
         float w = dp(10.5f) * scale;
         float h = w * eye.getIntrinsicHeight() / Math.max(1, eye.getIntrinsicWidth());
