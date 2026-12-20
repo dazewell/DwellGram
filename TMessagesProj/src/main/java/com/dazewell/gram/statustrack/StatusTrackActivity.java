@@ -32,8 +32,6 @@ public class StatusTrackActivity extends UniversalFragment {
     private static final int ID_CHANNEL = 3;
     private static final int ID_CLEAR = 4;
     private static final int ID_ACTIVE = 5;
-    private static final int ID_PREV_DAY = 6;
-    private static final int ID_NEXT_DAY = 7;
     /** a shorter unobserved stretch is noise (reconnects), not worth a row */
     private static final int MIN_GAP_SECONDS = 120;
 
@@ -42,6 +40,8 @@ public class StatusTrackActivity extends UniversalFragment {
     private int summaryDay;
     /** the neighbouring days with sessions, as the last fill found them; 0 for none that way */
     private int prevSumDay, nextSumDay;
+    /** kept across list rebuilds, like the strips */
+    private StatusTrackDayBar dayBar;
     /** the week card and per-day bars, kept across list rebuilds so a refresh only redraws them */
     private StatusTrackStrips weekStrips;
     private final android.util.SparseArray<StatusTrackStrips> dayStrips = new android.util.SparseArray<>();
@@ -206,7 +206,6 @@ public class StatusTrackActivity extends UniversalFragment {
             total += Math.min(r.end, sumEnd) - Math.max(r.start, sumStart);
             count++;
         }
-        items.add(UItem.asHeader(dayLabel(sumStart, todayStart)));
         // step through the days that have sessions; each button only while there is a day that way
         ArrayList<Integer> days = summaryDays(rows, todayStart);
         prevSumDay = 0;
@@ -214,11 +213,16 @@ public class StatusTrackActivity extends UniversalFragment {
         nextSumDay = 0;
         for (int day : days) if (day > sumStart) nextSumDay = day;
         if (sumStart < todayStart && nextSumDay == 0) nextSumDay = todayStart;
+        // ‹ day › in place of the section header, so switching days sits where the day is named
+        if (dayBar == null) dayBar = new StatusTrackDayBar(getContext(), getResourceProvider());
+        int todayNow = todayStart;
+        dayBar.set(dayLabel(sumStart, todayStart),
+                prevSumDay != 0 ? () -> showDay(prevSumDay, todayNow) : null,
+                nextSumDay != 0 ? () -> showDay(nextSumDay, todayNow) : null);
+        items.add(UItem.asCustom(dayBar));
         items.add(UItem.asButton(0, getString(R.string.StatusTrackTimeOnline), duration(total)));
         items.add(UItem.asButton(0, getString(R.string.StatusTrackSessions), Integer.toString(count)));
         items.add(UItem.asButton(0, getString(R.string.StatusTrackAverage), count > 0 ? duration(total / count) : "—"));
-        if (prevSumDay != 0) items.add(UItem.asButton(ID_PREV_DAY, getString(R.string.StatusTrackPrevDay), dayLabel(prevSumDay, todayStart)));
-        if (nextSumDay != 0) items.add(UItem.asButton(ID_NEXT_DAY, getString(R.string.StatusTrackNextDay), dayLabel(nextSumDay, todayStart)));
         items.add(UItem.asShadow(null));
 
         ArrayList<int[]> segs = new ArrayList<>(rows.size());
@@ -356,17 +360,14 @@ public class StatusTrackActivity extends UniversalFragment {
             case ID_CLEAR:
                 confirmClear();
                 return;
-            case ID_PREV_DAY:
-                if (prevSumDay == 0) return;
-                summaryDay = prevSumDay;
-                break;
-            case ID_NEXT_DAY:
-                if (nextSumDay == 0) return;
-                summaryDay = nextSumDay >= dayStart(c.getNow()) ? 0 : nextSumDay;
-                break;
             default:
                 return;
         }
+        listView.adapter.update(true);
+    }
+
+    private void showDay(int day, int todayStart) {
+        summaryDay = day >= todayStart ? 0 : day;
         listView.adapter.update(true);
     }
 
