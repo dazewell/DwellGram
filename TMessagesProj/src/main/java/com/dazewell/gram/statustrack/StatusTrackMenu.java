@@ -95,8 +95,12 @@ public final class StatusTrackMenu {
         float left = line.getX(), right = line.getX() + line.getWidth();
         if (line instanceof org.telegram.ui.ActionBar.SimpleTextView) {
             org.telegram.ui.ActionBar.SimpleTextView text = (org.telegram.ui.ActionBar.SimpleTextView) line;
-            left = text.getTextStartX();
-            right = left + text.getTextWidth();
+            float l = text.getTextStartX(), r = l + text.getTextWidth();
+            // an RTL layout's offset can put these outside the view: then the whole line counts, as before
+            if (l >= left && r <= right) {
+                left = l;
+                right = r;
+            }
         }
         int slop = org.telegram.messenger.AndroidUtilities.dp(8);
         return x >= left - slop && x <= right + slop;
