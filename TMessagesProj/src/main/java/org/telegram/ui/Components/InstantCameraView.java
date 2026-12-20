@@ -3568,7 +3568,9 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                     if (prevAudioLast >= 0) {
                         time += prevAudioLast;
                     }
-                    audioLastDt = time - audioLast;
+                    // NagramX: audioLast is -1 until the first input after a start or resume; a step from that sentinel
+                    // is the whole recorded time, and a pause right then would push the audio clock that far ahead (#video-repause-pts-fix)
+                    if (audioLast >= 0) audioLastDt = time - audioLast;
                     audioLast = time;
                     audioEncoder.queueInputBuffer(inputBufferIndex, 0, inputBuffer.position(), time, isLast ? MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
                     if (isLast) {
@@ -4511,7 +4513,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
 
                 if (fromPause) {
                     prevVideoLast = videoLast + videoLastDt;
-                    prevAudioLast = audioLast + audioLastDt;
+                    // NagramX: no audio since the last resume leaves prevAudioLast where it already points; -1 + dt would rewind the clock (#video-repause-pts-fix)
+                    if (audioLast >= 0) prevAudioLast = audioLast + audioLastDt;
                     firstVideoFrameSincePause = true;
                 } else {
                     prevVideoLast = -1;
