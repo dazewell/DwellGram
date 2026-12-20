@@ -37,6 +37,11 @@ public class StatusTrackService extends Service {
     /** main thread only: which accounts want the service */
     private static final boolean[] wanted = new boolean[UserConfig.MAX_ACCOUNT_COUNT];
     private static boolean running;
+    /** main thread: a sticky restart is waiting for contacts to load, so a "not wanted" must not stop it yet */
+    private static boolean restoring;
+    private static final int RESTORE_TRIES = 15;
+    private static final long RESTORE_STEP_MS = 2000;
+    private boolean destroyed;
 
     /** Main thread. Starts the service when the first account wants it and stops it after the last. */
     static void update(int account, boolean want) {
@@ -49,7 +54,7 @@ public class StatusTrackService extends Service {
                 // by the next tick, so it lands as soon as the app is opened
                 androidx.core.content.ContextCompat.startForegroundService(ctx, new Intent(ctx, StatusTrackService.class));
                 running = true;
-            } else if (!any && running) {
+            } else if (!any && running && !restoring) {
                 ctx.stopService(new Intent(ctx, StatusTrackService.class));
                 running = false;
             }
@@ -95,21 +100,40 @@ public class StatusTrackService extends Service {
         } catch (Throwable e) {
             FileLog.e(e);
         }
-        // a sticky restart after the process was killed: the controllers re-take their connection holds
-        AndroidUtilities.runOnUIThread(() -> {
-            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                if (UserConfig.getInstance(a).isClientActivated()) StatusTrackController.getInstance(a).syncBackground();
-            }
-            if (!anyWanted()) {
-                running = false;
-                stopSelf();
-            }
-        });
+    }
+
+    /**
+     * Main thread. After a cold start contacts load from storage asynchronously, so "has a tracked contact" is
+     * false for a while; stopping at once would end background tracking until the app is next opened, since
+     * Android 12+ refuses a background restart. So keep asking for a short while before giving up.
+     */
+    private void restore(int attempt) {
+        if (destroyed) return;
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (UserConfig.getInstance(a).isClientActivated()) StatusTrackController.getInstance(a).syncBackground();
+        }
+        if (anyWanted()) {
+            restoring = false;
+            return;
+        }
+        if (attempt < RESTORE_TRIES) {
+            AndroidUtilities.runOnUIThread(() -> restore(attempt + 1), RESTORE_STEP_MS);
+            return;
+        }
+        restoring = false;
+        running = false;
+        stopSelf();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         running = true;
+        // no intent: Android restarted the sticky service after killing the process; the controllers
+        // re-take their connection holds once their tracked contacts are back in memory
+        if (intent == null && !restoring) {
+            restoring = true;
+            AndroidUtilities.runOnUIThread(() -> restore(0));
+        }
         return START_STICKY;
     }
 
@@ -120,6 +144,8 @@ public class StatusTrackService extends Service {
 
     @Override
     public void onDestroy() {
+        destroyed = true;
+        restoring = false;
         running = false;
         super.onDestroy();
     }
