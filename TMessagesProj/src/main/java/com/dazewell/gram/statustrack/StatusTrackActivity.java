@@ -321,7 +321,7 @@ public class StatusTrackActivity extends UniversalFragment {
 
     private static String dayLabel(int day, int today) {
         if (day == today) return getString(R.string.StatusTrackToday);
-        if (day == dayStart(today - 3600)) return getString(R.string.Yesterday);
+        if (day == dayStart(today - 3600)) return getString(R.string.StatusTrackYesterday);
         return LocaleController.getInstance().getFormatterDayMonth().format(day * 1000L);
     }
 
