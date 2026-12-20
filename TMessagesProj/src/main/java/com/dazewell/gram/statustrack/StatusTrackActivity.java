@@ -201,7 +201,8 @@ public class StatusTrackActivity extends UniversalFragment {
         cal.set(Calendar.MILLISECOND, 0);
         int todayStart = (int) (cal.getTimeInMillis() / 1000);
         // the chosen day's summary, sessions clipped to that day
-        int sumStart = summaryDay != 0 && summaryDay < todayStart ? summaryDay : todayStart;
+        // re-snapped, so a time zone change since the pick still lands on a local midnight
+        int sumStart = summaryDay != 0 && dayStart(summaryDay) < todayStart ? dayStart(summaryDay) : todayStart;
         int sumEnd = nextDay(sumStart);
         int total = 0, count = 0;
         for (Row r : rows) {
@@ -248,8 +249,10 @@ public class StatusTrackActivity extends UniversalFragment {
                 // a status seen once, with no length to speak of
                 items.add(UItem.asButton(0, time(r.start), getString(R.string.StatusTrackSeenOnline)));
             } else {
-                String range = time(r.start) + " – " + (r.open ? getString(R.string.StatusTrackNow) : time(r.end));
-                String value = duration(r.end - r.start);
+                // clipped to the day like its total; "now" only while the open end is inside it
+                int from = Math.max(r.start, sumStart), to = Math.min(r.end, sumEnd);
+                String range = time(from) + " – " + (r.open && r.end < sumEnd ? getString(R.string.StatusTrackNow) : time(to));
+                String value = duration(to - from);
                 if (r.approx) value = getString(R.string.StatusTrackApprox) + " " + value;
                 items.add(UItem.asButton(0, range, value));
             }
