@@ -53,6 +53,44 @@ public final class StatusTrackMenu {
         });
     }
 
+    /** chat headers whose current touch began on the last seen line, with when it did */
+    private static final java.util.WeakHashMap<org.telegram.ui.Components.ChatAvatarContainer, Long> subtitleDown = new java.util.WeakHashMap<>();
+    /** a tap is down and up within this; anything older is a drag or cancel that never became a tap */
+    private static final long TAP_MS = 1500;
+
+    /**
+     * Main thread, once per chat header that opens the profile on tap. Watches touches without consuming
+     * them, so the header's own press, bounce and long-press search are untouched.
+     */
+    public static void watchHeader(org.telegram.ui.Components.ChatAvatarContainer header) {
+        header.setOnTouchListener((v, ev) -> {
+            if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                android.view.View line = header.getSubtitleTextView();
+                boolean hit = line != null && line.getVisibility() == android.view.View.VISIBLE
+                        && ev.getX() >= line.getX() && ev.getX() <= line.getX() + line.getWidth()
+                        && ev.getY() >= line.getY() && ev.getY() <= line.getY() + line.getHeight();
+                if (hit) subtitleDown.put(header, android.os.SystemClock.uptimeMillis());
+                else subtitleDown.remove(header);
+            }
+            return false;
+        });
+    }
+
+    /**
+     * Main thread, from the header's openProfile: a tap that began on a tracked person's last seen opens
+     * their history instead of the profile. Anyone untracked, any group and any other path open the profile.
+     */
+    public static boolean openFromHeader(org.telegram.ui.Components.ChatAvatarContainer header, org.telegram.ui.ChatActivity fragment) {
+        Long down = subtitleDown.remove(header);
+        if (down == null || fragment == null || android.os.SystemClock.uptimeMillis() - down > TAP_MS) return false;
+        TLRPC.User user = fragment.getCurrentUser();
+        if (user == null || fragment.getCurrentChat() != null || fragment.getChatMode() != 0) return false;
+        StatusTrackController c = StatusTrackController.peek(fragment.getCurrentAccount());
+        if (c == null || !c.isTracking(user.id)) return false;
+        fragment.presentFragment(new StatusTrackActivity(user.id));
+        return true;
+    }
+
     /**
      * Main thread, after the profile sets a person's status line: while they are tracked a tap on it opens
      * their history. Only this binds a listener on a person's line, so clearing it touches nothing else.
