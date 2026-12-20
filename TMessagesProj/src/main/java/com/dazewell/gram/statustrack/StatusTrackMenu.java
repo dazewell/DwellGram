@@ -42,21 +42,28 @@ public final class StatusTrackMenu {
             // a Start label built before the tracker loaded still starts (kept history included); only an
             // already-tracked person opens history
             if (showsHistory[0] || c.isTracking(userId)) {
-                fragment.presentFragment(new StatusTrackActivity(userId));
+                fragment.presentFragment(page(fragment, userId));
                 return;
             }
             c.setTracking(userId, true);
             item.setText(getString(R.string.StatusTrackHistory));
             showsHistory[0] = true;
             // straight to the page: its switches (alerts, active tracking) are what a new tracker wants next
-            fragment.presentFragment(new StatusTrackActivity(userId));
+            fragment.presentFragment(page(fragment, userId));
         });
     }
 
-    /** chat headers whose current touch began on the last seen line, with when it did */
-    private static final java.util.WeakHashMap<org.telegram.ui.Components.ChatAvatarContainer, Long> subtitleDown = new java.util.WeakHashMap<>();
-    /** a tap is down and up within this; anything older is a drag or cancel that never became a tap */
-    private static final long TAP_MS = 1500;
+    /** chat headers whose last touch began on the last seen line: [down, up] uptime, up 0 until lifted */
+    private static final java.util.WeakHashMap<org.telegram.ui.Components.ChatAvatarContainer, long[]> subtitleTap = new java.util.WeakHashMap<>();
+    /** openProfile runs on the lift (or the click posted from it); anything later came from somewhere else */
+    private static final long LIFT_MS = 500;
+
+    /** the page, bound to the account the user is looking at in that fragment (a bubble may differ from the selected one) */
+    private static StatusTrackActivity page(BaseFragment fragment, long userId) {
+        StatusTrackActivity page = new StatusTrackActivity(userId);
+        page.setCurrentAccount(fragment.getCurrentAccount());
+        return page;
+    }
 
     /**
      * Main thread, once per chat header that opens the profile on tap. Watches touches without consuming
@@ -64,16 +71,32 @@ public final class StatusTrackMenu {
      */
     public static void watchHeader(org.telegram.ui.Components.ChatAvatarContainer header) {
         header.setOnTouchListener((v, ev) -> {
-            if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
-                android.view.View line = header.getSubtitleTextView();
-                boolean hit = line != null && line.getVisibility() == android.view.View.VISIBLE
-                        && ev.getX() >= line.getX() && ev.getX() <= line.getX() + line.getWidth()
-                        && ev.getY() >= line.getY() && ev.getY() <= line.getY() + line.getHeight();
-                if (hit) subtitleDown.put(header, android.os.SystemClock.uptimeMillis());
-                else subtitleDown.remove(header);
+            int action = ev.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_DOWN) {
+                if (onLine(header.getSubtitleTextView(), ev.getX(), ev.getY())) subtitleTap.put(header, new long[]{android.os.SystemClock.uptimeMillis(), 0});
+                else subtitleTap.remove(header);
+            } else if (action == android.view.MotionEvent.ACTION_UP) {
+                long[] tap = subtitleTap.get(header);
+                if (tap != null) tap[1] = android.os.SystemClock.uptimeMillis();
+            } else if (action == android.view.MotionEvent.ACTION_CANCEL) {
+                subtitleTap.remove(header);
             }
             return false;
         });
+    }
+
+    /** on the text itself: the view spans the header's width, and the empty part beside it still opens the profile */
+    private static boolean onLine(android.view.View line, float x, float y) {
+        if (line == null || line.getVisibility() != android.view.View.VISIBLE) return false;
+        if (y < line.getY() || y > line.getY() + line.getHeight()) return false;
+        float left = line.getX(), right = line.getX() + line.getWidth();
+        if (line instanceof org.telegram.ui.ActionBar.SimpleTextView) {
+            org.telegram.ui.ActionBar.SimpleTextView text = (org.telegram.ui.ActionBar.SimpleTextView) line;
+            left = text.getTextStartX();
+            right = left + text.getTextWidth();
+        }
+        int slop = org.telegram.messenger.AndroidUtilities.dp(8);
+        return x >= left - slop && x <= right + slop;
     }
 
     /**
@@ -81,29 +104,13 @@ public final class StatusTrackMenu {
      * their history instead of the profile. Anyone untracked, any group and any other path open the profile.
      */
     public static boolean openFromHeader(org.telegram.ui.Components.ChatAvatarContainer header, org.telegram.ui.ChatActivity fragment) {
-        Long down = subtitleDown.remove(header);
-        if (down == null || fragment == null || android.os.SystemClock.uptimeMillis() - down > TAP_MS) return false;
+        long[] tap = subtitleTap.remove(header);
+        if (tap == null || tap[1] == 0 || fragment == null || android.os.SystemClock.uptimeMillis() - tap[1] > LIFT_MS) return false;
         TLRPC.User user = fragment.getCurrentUser();
         if (user == null || fragment.getCurrentChat() != null || fragment.getChatMode() != 0) return false;
         StatusTrackController c = StatusTrackController.peek(fragment.getCurrentAccount());
         if (c == null || !c.isTracking(user.id)) return false;
-        fragment.presentFragment(new StatusTrackActivity(user.id));
+        fragment.presentFragment(page(fragment, user.id));
         return true;
-    }
-
-    /**
-     * Main thread, after the profile sets a person's status line: while they are tracked a tap on it opens
-     * their history. Only this binds a listener on a person's line, so clearing it touches nothing else.
-     */
-    public static void bindStatusTap(BaseFragment fragment, android.view.View line, long userId) {
-        if (fragment == null || line == null) return;
-        // peek: the profile must not build the tracker (it reads prefs); the timer has it built by now
-        StatusTrackController c = userId > 0 ? StatusTrackController.peek(fragment.getCurrentAccount()) : null;
-        if (c != null && c.isTracking(userId)) {
-            line.setOnClickListener(v -> fragment.presentFragment(new StatusTrackActivity(userId)));
-        } else if (line.hasOnClickListeners()) {
-            line.setOnClickListener(null);
-            line.setClickable(false);
-        }
     }
 }

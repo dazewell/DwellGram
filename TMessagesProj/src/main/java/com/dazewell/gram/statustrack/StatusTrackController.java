@@ -694,9 +694,14 @@ public final class StatusTrackController {
      * status timer think it is on screen while another account is selected; it must not report it online.
      * The Ayu Mode row's user-tapped pulse is left alone, as Ghost Mode leaves it.
      */
-    public static void keepOffline(int account, org.telegram.tgnet.TLObject req) {
+    /** Any thread. Whether only the tracker keeps this account's network awake: it is not the one on screen. */
+    public static boolean holdsUnselected(int account) {
         StatusTrackController c = instances.get(account);
-        if (c == null || !c.netHeld || account == UserConfig.selectedAccount) return;
+        return c != null && c.netHeld && account != UserConfig.selectedAccount;
+    }
+
+    public static void keepOffline(int account, org.telegram.tgnet.TLObject req) {
+        if (!holdsUnselected(account)) return;
         if (req instanceof org.telegram.tgnet.tl.TL_account.updateStatus u && !u.offline
                 && !(req instanceof com.dazewell.gram.ownlastseen.StatusRefresh.OnlinePulse)) {
             u.offline = true;
@@ -940,6 +945,10 @@ public final class StatusTrackController {
         long uid = intent.getLongExtra("userId", 0);
         // a refused switch (inactive slot) leaves another account selected: never show its history for this uid
         if (uid == 0 || intent.getIntExtra("currentAccount", -1) != UserConfig.selectedAccount) return;
+        // the launcher activity is exported: open only someone this account tracks or has history for, as the
+        // genuine alert always is, never a fresh start page for whoever a caller names
+        StatusTrackController c = getInstance(UserConfig.selectedAccount);
+        if (!c.isTracking(uid) && !c.hasEntry(uid)) return;
         // built now, while the intent's account is selected: the fragment binds its account at construction
         StatusTrackActivity fragment = new StatusTrackActivity(uid);
         // after handleIntent has finished building the stack, or the history would sit under the restored screens

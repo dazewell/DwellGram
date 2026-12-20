@@ -50,6 +50,8 @@ public final class BackgroundSendOffline {
         return !MessagesController.getInstance(account).ignoreSetOnline
                 && ConnectionsManager.getInstance(account).getPauseTime() == 0
                 && ApplicationLoader.isScreenOn
-                && !ApplicationLoader.mainInterfacePausedStageQueue;
+                && !ApplicationLoader.mainInterfacePausedStageQueue
+                // #status-track's background hold keeps an unselected account awake; that is not on screen
+                && !com.dazewell.gram.statustrack.StatusTrackController.holdsUnselected(account);
     }
 }
