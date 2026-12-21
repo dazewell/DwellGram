@@ -330,6 +330,8 @@ public final class StatusTrackController {
                 // prunes history past 30 days even for people no longer tracked
                 writePerson(ed, t);
                 if (t.startedAt <= 0 && t.sessions.isEmpty()) {
+                    // a kept "was online" alert would outlive the record logout cancels it by
+                    loadCancels.add(t.uid);
                     removePerson(ed, t.uid);
                     people.removeAt(i);
                 }
@@ -526,6 +528,8 @@ public final class StatusTrackController {
             if (ed == null) ed = prefs.edit();
             writePerson(ed, t);
             if (t.startedAt <= 0 && t.sessions.isEmpty() && t.open == null) {
+                // a kept "was online" alert would outlive the record logout cancels it by
+                cancelNotification(t.uid);
                 removePerson(ed, t.uid);
                 people.removeAt(i);
             }
