@@ -504,7 +504,7 @@ The chat title and its status line sit centered in the action bar, in a pill tha
 
 ### Shorter last-seen time <!-- #seen-at -->
 
-In English, a person's status reads **seen 2h ago 14:05** or **seen 2mo ago Oct 03 14:05** instead of "last seen …", leaving the chat title more room in the header. Always on.
+In English, a person's status reads **seen 1½h ago 14:05** or **seen 2mo ago Oct 03 14:05** instead of "last seen …", leaving the chat title more room in the header. The age is in minutes for the first hour, half hours for the first day, then calendar days and months. Always on.
 
 ### Pinned message and player in one row <!-- #combined-pinned-player -->
 
