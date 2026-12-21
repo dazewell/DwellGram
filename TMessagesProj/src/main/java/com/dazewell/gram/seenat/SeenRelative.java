@@ -47,7 +47,8 @@ public final class SeenRelative {
         int now = org.telegram.tgnet.ConnectionsManager.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getCurrentTime();
         ZoneId zone = ZoneId.systemDefault();
         LocalDate seenDay = Instant.ofEpochSecond(unixSec).atZone(zone).toLocalDate();
-        LocalDate today = Instant.ofEpochSecond(now).atZone(zone).toLocalDate();
+        // The device's date, because formatDateOnlineNax picks "yesterday" by it
+        LocalDate today = LocalDate.now(zone);
         String age = format(now - unixSec, seenDay, today);
         // "1d ago yesterday" says the same thing twice
         if (age == null || "1d ago".equals(age) && rest.startsWith("yesterday")) {
