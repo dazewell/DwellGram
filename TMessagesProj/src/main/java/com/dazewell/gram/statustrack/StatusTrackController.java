@@ -189,6 +189,8 @@ public final class StatusTrackController {
         boolean notify;
         final ArrayList<Session> sessions = new ArrayList<>();
         Session open;
+        /** in memory only: an "is online" alert for the open session is showing */
+        boolean alerted;
 
         Tracked(long uid) {
             this.uid = uid;
@@ -328,6 +330,8 @@ public final class StatusTrackController {
                 // prunes history past 30 days even for people no longer tracked
                 writePerson(ed, t);
                 if (t.startedAt <= 0 && t.sessions.isEmpty()) {
+                    // a kept "was online" alert would outlive the record logout cancels it by
+                    loadCancels.add(t.uid);
                     removePerson(ed, t.uid);
                     people.removeAt(i);
                 }
@@ -524,6 +528,8 @@ public final class StatusTrackController {
             if (ed == null) ed = prefs.edit();
             writePerson(ed, t);
             if (t.startedAt <= 0 && t.sessions.isEmpty() && t.open == null) {
+                // a kept "was online" alert would outlive the record logout cancels it by
+                cancelNotification(t.uid);
                 removePerson(ed, t.uid);
                 people.removeAt(i);
             }
@@ -859,7 +865,10 @@ public final class StatusTrackController {
         if (approx) s.flags |= FLAG_APPROX;
         s.flags &= ~FLAG_PRIVACY;
         t.sessions.add(s);
-        cancelNotification(t.uid);
+        // a short session (a night check) used to vanish with its alert before anyone looked; say it happened
+        if (t.alerted && t.notify && isShowing(t.uid)) postOnline(t, s, false);
+        else cancelNotification(t.uid);
+        t.alerted = false;
     }
 
     private void changed(Tracked t) {
@@ -872,6 +881,12 @@ public final class StatusTrackController {
 
     private void notifyOnline(Tracked t) {
         if (!t.notify) return;
+        t.alerted = true;
+        postOnline(t, null, true);
+    }
+
+    /** ended null: "is online", with sound; else the same alert rewritten silently to the session's times */
+    private void postOnline(Tracked t, Session ended, boolean alert) {
         try {
             Context ctx = ApplicationLoader.applicationContext;
             ensureChannel(ctx);
@@ -879,7 +894,10 @@ public final class StatusTrackController {
             String name = user != null ? UserObject.getUserName(user) : Long.toString(t.uid);
             // the same preview policy as message notifications while the passcode is up
             boolean waitingForPasscode = AndroidUtilities.needShowPasscode() || org.telegram.messenger.SharedConfig.isWaitingForPasscodeEnter;
-            String text = LocaleController.getString(R.string.StatusTrackIsOnline);
+            String text = ended == null ? LocaleController.getString(R.string.StatusTrackIsOnline)
+                    : LocaleController.formatString(R.string.StatusTrackWasOnline,
+                    LocaleController.getInstance().getFormatterDay().format(ended.start * 1000L),
+                    LocaleController.getInstance().getFormatterDay().format(ended.end * 1000L));
             if (waitingForPasscode && !xyz.nextalone.nagram.NaConfig.INSTANCE.getShowNotificationPreviewWhenLocked().Bool()) {
                 name = LocaleController.getString(R.string.NotificationHiddenName);
                 text = LocaleController.getString(R.string.StatusTrackHiddenText);
@@ -900,11 +918,28 @@ public final class StatusTrackController {
                     .setColor(tw.nekomimi.nekogram.NekoXConfig.getNotificationColor())
                     .setAutoCancel(true)
                     .setContentIntent(pi)
-                    .setCategory(NotificationCompat.CATEGORY_STATUS);
+                    .setCategory(NotificationCompat.CATEGORY_STATUS)
+                    .setWhen(ended == null ? System.currentTimeMillis() : ended.start * 1000L)
+                    .setSilent(!alert);
             NotificationManagerCompat.from(ctx).notify(notificationTag(t.uid), NOTIFICATION_ID, b.build());
         } catch (Exception e) {
             FileLog.e(e);
         }
+    }
+
+    /** whether the alert is still in the shade; a swiped-away one must not come back */
+    private boolean isShowing(long uid) {
+        try {
+            NotificationManager nm = (NotificationManager) ApplicationLoader.applicationContext.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return false;
+            String tag = notificationTag(uid);
+            for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) {
+                if (n.getId() == NOTIFICATION_ID && tag.equals(n.getTag())) return true;
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        return false;
     }
 
     private void cancelNotification(long uid) {
