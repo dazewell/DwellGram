@@ -406,13 +406,16 @@ the chat composer's own frost exactly.
 
 ## The chat-list header is one full-width pane of the folder strip's glass
 
-`DialogsActivity.ContentView.drawBlurRect` paints the title/status band. Under
-Liquid Glass on Android 13+ it hands its own rect to `ChatListHeaderGlass`,
-which draws a `BlurredBackgroundDrawable` from the strip's factory. The pane
-overscans the top and sides, so only its bottom edge refracts, and its tint
-follows Blur strength. Pickers (`onlySelect`), the ActionBar's own calls,
-software canvases and older Android keep `iBlur3SourceGlassFrosted` plus a
-scrim. `ChatListHeaderGlare` adds a 1.5dp bottom highlight to both.
+`DialogsActivity.ContentView.drawBlurRect` paints the title/status band
+(`DialogsActivity.java:1015-1040`). Under Liquid Glass on Android 13+ it hands
+its own rect to `ChatListHeaderGlass`, which draws a `BlurredBackgroundDrawable`
+from the strip's factory (`ChatListHeaderGlass.java:38-55`). The pane overscans
+the top and sides, so only its bottom edge refracts, and its tint follows Blur
+strength. Pickers (`onlySelect`), the ActionBar's own calls (selection mode),
+Android 12 and Liquid Glass off keep `iBlur3SourceGlassFrosted` plus a scrim.
+Android 11 and older, or blur off, paint a flat colour. `ChatListHeaderGlare`
+adds a 1.5dp bottom highlight, only with Liquid Glass, Glare effects and a
+hardware canvas (`ChatListHeaderGlare.java:24-36`).
 
 The lens must replace the frost, not sit on it. The first attempt (PR 578)
 layered a tinted refracted strip over the scrimmed header, and device

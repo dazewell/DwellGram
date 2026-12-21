@@ -16,8 +16,8 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorPro
 import xyz.nextalone.nagram.NaConfig;
 
 /**
- * The chat-list header as one pane of the folder strip's glass. It replaces the frost and its scrim: a refracted
- * strip laid over them was tinted twice and read as a dark band along the edge.
+ * The chat-list header as one pane of the folder strip's glass. It replaces the frost and its scrim rather than
+ * sitting on them: an earlier refracted strip laid over both left a heavy band along the edge.
  */
 public final class ChatListHeaderGlass implements BlurredBackgroundColorProvider {
     // The strip's lens is a fifth of its 37dp pill; the taller header would get a wider one by default.

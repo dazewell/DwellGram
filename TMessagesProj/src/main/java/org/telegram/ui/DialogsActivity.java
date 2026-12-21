@@ -1020,7 +1020,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             final boolean isThemeLight = resourceProvider != null ? !resourceProvider.isDark() : !Theme.isCurrentThemeDark();
             // NagramX: the header refracts like the folder strip. One drawable holds one position a frame, so the ActionBar's own
-            // calls stay frosted; so do the pickers, whose opaque-coloured ActionBar paints frost over this surface anyway.
+            // calls stay frosted; so do the pickers, whose coloured ActionBar would frost only the top part and leave a seam.
             if (rectTmp == blurBounds && !onlySelect && naxHeaderGlass.draw(canvas, rectTmp, blurScrimPaint.getColor())) {
                 naxHeaderGlare.draw(canvas, rectTmp, isThemeLight, true);
                 return;
