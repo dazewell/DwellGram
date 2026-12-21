@@ -1218,7 +1218,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             } else {
                 continue;
             }
-            title = com.dazewell.gram.hidename.HideNameController.listName(currentAccount, dialog.id, title); // NagramX: #hide-name
+            if (nkHidesNames()) title = com.dazewell.gram.hidename.HideNameController.listName(currentAccount, dialog.id, title); // NagramX: #hide-name
             if (builder.length() > 0) {
                 builder.append(", ");
             }
@@ -1279,7 +1279,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             } else {
                 continue;
             }
-            title = com.dazewell.gram.hidename.HideNameController.listName(currentAccount, dialog.id, title); // NagramX: #hide-name
+            if (nkHidesNames()) title = com.dazewell.gram.hidename.HideNameController.listName(currentAccount, dialog.id, title); // NagramX: #hide-name
             if (builder.length() > 0) {
                 builder.append(", ");
             }
@@ -1318,9 +1318,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private static final float BADGE_DRAWABLE_SIZE = 16;
     private static final float BADGE_DRAWABLE_OFFSET = (BADGE_SIZE - BADGE_DRAWABLE_SIZE) / 2f;
 
-    // NagramX: #hide-name
+    // NagramX: #hide-name. Pickers share this cell, and choosing a recipient needs the real name.
+    private boolean nkHidesNames() {
+        return isDialogCell && parentFragment != null && !parentFragment.nkIsPicker();
+    }
+
     private boolean nkNameHidden() {
-        return isDialogCell && !isDialogFolder() && com.dazewell.gram.hidename.HideNameController.inList(currentAccount, currentDialogId, dialogsType);
+        return nkHidesNames() && !isDialogFolder() && com.dazewell.gram.hidename.HideNameController.inList(currentAccount, currentDialogId);
     }
 
     public void buildLayout() {

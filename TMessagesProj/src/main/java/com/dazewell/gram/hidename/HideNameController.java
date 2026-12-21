@@ -15,7 +15,6 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.ui.DialogsActivity;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -121,12 +120,6 @@ public final class HideNameController {
     public static boolean inList(int account, long dialogId) {
         Entry entry = entry(account, dialogId);
         return entry != null && entry.scope != SCOPE_CHAT;
-    }
-
-    /** The chat list and its folder tabs, but not the pickers built on the same cell: choosing a recipient needs the real name. */
-    public static boolean inList(int account, long dialogId, int dialogsType) {
-        return (dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT || dialogsType == DialogsActivity.DIALOGS_TYPE_FOLDER1
-                || dialogsType == DialogsActivity.DIALOGS_TYPE_FOLDER2) && inList(account, dialogId);
     }
 
     /** {@code name}, or the shown name when the chat list hides this dialog. */
