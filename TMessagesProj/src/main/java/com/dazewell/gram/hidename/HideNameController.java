@@ -1,0 +1,273 @@
+package com.dazewell.gram.hidename;
+
+import android.content.SharedPreferences;
+import android.text.TextUtils;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.R;
+import org.telegram.messenger.UserObject;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.DialogsActivity;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Local, per-dialog store for "hide name and photo": the chat's name is replaced by a label and its
+ * photo by a neutral icon, in the open chat's header, the chat list, or both. Never synced, and
+ * never read by the notification code, which has its own cover (NotificationCoverController).
+ *
+ * <p>Storage is a {@code hidename_<account>} SharedPreferences file mapping {@code dialogId} to
+ * {@code scope|mode|custom name}. Presence of a key means hidden; a scope or mode that can't be
+ * read falls back to both places and the generic label.
+ */
+public final class HideNameController {
+
+    public static final int SCOPE_CHAT = 0;
+    public static final int SCOPE_LIST = 1;
+    public static final int SCOPE_BOTH = 2;
+
+    public static final int MODE_GENERIC = 0;
+    public static final int MODE_TYPE = 1;
+    public static final int MODE_INITIALS = 2;
+    public static final int MODE_CUSTOM = 3;
+
+    /** Picker labels and explanations, indexed by the constants above. */
+    public static final int[] SCOPE_LABELS = {
+            R.string.HideNameScopeChat, R.string.HideNameScopeList, R.string.HideNameScopeBoth
+    };
+    public static final int[] SCOPE_DESCRIPTIONS = {
+            R.string.HideNameScopeChatInfo, R.string.HideNameScopeListInfo, R.string.HideNameScopeBothInfo
+    };
+    public static final int[] MODE_LABELS = {
+            R.string.HideNameGeneric, R.string.HideNameModeType, R.string.HideNameModeInitials, R.string.HideNameModeCustom
+    };
+    public static final int[] MODE_DESCRIPTIONS = {
+            R.string.HideNameGenericInfo, R.string.HideNameModeTypeInfo, R.string.HideNameModeInitialsInfo, R.string.HideNameModeCustomInfo
+    };
+
+    private static final String[] SCOPE_NAMES = {"chat", "list", "both"};
+    private static final String[] MODE_NAMES = {"generic", "type", "initials", "custom"};
+
+    private static final class Entry {
+        int scope = SCOPE_BOTH;
+        int mode = MODE_GENERIC;
+        String custom = "";
+    }
+
+    private static final Map<Integer, HashMap<Long, Entry>> CACHE = new HashMap<>();
+
+    private HideNameController() {}
+
+    private static SharedPreferences prefs(int account) {
+        return ApplicationLoader.applicationContext.getSharedPreferences("hidename_" + account, 0);
+    }
+
+    private static HashMap<Long, Entry> cache(int account) {
+        HashMap<Long, Entry> map = CACHE.get(account);
+        if (map != null) return map;
+        map = new HashMap<>();
+        for (Map.Entry<String, ?> stored : prefs(account).getAll().entrySet()) {
+            if (!(stored.getValue() instanceof String)) continue;
+            try {
+                map.put(Long.parseLong(stored.getKey()), parse((String) stored.getValue()));
+            } catch (NumberFormatException ignore) {
+            }
+        }
+        CACHE.put(account, map);
+        return map;
+    }
+
+    private static Entry parse(String raw) {
+        Entry entry = new Entry();
+        String[] parts = raw.split("\\|", 3);
+        entry.scope = indexOf(SCOPE_NAMES, parts[0], SCOPE_BOTH);
+        if (parts.length > 1) entry.mode = indexOf(MODE_NAMES, parts[1], MODE_GENERIC);
+        if (parts.length > 2) entry.custom = parts[2];
+        return entry;
+    }
+
+    private static int indexOf(String[] names, String name, int fallback) {
+        for (int i = 0; i < names.length; i++) {
+            if (names[i].equals(name)) return i;
+        }
+        return fallback;
+    }
+
+    @Nullable
+    private static synchronized Entry entry(int account, long dialogId) {
+        return dialogId == 0 ? null : cache(account).get(dialogId);
+    }
+
+    public static boolean isHidden(int account, long dialogId) {
+        return entry(account, dialogId) != null;
+    }
+
+    /** True when the open chat's header should hide this dialog. */
+    public static boolean inChat(int account, long dialogId) {
+        Entry entry = entry(account, dialogId);
+        return entry != null && entry.scope != SCOPE_LIST;
+    }
+
+    /** True when the chat list should hide this dialog. */
+    public static boolean inList(int account, long dialogId) {
+        Entry entry = entry(account, dialogId);
+        return entry != null && entry.scope != SCOPE_CHAT;
+    }
+
+    /** The chat list and its folder tabs, but not the pickers built on the same cell: choosing a recipient needs the real name. */
+    public static boolean inList(int account, long dialogId, int dialogsType) {
+        return (dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT || dialogsType == DialogsActivity.DIALOGS_TYPE_FOLDER1
+                || dialogsType == DialogsActivity.DIALOGS_TYPE_FOLDER2) && inList(account, dialogId);
+    }
+
+    /** {@code name}, or the shown name when the chat list hides this dialog. */
+    public static String listName(int account, long dialogId, String name) {
+        return inList(account, dialogId) ? label(account, dialogId) : name;
+    }
+
+    /** {@code name}, or the shown name when the chat header hides this dialog. */
+    public static String chatName(int account, long dialogId, String name) {
+        return inChat(account, dialogId) ? label(account, dialogId) : name;
+    }
+
+    /** Folded into DialogCell's redraw key, which knows nothing of this setting. 0 when the row isn't hidden. */
+    public static int drawnHash(int account, long dialogId) {
+        return inList(account, dialogId) ? label(account, dialogId).hashCode() : 0;
+    }
+
+    public static int getScope(int account, long dialogId) {
+        Entry entry = entry(account, dialogId);
+        return entry == null ? SCOPE_BOTH : entry.scope;
+    }
+
+    public static int getMode(int account, long dialogId) {
+        Entry entry = entry(account, dialogId);
+        return entry == null ? MODE_GENERIC : entry.mode;
+    }
+
+    @NonNull
+    public static String getCustomName(int account, long dialogId) {
+        Entry entry = entry(account, dialogId);
+        return entry == null ? "" : entry.custom;
+    }
+
+    /** The name shown instead of the real one. */
+    @NonNull
+    public static String label(int account, long dialogId) {
+        String text = null;
+        switch (getMode(account, dialogId)) {
+            case MODE_TYPE:
+                text = type(account, dialogId);
+                break;
+            case MODE_INITIALS:
+                text = initials(account, dialogId);
+                break;
+            case MODE_CUSTOM:
+                text = getCustomName(account, dialogId);
+                break;
+        }
+        return TextUtils.isEmpty(text) ? LocaleController.getString(R.string.HideNameGeneric) : text;
+    }
+
+    public static void setHidden(int account, long dialogId, boolean hidden) {
+        if (dialogId == 0 || hidden == isHidden(account, dialogId)) return;
+        store(account, dialogId, hidden ? new Entry() : null);
+    }
+
+    public static void setScope(int account, long dialogId, int scope) {
+        Entry entry = entry(account, dialogId);
+        if (entry == null) return;
+        entry.scope = scope;
+        store(account, dialogId, entry);
+    }
+
+    /** Switching away from a custom name keeps it, so switching back restores what was typed. */
+    public static void setMode(int account, long dialogId, int mode) {
+        Entry entry = entry(account, dialogId);
+        if (entry == null) return;
+        entry.mode = mode;
+        store(account, dialogId, entry);
+    }
+
+    /** A blank name goes back to the generic label. */
+    public static void setCustomName(int account, long dialogId, String name) {
+        Entry entry = entry(account, dialogId);
+        if (entry == null) return;
+        entry.custom = name == null ? "" : name.trim();
+        entry.mode = entry.custom.isEmpty() ? MODE_GENERIC : MODE_CUSTOM;
+        store(account, dialogId, entry);
+    }
+
+    private static void store(int account, long dialogId, @Nullable Entry entry) {
+        synchronized (HideNameController.class) {
+            SharedPreferences.Editor editor = prefs(account).edit();
+            String key = Long.toString(dialogId);
+            if (entry == null) {
+                cache(account).remove(dialogId);
+                editor.remove(key);
+            } else {
+                cache(account).put(dialogId, entry);
+                editor.putString(key, SCOPE_NAMES[entry.scope] + "|" + MODE_NAMES[entry.mode] + "|" + entry.custom);
+            }
+            editor.apply();
+        }
+        // The same signals a real rename and photo change send, so every header and row on screen rebinds itself.
+        NotificationCenter center = NotificationCenter.getInstance(account);
+        center.postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_NAME | MessagesController.UPDATE_MASK_CHAT_NAME
+                | MessagesController.UPDATE_MASK_AVATAR | MessagesController.UPDATE_MASK_CHAT_AVATAR);
+        // TopicsFragment refreshes its header only on exactly this mask.
+        center.postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_CHAT);
+        center.postNotificationName(NotificationCenter.dialogsNeedReload);
+    }
+
+    private static TLRPC.User user(int account, long dialogId) {
+        MessagesController controller = MessagesController.getInstance(account);
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            TLRPC.EncryptedChat encryptedChat = controller.getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
+            return encryptedChat == null ? null : controller.getUser(encryptedChat.user_id);
+        }
+        return DialogObject.isUserDialog(dialogId) ? controller.getUser(dialogId) : null;
+    }
+
+    private static String type(int account, long dialogId) {
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            return LocaleController.getString(R.string.AccDescrSecretChat);
+        }
+        if (DialogObject.isChatDialog(dialogId)) {
+            TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+            return LocaleController.getString(ChatObject.isChannelAndNotMegaGroup(chat) ? R.string.AccDescrChannel : R.string.AccDescrGroup);
+        }
+        return LocaleController.getString(UserObject.isBot(user(account, dialogId)) ? R.string.HideNameTypeBot : R.string.HideNameTypePrivate);
+    }
+
+    /** "A. K.", from the first two words that start with a letter or digit; null when there are none. */
+    @Nullable
+    private static String initials(int account, long dialogId) {
+        String name;
+        if (DialogObject.isChatDialog(dialogId)) {
+            TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+            name = chat == null ? null : chat.title;
+        } else {
+            name = UserObject.getUserName(user(account, dialogId));
+        }
+        if (TextUtils.isEmpty(name)) return null;
+        StringBuilder out = new StringBuilder();
+        int taken = 0;
+        for (String word : name.trim().split("\\s+")) {
+            if (word.isEmpty() || !Character.isLetterOrDigit(word.codePointAt(0))) continue;
+            if (taken > 0) out.append(' ');
+            out.appendCodePoint(Character.toUpperCase(word.codePointAt(0))).append('.');
+            if (++taken == 2) break;
+        }
+        return out.toString();
+    }
+}

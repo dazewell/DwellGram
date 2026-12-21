@@ -11,6 +11,7 @@ import com.dazewell.gram.chatlock.ChatLockController;
 import com.dazewell.gram.hidelastmessage.HideLastMessageController;
 import com.dazewell.gram.hidelastmessage.HideLastMessageDialog;
 import com.dazewell.gram.hidelastmessage.HideLastMessagePreview;
+import com.dazewell.gram.hidename.HideNameController;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -68,6 +69,18 @@ public final class ChatPrivacySheet {
         placeholderCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
         content.addView(placeholderCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
+        final TextCheckCell nameCell = new TextCheckCell(context, 21, true, fragment.getResourceProvider());
+        nameCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
+        content.addView(nameCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        final TextSettingsCell shownNameCell = new TextSettingsCell(context, 21, fragment.getResourceProvider());
+        shownNameCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
+        content.addView(shownNameCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        final TextSettingsCell nameScopeCell = new TextSettingsCell(context, 21, fragment.getResourceProvider());
+        nameScopeCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
+        content.addView(nameScopeCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
         final TextCheckCell lockCell = new TextCheckCell(context, 21, true, fragment.getResourceProvider());
         lockCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
         content.addView(lockCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -121,6 +134,16 @@ public final class ChatPrivacySheet {
                         HideLastMessagePreview.describe(account, dialogId),
                         true
                 );
+            }
+
+            boolean nameHidden = HideNameController.isHidden(account, dialogId);
+            nameCell.setTextAndCheck(LocaleController.getString(R.string.HideNameTitle), nameHidden, true);
+            shownNameCell.setVisibility(nameHidden ? View.VISIBLE : View.GONE);
+            nameScopeCell.setVisibility(nameHidden ? View.VISIBLE : View.GONE);
+            if (nameHidden) {
+                shownNameCell.setTextAndValue(LocaleController.getString(R.string.HideNameShownName), HideNameController.label(account, dialogId), true);
+                nameScopeCell.setTextAndValue(LocaleController.getString(R.string.HideNameApplyTo),
+                        LocaleController.getString(HideNameController.SCOPE_LABELS[HideNameController.getScope(account, dialogId)]), true);
             }
 
             boolean hasPasscode = SharedConfig.passcodeHash.length() > 0;
@@ -184,6 +207,31 @@ public final class ChatPrivacySheet {
             }
             showModePicker(fragment, account, dialogId, refreshRef[0]);
         });
+
+        nameCell.setOnClickListener(v -> {
+            HideNameController.setHidden(account, dialogId, !HideNameController.isHidden(account, dialogId));
+            refreshRef[0].run();
+        });
+
+        shownNameCell.setOnClickListener(v -> showOptions(fragment, R.string.HideNameShownName,
+                HideNameController.MODE_LABELS, HideNameController.MODE_DESCRIPTIONS, HideNameController.getMode(account, dialogId), which -> {
+                    if (which != HideNameController.MODE_CUSTOM) {
+                        HideNameController.setMode(account, dialogId, which);
+                        refreshRef[0].run();
+                        return;
+                    }
+                    HideLastMessageDialog.showTextEditor(fragment, LocaleController.getString(R.string.HideNameModeCustom),
+                            LocaleController.getString(R.string.HideNameGeneric), HideNameController.getCustomName(account, dialogId), text -> {
+                                HideNameController.setCustomName(account, dialogId, text);
+                                refreshRef[0].run();
+                            });
+                }));
+
+        nameScopeCell.setOnClickListener(v -> showOptions(fragment, R.string.HideNameApplyTo,
+                HideNameController.SCOPE_LABELS, HideNameController.SCOPE_DESCRIPTIONS, HideNameController.getScope(account, dialogId), which -> {
+                    HideNameController.setScope(account, dialogId, which);
+                    refreshRef[0].run();
+                }));
 
         lockCell.setOnClickListener(v -> {
             boolean hasPasscode = SharedConfig.passcodeHash.length() > 0;
@@ -270,30 +318,27 @@ public final class ChatPrivacySheet {
     }
 
     private static void showModePicker(BaseFragment fragment, int account, long dialogId, Runnable refresh) {
-        if (fragment.getParentActivity() == null) {
-            return;
-        }
-        ArrayList<String> titles = new ArrayList<>(HideLastMessagePreview.MODE_LABELS.length);
-        ArrayList<String> descriptions = new ArrayList<>(HideLastMessagePreview.MODE_LABELS.length);
-        for (int i = 0; i < HideLastMessagePreview.MODE_LABELS.length; i++) {
-            titles.add(LocaleController.getString(HideLastMessagePreview.MODE_LABELS[i]));
-            descriptions.add(LocaleController.getString(HideLastMessagePreview.MODE_DESCRIPTIONS[i]));
-        }
-        PopupHelper.show(
-                LocaleController.getString(R.string.ChatPrivacyPlaceholderText),
-                titles,
-                descriptions,
-                HideLastMessageController.getMode(account, dialogId),
-                fragment.getParentActivity(),
-                which -> {
+        showOptions(fragment, R.string.ChatPrivacyPlaceholderText, HideLastMessagePreview.MODE_LABELS, HideLastMessagePreview.MODE_DESCRIPTIONS,
+                HideLastMessageController.getMode(account, dialogId), which -> {
                     HideLastMessageController.setMode(account, dialogId, which);
                     refresh.run();
                     if (which == HideLastMessageController.MODE_TEXT) {
                         HideLastMessageDialog.showPlaceholderEditor(fragment, dialogId, refresh);
                     }
-                },
-                fragment.getResourceProvider()
-        );
+                });
+    }
+
+    private static void showOptions(BaseFragment fragment, int title, int[] labels, int[] infos, int checked, PopupHelper.OnItemClickListener listener) {
+        if (fragment.getParentActivity() == null) {
+            return;
+        }
+        ArrayList<String> titles = new ArrayList<>(labels.length);
+        ArrayList<String> descriptions = new ArrayList<>(labels.length);
+        for (int i = 0; i < labels.length; i++) {
+            titles.add(LocaleController.getString(labels[i]));
+            descriptions.add(LocaleController.getString(infos[i]));
+        }
+        PopupHelper.show(LocaleController.getString(title), titles, descriptions, checked, fragment.getParentActivity(), listener, fragment.getResourceProvider());
     }
 
     private static void showCoverPicker(BaseFragment fragment, int account, long dialogId, Runnable refresh) {

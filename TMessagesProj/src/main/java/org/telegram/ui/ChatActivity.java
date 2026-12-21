@@ -477,7 +477,6 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkheaderbtn_linked_chat = 2005;
     private final static int nkheaderbtn_upgrade = 2007;
 
-    private final static int nkheaderbtn_hide_title = 2029;
 
     // shared with actionbar
     private final static int nkbtn_translate = 2008;
@@ -610,7 +609,6 @@ public class ChatActivity extends BaseFragment implements
     private ActionBarMenuItem.Item openForumItem;
     private ActionBarMenuItem.Item toTheBeginning;
     private ActionBarMenuItem.Item toTheMessage;
-    private ActionBarMenuItem.Item hideTitleItem;
     private PasscodeView chatLockPasscodeView;
     private ActionBarMenuItem.Item bookmarksItem;
     private ClippingImageView animatingImageView;
@@ -5053,7 +5051,7 @@ public class ChatActivity extends BaseFragment implements
 
         // NagramX: created for every chat mode, since the menu block below also runs where this header block doesn't; ids in ChatMenuLayout.KEYS order
         nkChatMenu = new com.dazewell.gram.chatmenu.ChatMenuController(this, currentAccount, dialog_id, nkheaderbtn_notif_bell, nkheaderbtn_notif_profile, shortcuts_administrators, shortcuts_recent_actions,
-                shortcuts_statistics, shortcuts_permissions, shortcuts_members, call, video_call, boost_group, nkheaderbtn_linked_chat, to_the_beginning, to_the_message, nkheaderbtn_hide_title,
+                shortcuts_statistics, shortcuts_permissions, shortcuts_members, call, video_call, boost_group, nkheaderbtn_linked_chat, to_the_beginning, to_the_message,
                 nkbtn_viewDeleted, nkbtn_clearDeleted, nkheaderbtn_zibi);
         if (chatMode == 0 && (threadMessageId == 0 || isTopic) && !UserObject.isReplyUser(currentUser) && !isReport() && !isTitleCentered()) {
             TLRPC.UserFull userFull = null;
@@ -5306,7 +5304,6 @@ public class ChatActivity extends BaseFragment implements
                 bookmarksItem = headerItem.lazilyAddSubItem(nkbtn_bookmarks_manager, R.drawable.msg_fave, getString(R.string.BookmarksManager));
                 headerItem.setSubItemShown(nkbtn_bookmarks_manager, BookmarksHelper.getBookmarkedMessageIds(currentAccount, dialog_id).length > 0);
             }
-            hideTitleItem = nkChatMenu.add(headerItem, com.dazewell.gram.chatmenu.ChatMenuLayout.HIDETITLE, R.drawable.hide_title, getString(R.string.HideTitle));
             if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
                 nkChatMenu.add(headerItem, com.dazewell.gram.chatmenu.ChatMenuLayout.VIEWDELETED, R.drawable.msg_view_file, getString(R.string.ViewDeleted));
                 nkChatMenu.add(headerItem, com.dazewell.gram.chatmenu.ChatMenuLayout.CLEARDELETED, R.drawable.msg_clear, getString(R.string.ClearDeleted));
@@ -22987,6 +22984,12 @@ public class ChatActivity extends BaseFragment implements
             avatarContainer.setTitle(LocaleController.formatString(R.string.PersonalRepliesThreadTitle, personalRepliesMessages.size()));
             return;
         }
+        // NagramX: #hide-name, ahead of every branch that would print the chat's own name; also what the window title gets.
+        if (com.dazewell.gram.hidename.HideNameHeader.applyTitle(this, avatarContainer)) {
+            setParentActivityTitle(avatarContainer.getTitleTextView().getText());
+            updateTitleIcons();
+            return;
+        }
         if (chatMode == MODE_SUGGESTIONS && currentChat != null) {
             if (isSubscriberSuggestions) {
                 avatarContainer.setTitle(ForumUtilities.getMonoForumTitle(currentAccount, currentChat), currentChat.scam, currentChat.fake, currentChat.verified, false, null, animated);
@@ -23185,6 +23188,7 @@ public class ChatActivity extends BaseFragment implements
         } else if (currentUser != null && !UserObject.isUserSelf(currentUser)) {
             leftIcon = avatarContainer.getBotVerificationDrawable(DialogObject.getBotVerificationIcon(currentUser), false);
         }
+        if (currentEncryptedChat == null && com.dazewell.gram.hidename.HideNameController.inChat(currentAccount, dialog_id)) leftIcon = null; // NagramX: #hide-name, the verifier's badge points at who it is
         avatarContainer.setTitleIcons(leftIcon, rightIcon);
         if (!forceToggleMuted && muteItem != null) {
             if (isMuted) {
@@ -50266,16 +50270,6 @@ public class ChatActivity extends BaseFragment implements
             nkBookmarkSelection();
         } else if (id == nkbtn_message_image) { // NagramX: #message-image
             com.dazewell.gram.messageimage.MessageImagePreview.show(this, getSelectedMessages1(), this::clearSelectionMode);
-        } else if (id == nkheaderbtn_hide_title) {
-            if (avatarContainer != null) {
-                avatarContainer.setTitle("");
-                BackupImageView avatarImageView = avatarContainer.getAvatarImageView();
-                if (avatarImageView != null) {
-                    avatarImageView.setVisibility(android.view.View.GONE);
-                }
-            }
-            if (hideTitleItem != null) hideTitleItem.setVisibility(android.view.View.GONE);
-            if (nkChatMenu != null) nkChatMenu.consumeHideTitle(); // NagramX: its header icon goes too
         } else if (id == nkbtn_detail) {
             ArrayList<MessageObject> messageObjects = getSelectedMessages();
             if (!messageObjects.isEmpty()) {

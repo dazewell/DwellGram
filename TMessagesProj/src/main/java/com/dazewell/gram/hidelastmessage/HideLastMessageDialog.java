@@ -10,6 +10,7 @@ import android.widget.LinearLayout;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -33,7 +34,21 @@ public final class HideLastMessageDialog {
         if (!HideLastMessageController.isHidden(account, dialogId)) {
             return;
         }
+        showTextEditor(fragment, LocaleController.getString(R.string.ChatPrivacyPlaceholderText), HideLastMessageController.defaultPlaceholder(),
+                HideLastMessageController.getPlaceholder(account, dialogId), text -> {
+                    HideLastMessageController.setHidden(account, dialogId, true, text);
+                    if (onSaved != null) {
+                        onSaved.run();
+                    }
+                });
+    }
+
+    /** A one-line text prompt; {@code onSave} runs only on Save. */
+    public static void showTextEditor(BaseFragment fragment, String title, String hint, String value, Utilities.Callback<String> onSave) {
         final Context context = fragment.getParentActivity();
+        if (context == null) {
+            return;
+        }
 
         final EditTextBoldCursor editText = new EditTextBoldCursor(context);
         editText.setBackground(null);
@@ -43,7 +58,7 @@ public final class HideLastMessageDialog {
                 Theme.getColor(Theme.key_text_RedBold));
         editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         editText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        editText.setHint(HideLastMessageController.defaultPlaceholder());
+        editText.setHint(hint);
         editText.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
         editText.setMaxLines(1);
         editText.setLines(1);
@@ -55,7 +70,7 @@ public final class HideLastMessageDialog {
         editText.setCursorSize(AndroidUtilities.dp(20));
         editText.setCursorWidth(1.5f);
         editText.setPadding(0, AndroidUtilities.dp(4), 0, 0);
-        editText.setText(HideLastMessageController.getPlaceholder(account, dialogId));
+        editText.setText(value);
         editText.setSelection(editText.length());
         editText.setOnEditorActionListener((v, i, e) -> {
             AndroidUtilities.hideKeyboard(v);
@@ -63,7 +78,7 @@ public final class HideLastMessageDialog {
         });
 
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle(LocaleController.getString(R.string.ChatPrivacyPlaceholderText));
+        builder.setTitle(title);
 
         LinearLayout linearLayout = new LinearLayout(context);
         linearLayout.setOrientation(LinearLayout.VERTICAL);
@@ -71,10 +86,7 @@ public final class HideLastMessageDialog {
         builder.setView(linearLayout);
         builder.setPositiveButton(LocaleController.getString(R.string.Save), (dialog, which) -> {
             AndroidUtilities.hideKeyboard(editText);
-            HideLastMessageController.setHidden(account, dialogId, true, editText.getText().toString());
-            if (onSaved != null) {
-                onSaved.run();
-            }
+            onSave.run(editText.getText().toString());
         });
         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
 

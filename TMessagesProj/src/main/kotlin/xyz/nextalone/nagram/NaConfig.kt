@@ -1302,12 +1302,6 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
-    val chatMenuItemHideTitle =
-        addConfig(
-            "ChatMenuItemHideTitle",
-            ConfigItem.configTypeBool,
-            true
-        )
     val chatMenuItemViewDeleted =
         addConfig(
             "ChatMenuItemViewDeleted",

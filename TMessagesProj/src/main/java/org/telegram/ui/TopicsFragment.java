@@ -2544,6 +2544,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                 }
                 avatarContainer.setTitleIcons(null, rightIcon);
             }
+            com.dazewell.gram.hidename.HideNameHeader.applyTopicList(avatarContainer, currentAccount, -chatId); // NagramX: #hide-name, a forum opens here before any chat
             updateSubtitle();
         } else {
             if (openedForReply) {

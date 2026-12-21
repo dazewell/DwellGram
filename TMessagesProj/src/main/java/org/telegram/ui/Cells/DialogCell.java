@@ -1218,6 +1218,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             } else {
                 continue;
             }
+            title = com.dazewell.gram.hidename.HideNameController.listName(currentAccount, dialog.id, title); // NagramX: #hide-name
             if (builder.length() > 0) {
                 builder.append(", ");
             }
@@ -1278,6 +1279,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             } else {
                 continue;
             }
+            title = com.dazewell.gram.hidename.HideNameController.listName(currentAccount, dialog.id, title); // NagramX: #hide-name
             if (builder.length() > 0) {
                 builder.append(", ");
             }
@@ -1315,6 +1317,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     private static final float BADGE_DRAWABLE_SIZE = 16;
     private static final float BADGE_DRAWABLE_OFFSET = (BADGE_SIZE - BADGE_DRAWABLE_SIZE) / 2f;
+
+    // NagramX: #hide-name
+    private boolean nkNameHidden() {
+        return isDialogCell && !isDialogFolder() && com.dazewell.gram.hidename.HideNameController.inList(currentAccount, currentDialogId, dialogsType);
+    }
 
     public void buildLayout() {
         if (isTransitionSupport) {
@@ -1608,6 +1615,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         botVerification.set(dialogBotVerificationIcon, false);
                     }
                 }
+            }
+
+            if (nkNameHidden()) { // NagramX: #hide-name, badges point at who it is
+                drawVerified = drawBotVerified = drawPremium = false;
+                drawScam = 0;
+                nameLayoutEllipsizeByGradient = false;
             }
 
             int lastDate = lastMessageDate;
@@ -2285,6 +2298,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 nameString = titleOverride;
             } else if (currentDialogFolderId != 0) {
                 nameString = getString(R.string.ArchivedChats);
+            } else if (nkNameHidden()) { // NagramX: #hide-name
+                nameString = com.dazewell.gram.hidename.HideNameController.label(currentAccount, currentDialogId);
             } else {
                 if (chat != null) {
                     if (useFromUserAsAvatar && chat.forum) {
@@ -3787,7 +3802,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 avatarDrawable.setAvatarType(AvatarDrawable.AVATAR_TYPE_ARCHIVED);
                 avatarImage.setImage(null, null, avatarDrawable, null, user, 0);
             } else {
-                if (useFromUserAsAvatar && message != null) {
+                if (nkNameHidden()) { // NagramX: #hide-name
+                    com.dazewell.gram.hidename.HideNameHeader.applyRowIcon(avatarImage, avatarDrawable);
+                } else if (useFromUserAsAvatar && message != null) {
                     avatarDrawable.setInfo(currentAccount, message.getFromPeerObject());
                     avatarImage.setForUserOrChat(message.getFromPeerObject(), avatarDrawable);
                 } else if (user != null) {
@@ -5829,6 +5846,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         } else if (currentDialogFolderId == 1) {
             sb.append(getString(R.string.ArchivedChats));
             sb.append(". ");
+        } else if (nkNameHidden()) { // NagramX: #hide-name
+            sb.append(com.dazewell.gram.hidename.HideNameController.label(currentAccount, currentDialogId)).append(". ");
         } else {
             if (encryptedChat != null) {
                 sb.append(getString(R.string.AccDescrSecretChat));
@@ -6545,6 +6564,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
             // NagramX: a hidden preview can change with no message or read change (its mode, the peer's status), so its text joins this redraw key.
             readHash ^= (long) com.dazewell.gram.hidelastmessage.HideLastMessagePreview.drawnHash(currentAccount, getDialogId(), message, unreadCount) << 32;
+            if (nkNameHidden()) readHash ^= com.dazewell.gram.hidename.HideNameController.drawnHash(currentAccount, currentDialogId) * 31L; // NagramX: #hide-name, same for the shown name
 
             if (!isForumCell() && (isDialogCell || isTopic)) {
                 if (!TextUtils.isEmpty(MessagesController.getInstance(currentAccount).getPrintingString(currentDialogId, getTopicId(), true))) {
