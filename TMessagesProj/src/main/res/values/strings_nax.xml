@@ -70,6 +70,13 @@
     <string name="HideLastMessageModeTypeInfo">Photo, Voice message, Message… without the content</string>
     <string name="HideNameTitle">Hide name and photo</string>
     <string name="HideNameShownName">Shown name</string>
+    <string name="HideNameShownPhoto">Shown photo</string>
+    <string name="HideNamePhotoLetters">Letters</string>
+    <string name="HideNamePhotoGray">Gray letters</string>
+    <string name="HideNamePhotoIcon">Gray icon</string>
+    <string name="HideNamePhotoLettersInfo">Like any chat without a photo</string>
+    <string name="HideNamePhotoGrayInfo">The same, without the color</string>
+    <string name="HideNamePhotoIconInfo">A plain person, group, channel or bot</string>
     <string name="HideNameApplyTo">Apply to</string>
     <string name="HideNameGeneric">Hidden chat</string>
     <string name="HideNameModeType">Chat type</string>

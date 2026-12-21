@@ -21,12 +21,12 @@ import java.util.Map;
 
 /**
  * Local, per-dialog store for "hide name and photo": the chat's name is replaced by a label and its
- * photo by a neutral icon, in the open chat's header, the chat list, or both. Never synced, and
+ * photo by a plain stand-in, in the open chat's header, the chat list, or both. Never synced, and
  * never read by the notification code, which has its own cover (NotificationCoverController).
  *
  * <p>Storage is a {@code hidename_<account>} SharedPreferences file mapping {@code dialogId} to
- * {@code scope|mode|custom name}. Presence of a key means hidden; a scope or mode that can't be
- * read falls back to both places and the generic label.
+ * {@code scope,photo|mode|custom name}. Presence of a key means hidden; a part that is missing or
+ * can't be read falls back to both places, letters, or the generic label.
  */
 public final class HideNameController {
 
@@ -38,6 +38,10 @@ public final class HideNameController {
     public static final int MODE_TYPE = 1;
     public static final int MODE_INITIALS = 2;
     public static final int MODE_CUSTOM = 3;
+
+    public static final int PHOTO_LETTERS = 0;
+    public static final int PHOTO_GRAY = 1;
+    public static final int PHOTO_ICON = 2;
 
     /** Picker labels and explanations, indexed by the constants above. */
     public static final int[] SCOPE_LABELS = {
@@ -53,11 +57,20 @@ public final class HideNameController {
             R.string.HideNameGenericInfo, R.string.HideNameModeTypeInfo, R.string.HideNameModeInitialsInfo, R.string.HideNameModeCustomInfo
     };
 
+    public static final int[] PHOTO_LABELS = {
+            R.string.HideNamePhotoLetters, R.string.HideNamePhotoGray, R.string.HideNamePhotoIcon
+    };
+    public static final int[] PHOTO_DESCRIPTIONS = {
+            R.string.HideNamePhotoLettersInfo, R.string.HideNamePhotoGrayInfo, R.string.HideNamePhotoIconInfo
+    };
+
+    private static final String[] PHOTO_NAMES = {"letters", "gray", "icon"};
     private static final String[] SCOPE_NAMES = {"chat", "list", "both"};
     private static final String[] MODE_NAMES = {"generic", "type", "initials", "custom"};
 
     private static final class Entry {
         int scope = SCOPE_BOTH;
+        int photo = PHOTO_LETTERS;
         int mode = MODE_GENERIC;
         String custom = "";
     }
@@ -88,7 +101,9 @@ public final class HideNameController {
     private static Entry parse(String raw) {
         Entry entry = new Entry();
         String[] parts = raw.split("\\|", 3);
-        entry.scope = indexOf(SCOPE_NAMES, parts[0], SCOPE_BOTH);
+        String[] look = parts[0].split(",", 2);
+        entry.scope = indexOf(SCOPE_NAMES, look[0], SCOPE_BOTH);
+        if (look.length > 1) entry.photo = indexOf(PHOTO_NAMES, look[1], PHOTO_LETTERS);
         if (parts.length > 1) entry.mode = indexOf(MODE_NAMES, parts[1], MODE_GENERIC);
         if (parts.length > 2) entry.custom = parts[2];
         return entry;
@@ -142,6 +157,11 @@ public final class HideNameController {
         return entry == null ? SCOPE_BOTH : entry.scope;
     }
 
+    public static int getPhoto(int account, long dialogId) {
+        Entry entry = entry(account, dialogId);
+        return entry == null ? PHOTO_LETTERS : entry.photo;
+    }
+
     public static int getMode(int account, long dialogId) {
         Entry entry = entry(account, dialogId);
         return entry == null ? MODE_GENERIC : entry.mode;
@@ -183,6 +203,13 @@ public final class HideNameController {
         store(account, dialogId, entry);
     }
 
+    public static void setPhoto(int account, long dialogId, int photo) {
+        Entry entry = entry(account, dialogId);
+        if (entry == null) return;
+        entry.photo = photo;
+        store(account, dialogId, entry);
+    }
+
     /** Switching away from a custom name keeps it, so switching back restores what was typed. */
     public static void setMode(int account, long dialogId, int mode) {
         Entry entry = entry(account, dialogId);
@@ -209,7 +236,7 @@ public final class HideNameController {
                 editor.remove(key);
             } else {
                 cache(account).put(dialogId, entry);
-                editor.putString(key, SCOPE_NAMES[entry.scope] + "|" + MODE_NAMES[entry.mode] + "|" + entry.custom);
+                editor.putString(key, SCOPE_NAMES[entry.scope] + "," + PHOTO_NAMES[entry.photo] + "|" + MODE_NAMES[entry.mode] + "|" + entry.custom);
             }
             editor.apply();
         }

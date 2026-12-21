@@ -3807,7 +3807,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 avatarImage.setImage(null, null, avatarDrawable, null, user, 0);
             } else {
                 if (nkNameHidden()) { // NagramX: #hide-name
-                    com.dazewell.gram.hidename.HideNameHeader.applyRowIcon(avatarImage, avatarDrawable);
+                    com.dazewell.gram.hidename.HideNameHeader.applyRowPhoto(avatarImage, avatarDrawable, currentAccount, currentDialogId);
                 } else if (useFromUserAsAvatar && message != null) {
                     avatarDrawable.setInfo(currentAccount, message.getFromPeerObject());
                     avatarImage.setForUserOrChat(message.getFromPeerObject(), avatarDrawable);

@@ -78,6 +78,10 @@ public final class ChatPrivacySheet {
         shownNameCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
         content.addView(shownNameCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
+        final TextSettingsCell shownPhotoCell = new TextSettingsCell(context, 21, fragment.getResourceProvider());
+        shownPhotoCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
+        content.addView(shownPhotoCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
         final TextSettingsCell nameScopeCell = new TextSettingsCell(context, 21, fragment.getResourceProvider());
         nameScopeCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
         content.addView(nameScopeCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -145,9 +149,12 @@ public final class ChatPrivacySheet {
             boolean nameHidden = HideNameController.isHidden(account, dialogId);
             nameCell.setTextAndCheck(LocaleController.getString(R.string.HideNameTitle), nameHidden, true);
             shownNameCell.setVisibility(nameHidden ? View.VISIBLE : View.GONE);
+            shownPhotoCell.setVisibility(nameHidden ? View.VISIBLE : View.GONE);
             nameScopeCell.setVisibility(nameHidden ? View.VISIBLE : View.GONE);
             if (nameHidden) {
                 shownNameCell.setTextAndValue(LocaleController.getString(R.string.HideNameShownName), HideNameController.label(account, dialogId), true);
+                shownPhotoCell.setTextAndValue(LocaleController.getString(R.string.HideNameShownPhoto),
+                        LocaleController.getString(HideNameController.PHOTO_LABELS[HideNameController.getPhoto(account, dialogId)]), true);
                 nameScopeCell.setTextAndValue(LocaleController.getString(R.string.HideNameApplyTo),
                         LocaleController.getString(HideNameController.SCOPE_LABELS[HideNameController.getScope(account, dialogId)]), true);
             }
@@ -231,6 +238,12 @@ public final class ChatPrivacySheet {
                                 HideNameController.setCustomName(account, dialogId, text);
                                 refreshRef[0].run();
                             });
+                }));
+
+        shownPhotoCell.setOnClickListener(v -> showOptions(fragment, R.string.HideNameShownPhoto,
+                HideNameController.PHOTO_LABELS, HideNameController.PHOTO_DESCRIPTIONS, HideNameController.getPhoto(account, dialogId), which -> {
+                    HideNameController.setPhoto(account, dialogId, which);
+                    refreshRef[0].run();
                 }));
 
         nameScopeCell.setOnClickListener(v -> showOptions(fragment, R.string.HideNameApplyTo,

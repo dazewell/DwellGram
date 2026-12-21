@@ -4,6 +4,7 @@ import android.text.TextUtils;
 import android.widget.TextView;
 
 import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
@@ -15,8 +16,11 @@ import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.ChatAvatarContainer;
 
-/** Draws a hidden chat's shown name and neutral icon where the real name and photo would go. */
+/** Draws a hidden chat's shown name and quiet stand-in photo where the real name and photo would go. */
 public final class HideNameHeader {
+
+    // Fixed, because the theme's own avatar gray is an accent colour in some Monet themes. White letters read on it in light and dark.
+    private static final int GRAY = 0xFF8A939B;
 
     private HideNameHeader() {}
 
@@ -40,7 +44,7 @@ public final class HideNameHeader {
         // Both show another peer's photo: the saved sub-chat's, or the person's in a channel's direct messages.
         if (view == null || mode == ChatActivity.MODE_SAVED || mode == ChatActivity.MODE_SUGGESTIONS && fragment.getTopicId() != 0) return false;
         if (!HideNameController.inChat(fragment.getCurrentAccount(), fragment.getDialogId())) return false;
-        applyIcon(view);
+        applyPhoto(view, fragment.getCurrentAccount(), fragment.getDialogId());
         return true;
     }
 
@@ -48,7 +52,7 @@ public final class HideNameHeader {
     public static void applyTopicList(ChatAvatarContainer container, int account, long dialogId) {
         if (!HideNameController.inChat(account, dialogId)) return;
         container.setTitle(HideNameController.label(account, dialogId));
-        applyIcon(container.getAvatarImageView());
+        applyPhoto(container.getAvatarImageView(), account, dialogId);
     }
 
     /** Rebinds the topics side panel's header, which upstream fills once; it does nothing until the setting changes. */
@@ -57,11 +61,12 @@ public final class HideNameHeader {
         final String[] shown = new String[1];
         return () -> {
             String label = HideNameController.chatName(account, dialogId, null);
-            if (TextUtils.equals(label, shown[0])) return;
-            shown[0] = label;
+            String state = label == null ? null : HideNameController.getPhoto(account, dialogId) + label;
+            if (TextUtils.equals(state, shown[0])) return;
+            shown[0] = state;
             titleView.setText(label != null ? label : ownTitle);
             if (label != null) {
-                applyIcon(view);
+                applyPhoto(view, account, dialogId);
                 return;
             }
             view.setImageDrawable(ownDrawable);
@@ -81,14 +86,35 @@ public final class HideNameHeader {
         return channel != null ? channel : chat;
     }
 
-    public static void applyRowIcon(ImageReceiver image, AvatarDrawable drawable) {
-        drawable.setAvatarType(AvatarDrawable.AVATAR_TYPE_ANONYMOUS);
+    public static void applyRowPhoto(ImageReceiver image, AvatarDrawable drawable, int account, long dialogId) {
+        style(drawable, account, dialogId);
         image.setImage(null, null, drawable, null, null, 0);
     }
 
-    private static void applyIcon(BackupImageView view) {
+    /** Every style is one an ordinary chat could have: a photo that looks special only draws the eye to the row. */
+    private static void style(AvatarDrawable drawable, int account, long dialogId) {
+        int photo = HideNameController.getPhoto(account, dialogId);
+        if (photo == HideNameController.PHOTO_ICON) {
+            drawable.setAvatarType(iconType(account, dialogId));
+        } else {
+            drawable.setInfo(dialogId, HideNameController.label(account, dialogId), null);
+        }
+        if (photo != HideNameController.PHOTO_LETTERS) {
+            drawable.setColor(GRAY);
+        }
+    }
+
+    private static int iconType(int account, long dialogId) {
+        MessagesController controller = MessagesController.getInstance(account);
+        if (DialogObject.isChatDialog(dialogId)) {
+            return ChatObject.isChannelAndNotMegaGroup(controller.getChat(-dialogId)) ? AvatarDrawable.AVATAR_TYPE_FILTER_CHANNELS : AvatarDrawable.AVATAR_TYPE_FILTER_GROUPS;
+        }
+        return DialogObject.isUserDialog(dialogId) && UserObject.isBot(controller.getUser(dialogId)) ? AvatarDrawable.AVATAR_TYPE_FILTER_BOTS : AvatarDrawable.AVATAR_TYPE_FILTER_NON_CONTACTS;
+    }
+
+    private static void applyPhoto(BackupImageView view, int account, long dialogId) {
         AvatarDrawable drawable = new AvatarDrawable();
-        drawable.setAvatarType(AvatarDrawable.AVATAR_TYPE_ANONYMOUS);
+        style(drawable, account, dialogId);
         drawable.setScaleSize(.8f);
         view.setAnimatedEmojiDrawable(null);
         view.setImage(null, null, drawable, (Object) null);
