@@ -36130,6 +36130,7 @@ public class ChatActivity extends BaseFragment implements
                     saveForNotificationsCell.setTextAndIcon(getString(R.string.SaveForNotifications), R.drawable.msg_tone_add);
                     saveForNotificationsCell.setVisibility(message.probablyRingtone() ? View.VISIBLE : View.GONE);
                     popupLayout.addView(saveForNotificationsCell);
+                    saveForNotificationsCell.setOnLongClickListener(v1 -> openMessageMenuSettings()); // NagramX: built outside the options loop
                     saveForNotificationsCell.setOnClickListener(v1 -> {
                         if (getMediaDataController().saveToRingtones(message.getDocument())) {
                             UndoView undoView = getUndoView();
@@ -36155,6 +36156,7 @@ public class ChatActivity extends BaseFragment implements
                     saveToDownloadsCell.setMinimumWidth(AndroidUtilities.dp(200));
                     saveToDownloadsCell.setTextAndIcon(getString(R.string.SaveToDownloads), R.drawable.msg_download);
                     popupLayout.addView(saveToDownloadsCell);
+                    saveToDownloadsCell.setOnLongClickListener(v1 -> openMessageMenuSettings()); // NagramX: built outside the options loop
                     saveToDownloadsCell.setOnClickListener(v1 -> {
                         selectedObject = message;
                         selectedObjectGroup = null;
@@ -36669,7 +36671,7 @@ public class ChatActivity extends BaseFragment implements
                                 scrimPopupWindow.dismiss();
                             }
                         }
-                        return r > 0;
+                        return r > 0 || openMessageMenuSettings(); // NagramX: 0 means no long-press action of its own
                     });
                     if (option == OPTION_REPLY && this.lastMessageMenuStatus.allowReplyPm) {
                         var replyPopupWrapper = new ReplyPopupWrapper(this, popupLayout.getSwipeBack(), this::processSelectedOption, getResourceProvider());
@@ -39276,6 +39278,13 @@ public class ChatActivity extends BaseFragment implements
         } else {
             onLoad.run();
         }
+    }
+
+    // NagramX: message menu items with no long-press action of their own open the menu's settings
+    public boolean openMessageMenuSettings() {
+        closeMenu();
+        showDialog(tw.nekomimi.nekogram.settings.NekoChatSettingsActivity.createMessageMenuAlert(this));
+        return true;
     }
 
     private int processSelectedOptionLongClick(ActionBarMenuSubItem cell, int option) {

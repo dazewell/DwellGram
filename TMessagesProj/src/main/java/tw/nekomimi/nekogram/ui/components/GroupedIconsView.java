@@ -142,6 +142,8 @@ public class GroupedIconsView extends FrameLayout {
                     chatActivity.processSelectedOption(config.longPressOptionId);
                     return true;
                 });
+            } else {
+                imageView.setOnLongClickListener(v1 -> chatActivity.openMessageMenuSettings());
             }
         } else {
             imageView.setAlpha(0.4f);
