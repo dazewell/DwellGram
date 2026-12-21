@@ -404,23 +404,26 @@ the chat composer's own frost exactly.
 
 *(Established 2026-11-26, S5/#interface-style PR.)*
 
-## The chat-list header keeps its frosted body and adds only a bottom glint
+## The chat-list header is one full-width pane of the folder strip's glass
 
-The main title/status band uses `DialogsActivity.ContentView.drawBlurRect`,
-which samples `iBlur3SourceGlassFrosted` and overlays a scrim
-(`DialogsActivity.java:1023-1042`). Its separate `ChatListHeaderGlare` paints
-only a 1.5dp bottom highlight, gated by Glare effects, hardware-rendered
-Liquid Glass and the enclosing blur gates (`ChatListHeaderGlare.java:24-36`).
-It has no source drawable, factory subscription, tint overlay or offscreen layer.
+`DialogsActivity.ContentView.drawBlurRect` paints the title/status band
+(`DialogsActivity.java:1016-1041`). Under Liquid Glass on Android 13+ it hands
+its own rect to `ChatListHeaderGlass`, which draws a `BlurredBackgroundDrawable`
+from the strip's factory (`ChatListHeaderGlass.java:38-55`). The pane overscans
+the top and sides, so only its bottom edge refracts, and its tint follows Blur
+strength. Pickers (`onlySelect`), the ActionBar's own calls (selection mode),
+Android 12 and Liquid Glass off keep `iBlur3SourceGlassFrosted` plus a scrim.
+Android 11 and older, or blur off, paint a flat colour. `ChatListHeaderGlare`
+adds a 1.5dp bottom highlight, only with Liquid Glass, Glare effects and a
+hardware canvas (`ChatListHeaderGlare.java:24-36`).
 
-A separate refractive strip was removed after repeated device screenshots
-still showed an overly heavy lower edge, including after narrowing and feathering.
-The approved simplification retains frosting and glare only; it does not
-establish which layer caused every dark pixel in those screenshots.
-Under Liquid Glass, folder tabs and the search field keep their own glass
-drawables. MD3 skips both (`DialogsActivity.java:5423-5436`).
+The lens must replace the frost, not sit on it. The first attempt (PR 578)
+layered a tinted refracted strip over the scrimmed header, and device
+screenshots showed a heavy band along the edge even when narrowed and
+feathered. That the double tint caused it is inferred from the code, not traced.
+MD3 skips all of this and the strip's own drawable.
 
-*(Established 2026-10-29, during `#glass-header-glare`.)*
+*(Established 2026-10-29, `#glass-header-glare`; reworked 2026-12-21.)*
 
 ## Match Classic and Day header color: literal pre-12.4.0 colours, handed only to two consumers
 

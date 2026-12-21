@@ -937,6 +937,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         private Rect blurBounds = new Rect();
         // NagramX: keep the header's glare separate from the rounded controls' glass drawables.
         private final com.dazewell.gram.helpers.ChatListHeaderGlare naxHeaderGlare = new com.dazewell.gram.helpers.ChatListHeaderGlare();
+        // NagramX: its own drawable, because the header must replace its frost with the folder strip's lens, not layer over it.
+        private final com.dazewell.gram.helpers.ChatListHeaderGlass naxHeaderGlass = new com.dazewell.gram.helpers.ChatListHeaderGlass(this, iBlur3FactoryLiquidGlass);
 
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
@@ -1018,6 +1020,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
 
             final boolean isThemeLight = resourceProvider != null ? !resourceProvider.isDark() : !Theme.isCurrentThemeDark();
+            // NagramX: the header refracts like the folder strip. One drawable holds one position a frame, so the ActionBar's own
+            // calls stay frosted; so do the pickers, whose coloured ActionBar would frost only the top part and leave a seam.
+            if (rectTmp == blurBounds && !onlySelect && naxHeaderGlass.draw(canvas, rectTmp, blurScrimPaint.getColor())) {
+                naxHeaderGlare.draw(canvas, rectTmp, isThemeLight, true);
+                return;
+            }
             int blurAlpha = isThemeLight ? 216 : ChatActivity.ACTION_BAR_BLUR_ALPHA;
             canvas.save();
             canvas.translate(0, -y);
