@@ -1217,25 +1217,29 @@ placeholder, and shows the existing enabled bulletin (`ChatPrivacySheet.java:197
 
 *(Updated 2026-10-03, `#hide-last-message`.)*
 
-## Hide name and photo covers a chat's name in six places
+## Hide name and photo is applied at each place the header and list draw a name
 
 `HideNameController` stores scope, mode and custom name per dialog; a change is
-broadcast as a rename plus a photo change (`com/dazewell/gram/hidename/HideNameController.java:225`),
+broadcast as a rename plus a photo change (`com/dazewell/gram/hidename/HideNameController.java:218`),
 and again as exactly `UPDATE_MASK_CHAT`, the only mask the topic list's header
-listens for (`:228`; `org/telegram/ui/TopicsFragment.java:2835`).
+listens for (`:221`; `org/telegram/ui/TopicsFragment.java:2835`).
 
 Header: `ChatActivity.updateTitle` (`org/telegram/ui/ChatActivity.java:22988`),
 `ChatAvatarContainer.checkAndUpdateAvatar` (`org/telegram/ui/Components/ChatAvatarContainer.java:1819`),
-the forum's topic list (`TopicsFragment.java:2547`) and the header background
+the forum's topic list (`TopicsFragment.java:2547`), the topics side panel, whose
+header upstream fills once in its constructor
+(`org/telegram/ui/Components/TopicsSidePanel.java:258`, `:795`), and the header background
 photo (`com/dazewell/gram/headerbg/HeaderBgDrawer.java:205`). List: `DialogCell`'s
 name, badges, photo and spoken text all ask `nkNameHidden()`
-(`org/telegram/ui/Cells/DialogCell.java:1322`), and the Archived Chats and
+(`org/telegram/ui/Cells/DialogCell.java:1326`), and the Archived Chats and
 community rows, which list chat names as their preview, are patched separately
 (`:1221`, `:1282`). `DialogCell` skips `buildLayout` unless its redraw key
-changes, so the shown name is folded into it (`:6567`).
+changes, so the shown name is folded into it (`:6571`).
 
-The recipient pickers reuse the same cell and keep real names, filtered by
-`dialogsType` (`HideNameController.java:127`).
+The recipient pickers reuse the same cell and keep real names. `dialogsType`
+can't tell them apart: a picker's folder tabs switch to the plain list's types
+(`org/telegram/ui/DialogsActivity.java:7114-7121`), so the cell asks the fragment
+instead (`:706`).
 
 *(Established 2026-12-21, `#hide-name`.)*
 
