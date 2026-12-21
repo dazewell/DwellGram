@@ -108,6 +108,8 @@ N-Settings → Chats → Chat menu, or a long-press on ⋮ in a chat, places eac
 
 ### Message menu settings shortcut <!-- #message-menu-settings -->
 
+Long-press an item in a message's menu to open the Message Menu settings right there in the chat and choose which items it shows. Items with a long-press action of their own, such as *Copy*, *Forward* and *Repeat*, keep it. The same list is under N-Settings → Chat → Message Menu. Always on.
+
 ### Notification schedule per chat <!-- #notif-profile-schedules -->
 
 Give a chat's notification profile a schedule: in the profile picker (long-press the header bell, ⋮ Alerts, or the Notifications screen) tap **Schedule…** and add rules with days, start, end and a profile (Loud or Passive). The rule that started last wins. A manual pick lasts until the next rule starts or ends; **Outside schedule** sets the profile between rules. A clock on the bell shows a schedule is in charge.
