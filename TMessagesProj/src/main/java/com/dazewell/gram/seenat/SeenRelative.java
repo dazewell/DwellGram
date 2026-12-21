@@ -3,10 +3,16 @@ package com.dazewell.gram.seenat;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.Period;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+
 /**
- * Puts a compact relative age into the "seen ..." status: {@code seen 2h ago 14:05}.
+ * Puts a compact relative age into the "seen ..." status: {@code seen 1½h ago 14:05}.
  * The per-chat time zone globe is appended later by ChatTimeZoneRenderer.augmentLastSeen,
- * so with a zone set the header reads {@code seen 2h ago 14:05 <globe> 18:05}.
+ * so with a zone set the header reads {@code seen 1½h ago 14:05 <globe> 18:05}.
  */
 public final class SeenRelative {
 
@@ -39,47 +45,47 @@ public final class SeenRelative {
         // Server-synced time, the clock formatUserStatus judges online/offline by, so a wrong device clock
         // can't skew the age. Every account syncs to the same server time, so the selected one will do.
         int now = org.telegram.tgnet.ConnectionsManager.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getCurrentTime();
-        String age = format(now - unixSec);
-        return age == null ? "seen " + rest : "seen " + age + " " + rest;
+        ZoneId zone = ZoneId.systemDefault();
+        LocalDate seenDay = Instant.ofEpochSecond(unixSec).atZone(zone).toLocalDate();
+        LocalDate today = Instant.ofEpochSecond(now).atZone(zone).toLocalDate();
+        String age = format(now - unixSec, seenDay, today);
+        // "1d ago yesterday" says the same thing twice
+        if (age == null || "1d ago".equals(age) && rest.startsWith("yesterday")) {
+            return "seen " + rest;
+        }
+        return "seen " + age + " " + rest;
     }
 
-    /** "now", "5m ago", "2h ago", "3d ago", "2mo ago", "1y 3mo ago"; null for a future instant (clock skew). */
-    static String format(long seconds) {
+    /**
+     * "now", "36m ago", "1½h ago", "3d ago", "2mo ago", "1y 3mo ago"; null for a future instant (clock skew).
+     * The exact time is printed next to the age, so the two must not disagree: hours go to the nearest half,
+     * and from 24 hours on the age counts calendar days and whole calendar months instead of rounding.
+     */
+    static String format(long seconds, LocalDate seenDay, LocalDate today) {
         if (seconds < 0) {
             return null;
         }
-        // Each unit rounds to the nearest (1h 36m is "2h ago"). A value that rounds up to the next unit's
-        // size falls through to that unit, so 59m 40s reads "1h ago" rather than "60m ago".
-        long minutes = (seconds + 30) / 60;
+        long minutes = seconds / 60;
         if (minutes < 1) {
             return "now";
         }
         if (minutes < 60) {
             return minutes + "m ago";
         }
-        long hours = (seconds + HOUR / 2) / HOUR;
-        if (hours < 24) {
-            return hours + "h ago";
+        long days = ChronoUnit.DAYS.between(seenDay, today);
+        // A day that gains an hour for DST can be over 24 hours long, so the same date stays in hours too.
+        if (minutes < 24 * 60 || days < 1) {
+            long halves = (minutes + 15) / 30;
+            return halves / 2 + (halves % 2 == 0 ? "" : "½") + "h ago";
         }
-        long days = (seconds + DAY / 2) / DAY;
-        if (days < 30) {
+        Period period = Period.between(seenDay, today);
+        long months = period.toTotalMonths();
+        if (months < 1) {
             return days + "d ago";
         }
-        long months = (seconds + MONTH / 2) / MONTH;
         if (months < 12) {
             return months + "mo ago";
         }
-        long years = seconds / YEAR;
-        months = (seconds - years * YEAR + MONTH / 2) / MONTH;
-        if (months >= 12) {
-            years++;
-            months = 0;
-        }
-        return months == 0 ? years + "y ago" : years + "y " + months + "mo ago";
+        return months % 12 == 0 ? months / 12 + "y ago" : months / 12 + "y " + months % 12 + "mo ago";
     }
-
-    private static final long HOUR = 60 * 60;
-    private static final long DAY = 24 * HOUR;
-    private static final long MONTH = 30 * DAY;
-    private static final long YEAR = 365 * DAY;
 }
