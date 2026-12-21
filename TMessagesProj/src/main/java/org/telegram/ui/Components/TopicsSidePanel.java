@@ -131,6 +131,7 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
     private final ArrayList<Tag> tags = new ArrayList<>();
     private long chosenIcon;
     private Boolean chosenClosed;
+    private final Runnable nkBindHeader; // NagramX: #hide-name
     private float tagsShown;
     private ValueAnimator tagsAnimator;
 
@@ -254,6 +255,8 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
         titleView.setEllipsize(TextUtils.TruncateAt.END);
         titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         titleView.setText(title);
+        nkBindHeader = com.dazewell.gram.hidename.HideNameHeader.sidePanel(currentAccount, dialogId, avatarView, avatarDrawable, titleView); // NagramX: #hide-name
+        nkBindHeader.run();
         titleView.setIncludeFontPadding(false);
         headerView.addView(titleView, LayoutHelper.createFrameMarginPx(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, dp(58), dp(7), dp(6), 0));
 
@@ -789,6 +792,7 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
         if (id == NotificationCenter.topicsDidLoaded) {
             if ((Long) args[0] == -dialogId) update();
         } else if (id == NotificationCenter.updateInterfaces) {
+            nkBindHeader.run(); // NagramX: #hide-name
             update();
         } else if (id == NotificationCenter.savedMessagesDialogsUpdate) {
             if (saved) update();

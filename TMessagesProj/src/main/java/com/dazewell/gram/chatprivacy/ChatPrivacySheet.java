@@ -26,6 +26,7 @@ import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
+import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
@@ -134,6 +135,11 @@ public final class ChatPrivacySheet {
                         HideLastMessagePreview.describe(account, dialogId),
                         true
                 );
+            }
+
+            // A topic's subtitle can name the chat, and nothing refreshes it there while the sheet is open.
+            if (fragment instanceof ChatActivity && ((ChatActivity) fragment).isTopic && ((ChatActivity) fragment).getAvatarContainer() != null) {
+                ((ChatActivity) fragment).getAvatarContainer().updateSubtitle();
             }
 
             boolean nameHidden = HideNameController.isHidden(account, dialogId);

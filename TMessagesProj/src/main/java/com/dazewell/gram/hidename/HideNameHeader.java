@@ -1,7 +1,15 @@
 package com.dazewell.gram.hidename;
 
+import android.text.TextUtils;
+import android.widget.TextView;
+
+import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ImageReceiver;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.tgnet.TLObject;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
@@ -41,6 +49,36 @@ public final class HideNameHeader {
         if (!HideNameController.inChat(account, dialogId)) return;
         container.setTitle(HideNameController.label(account, dialogId));
         applyIcon(container.getAvatarImageView());
+    }
+
+    /** Rebinds the topics side panel's header, which upstream fills once; it does nothing until the setting changes. */
+    public static Runnable sidePanel(int account, long dialogId, BackupImageView view, AvatarDrawable ownDrawable, TextView titleView) {
+        final CharSequence ownTitle = titleView.getText();
+        final String[] shown = new String[1];
+        return () -> {
+            String label = HideNameController.chatName(account, dialogId, null);
+            if (TextUtils.equals(label, shown[0])) return;
+            shown[0] = label;
+            titleView.setText(label != null ? label : ownTitle);
+            if (label != null) {
+                applyIcon(view);
+                return;
+            }
+            view.setImageDrawable(ownDrawable);
+            TLObject peer = panelPeer(account, dialogId);
+            if (peer != null) view.setForUserOrChat(peer, ownDrawable);
+        };
+    }
+
+    /** Whose photo the panel shows; null for Saved Messages, which has only its icon. */
+    private static TLObject panelPeer(int account, long dialogId) {
+        MessagesController controller = MessagesController.getInstance(account);
+        if (dialogId > 0) {
+            return dialogId == UserConfig.getInstance(account).getClientUserId() ? null : controller.getUser(dialogId);
+        }
+        TLRPC.Chat chat = controller.getChat(-dialogId);
+        TLRPC.Chat channel = ChatObject.isMonoForum(chat) ? controller.getChat(chat.linked_monoforum_id) : null;
+        return channel != null ? channel : chat;
     }
 
     public static void applyRowIcon(ImageReceiver image, AvatarDrawable drawable) {

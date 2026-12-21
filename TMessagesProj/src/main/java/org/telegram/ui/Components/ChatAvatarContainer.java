@@ -1587,7 +1587,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                         if (count > 0) {
                             newSubtitle = LocaleController.formatPluralString("messages", count, count);
                         } else {
-                            newSubtitle = LocaleController.formatString(R.string.TopicProfileStatus, ForumUtilities.getMonoForumTitle(currentAccount, chat));
+                            newSubtitle = LocaleController.formatString(R.string.TopicProfileStatus, com.dazewell.gram.hidename.HideNameController.chatName(currentAccount, parentFragment.getDialogId(), ForumUtilities.getMonoForumTitle(currentAccount, chat))); // NagramX: #hide-name
                         }
                     }
                 }
