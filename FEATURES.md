@@ -202,7 +202,7 @@ Sets the space between the message field and the toolbar row below it. Set it fr
 
 ### Interface style <!-- #interface-style --> <!-- #composer-transparency --> <!-- #rounded-navigation --> <!-- #message-menu-blur --> <!-- #glass-header-glare --> <!-- #blur-consistency-fix -->
 
-NagramX Settings → General → Interface Style picks Liquid Glass or Material Design 3 for the whole interface. Under MD3, Rounded navigation (off by default) highlights the whole selected tab. Blur strength (50% by default) sets how see-through every frosted panel is; the MD3 composer stays heavier, navigation blurs lighter. It also holds typography, icons and layout options. Glass adds a highlight below the chat-list header, controlled by Glare effects.
+NagramX Settings → General → Interface Style picks Liquid Glass or Material Design 3 for the whole interface. Under MD3, Rounded navigation (off by default) highlights the whole selected tab. Blur strength (50% by default) sets how see-through every frosted panel is. It also holds typography, icons and layout options. Under Glass, on Android 13+, chats bend behind the chat-list header's lower edge; Glare effects adds a highlight there.
 
 ### Quick schedule button <!-- #quick-schedule -->
 

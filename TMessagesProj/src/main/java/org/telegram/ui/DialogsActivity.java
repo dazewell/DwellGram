@@ -937,6 +937,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         private Rect blurBounds = new Rect();
         // NagramX: keep the header's glare separate from the rounded controls' glass drawables.
         private final com.dazewell.gram.helpers.ChatListHeaderGlare naxHeaderGlare = new com.dazewell.gram.helpers.ChatListHeaderGlare();
+        // NagramX: its own drawable, because the header must replace its frost with the folder strip's lens, not layer over it.
         private final com.dazewell.gram.helpers.ChatListHeaderGlass naxHeaderGlass = new com.dazewell.gram.helpers.ChatListHeaderGlass(this, iBlur3FactoryLiquidGlass);
 
         @Override

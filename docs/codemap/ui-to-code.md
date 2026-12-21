@@ -407,7 +407,7 @@ the chat composer's own frost exactly.
 ## The chat-list header is one full-width pane of the folder strip's glass
 
 `DialogsActivity.ContentView.drawBlurRect` paints the title/status band
-(`DialogsActivity.java:1015-1040`). Under Liquid Glass on Android 13+ it hands
+(`DialogsActivity.java:1016-1041`). Under Liquid Glass on Android 13+ it hands
 its own rect to `ChatListHeaderGlass`, which draws a `BlurredBackgroundDrawable`
 from the strip's factory (`ChatListHeaderGlass.java:38-55`). The pane overscans
 the top and sides, so only its bottom edge refracts, and its tint follows Blur
