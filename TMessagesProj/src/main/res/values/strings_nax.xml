@@ -1140,5 +1140,6 @@
     <string name="StatusTrackLessMinute">&lt;1 min</string>
     <string name="StatusTrackChannel">Online status</string>
     <string name="StatusTrackIsOnline">is online</string>
+    <string name="StatusTrackWasOnline">was online %1$s – %2$s</string>
     <string name="StatusTrackHiddenText">Status update</string>
 </resources>
