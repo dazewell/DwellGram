@@ -22,6 +22,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
@@ -58,6 +59,9 @@ public final class EventScheduleHelper {
 
     public interface TriggerRow {
         void commit(int scheduleDate, int repeatPeriod);
+
+        /** The sheet's "Send when online" was picked; it never reaches {@link #commit}. */
+        default void onSendWhenOnline() {}
 
         /**
          * The trigger the user configured on this chip together with the slot generation captured when the
@@ -165,8 +169,34 @@ public final class EventScheduleHelper {
             return null;
         }
 
-        Row row = new Row(account, dialogId, editIds, editLocals, onChanged);
+        Row row = new Row(account, dialogId, editIds, editLocals, onChanged, false);
+        addChip(context, container, row, textColor, backgroundColor);
+        TriggerRow result = row;
+        // Nobody answers in a broadcast channel.
+        if (!DialogObject.isChatDialog(dialogId) || !ChatObject.isChannelAndNotMegaGroup(
+                org.telegram.messenger.MessagesController.getInstance(account).getChat(-dialogId))) {
+            Row followUp = new Row(account, dialogId, editIds, editLocals, onChanged, true);
+            row.other = followUp;
+            followUp.other = row;
+            addChip(context, container, followUp, textColor, backgroundColor);
+            result = new RowPair(row, followUp);
+        }
 
+        // Overwrite heads-up: some selected messages already carry a trigger, so turning this on replaces
+        // them. Read-only readout of existing state; the actual confirm rides the reschedule's own dialog.
+        if (bulkMode && bulk.armedCount > 0) {
+            TextView note = new TextView(context);
+            note.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+            note.setTextColor(Theme.multAlpha(textColor, 0.6f));
+            note.setGravity(Gravity.CENTER);
+            note.setText(org.telegram.messenger.LocaleController.formatPluralString("EventScheduleBulkOverwrite", bulk.armedCount));
+            container.addView(note, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 32, 0, 32, 6));
+        }
+
+        return result;
+    }
+
+    private static void addChip(Context context, LinearLayout container, Row row, int textColor, int backgroundColor) {
         TextView chip = new TextView(context);
         chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         chip.setTextColor(textColor);
@@ -187,19 +217,6 @@ public final class EventScheduleHelper {
         FrameLayout chipContainer = new FrameLayout(context);
         chipContainer.addView(chip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 4, 32, 5));
         container.addView(chipContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-        // Overwrite heads-up: some selected messages already carry a trigger, so turning this on replaces
-        // them. Read-only readout of existing state; the actual confirm rides the reschedule's own dialog.
-        if (bulkMode && bulk.armedCount > 0) {
-            TextView note = new TextView(context);
-            note.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-            note.setTextColor(Theme.multAlpha(textColor, 0.6f));
-            note.setGravity(Gravity.CENTER);
-            note.setText(org.telegram.messenger.LocaleController.formatPluralString("EventScheduleBulkOverwrite", bulk.armedCount));
-            container.addView(note, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 32, 0, 32, 6));
-        }
-
-        return row;
     }
 
     private static boolean hasNonPositiveId(int[] ids) {
@@ -233,9 +250,10 @@ public final class EventScheduleHelper {
     /** Prepends a small bolt to the time string of a scheduled message that carries a live trigger. */
     public static CharSequence decorateTimeString(int account, MessageObject msg, CharSequence timeString) {
         EventScheduleController.ensureWarm(account);
-        if (!isArmed(account, msg)) return timeString;
+        EventScheduleEntry entry = armedEntry(account, msg);
+        if (entry == null) return timeString;
         SpannableStringBuilder sb = new SpannableStringBuilder("\u200b ");
-        ColoredImageSpan bolt = new ColoredImageSpan(R.drawable.msg_instant_solar);
+        ColoredImageSpan bolt = new ColoredImageSpan(entry.cancel ? R.drawable.msg_reply_small_solar : R.drawable.msg_instant_solar);
         bolt.setSize(dp(BOLT_SIZE_DP));
         bolt.spaceScaleX = 0.9f;
         sb.setSpan(bolt, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -249,13 +267,53 @@ public final class EventScheduleHelper {
      * same reservation the peer-time glyph needs.
      */
     public static int timeGlyphReserve(int account, MessageObject msg) {
-        if (!isArmed(account, msg)) return 0;
+        if (armedEntry(account, msg) == null) return 0;
         return dp(BOLT_SIZE_DP);
     }
 
-    private static boolean isArmed(int account, MessageObject msg) {
-        if (msg == null || !msg.scheduled || !EventScheduleStore.hasAny(account)) return false;
-        return EventScheduleStore.findByMessage(account, msg.getDialogId(), msg.getId()) != null;
+    private static EventScheduleEntry armedEntry(int account, MessageObject msg) {
+        if (msg == null || !msg.scheduled || !EventScheduleStore.hasAny(account)) return null;
+        return EventScheduleStore.findByMessage(account, msg.getDialogId(), msg.getId());
+    }
+
+    /** The two chips of one sheet. A message has one trigger, so Done in either chip turns the other off. */
+    private static final class RowPair implements TriggerRow {
+        private final Row send;
+        private final Row followUp;
+        /** the message being edited already was a follow-up */
+        private final boolean wasFollowUp;
+
+        RowPair(Row send, Row followUp) {
+            this.send = send;
+            this.followUp = followUp;
+            this.wasFollowUp = followUp.enabled;
+        }
+
+        @Override
+        public TriggerArmIntent snapshot() {
+            return followUp.enabled ? followUp.snapshot() : send.snapshot();
+        }
+
+        @Override
+        public void commit(int scheduleDate, int repeatPeriod) {
+            Row row = followUp.enabled ? followUp : send;
+            row.userTouchedTrigger = send.userTouchedTrigger || followUp.userTouchedTrigger;
+            if (followUp.enabled && (repeatPeriod != 0 || scheduleDate == EventScheduleFollowUp.WHEN_ONLINE)) {
+                // also on an edit that only changed the time: left armed, a reply would move the repeating message away
+                followUp.enabled = false;
+                followUp.userTouchedTrigger = true;
+                followUp.updateChip();
+                AlertUtil.showToast(getString(repeatPeriod != 0 ? R.string.FollowUpNoRepeat : R.string.FollowUpNeedsTime));
+            }
+            row.commit(scheduleDate, repeatPeriod);
+            send.pendingEntryKey = followUp.pendingEntryKey = row.pendingEntryKey;
+        }
+
+        @Override
+        public void onSendWhenOnline() {
+            // left armed with its old date, a follow-up would move the message away on their next reply
+            if (followUp.enabled || wasFollowUp) commit(EventScheduleFollowUp.WHEN_ONLINE, 0);
+        }
     }
 
     private static final class Row implements TriggerRow {
@@ -264,6 +322,9 @@ public final class EventScheduleHelper {
         final int[] editIds;
         final int[] editLocalIds;
         final Runnable onChanged;
+        /** the "Cancel on reply" chip rather than "Send on event" */
+        final boolean cancel;
+        Row other;
         // Logout generation tokens for this slot, captured when the Row is constructed -- before the
         // schedule picker is ever shown. That picker is a directly-shown BottomSheet the logout fragment
         // swap (LaunchActivity.switchToAvailableAccountOrLogout) never dismisses, so a commit()/snapshot()
@@ -333,12 +394,13 @@ public final class EventScheduleHelper {
             }
         }
 
-        Row(int account, long dialogId, int[] editIds, int[] editLocalIds, Runnable onChanged) {
+        Row(int account, long dialogId, int[] editIds, int[] editLocalIds, Runnable onChanged, boolean cancel) {
             this.account = account;
             this.dialogId = dialogId;
             this.editIds = editIds;
             this.editLocalIds = editLocalIds;
             this.onChanged = onChanged;
+            this.cancel = cancel;
             // Bind all three slot generations to this moment -- construction, ahead of the picker. See the
             // field declarations for why capturing here rather than at commit/sheet-open time is what makes
             // the fail-closed gates actually reject a post-logout action.
@@ -353,14 +415,15 @@ public final class EventScheduleHelper {
             EventScheduleStore.OwnerSeed seed = editIds != null && editIds.length > 0
                     ? EventScheduleStore.resolveOwnerSeedForEdit(account, dialogId, editIds, editLocalIds)
                     : new EventScheduleStore.OwnerSeed(EventScheduleStore.EditOwner.NONE, null);
-            if (seed.kind == EventScheduleStore.EditOwner.SINGLE) {
+            if (seed.kind == EventScheduleStore.EditOwner.SINGLE && seed.entry.cancel == cancel) {
                 EventScheduleEntry existing = seed.entry;
                 enabled = true;
                 types = existing.types & EventScheduleEntry.TYPE_MASK;
                 patterns.addAll(existing.normalizedPatterns());
                 regex = existing.regex;
                 delay = existing.delaySeconds;
-            } else {
+            } else if (!cancel) {
+                // A follow-up starts empty, as "any reply": a remembered filter would let the message go out unnoticed.
                 EventScheduleLastSetup.Setup remembered = EventScheduleLastSetup.get(account);
                 if (remembered != null) {
                     types = remembered.types;
@@ -386,7 +449,7 @@ public final class EventScheduleHelper {
         void updateChip() {
             if (chip == null) return;
             CharSequence value = enabled ? summary() : getString(R.string.EventScheduleTriggerOff);
-            chip.setText(getString(R.string.EventScheduleTrigger) + ": " + value);
+            chip.setText(getString(cancel ? R.string.FollowUpTrigger : R.string.EventScheduleTrigger) + ": " + value);
         }
 
         private CharSequence summary() {
@@ -395,6 +458,10 @@ public final class EventScheduleHelper {
             e.setPatterns(EventScheduleEntry.normalizeCommittedPatterns(patterns));
             e.delaySeconds = delay;
             CharSequence s = e.summary(true);
+            if (cancel) {
+                String on = getString(R.string.FollowUpOn);
+                return TextUtils.isEmpty(s) ? on : on + " \u00b7 " + s;
+            }
             return TextUtils.isEmpty(s) ? getString(R.string.EventScheduleTriggerOff) : s;
         }
 
@@ -662,7 +729,7 @@ public final class EventScheduleHelper {
         private static ExtractedConfig extractAndValidate(Context context, ArrayList<PatternFieldRow> rows,
                 View textSection, ArrayList<TextCheckCell> typeGroup, TextCheckCell regexCell,
                 boolean[] typeExpanded, boolean[] textExpanded, Runnable[] syncGroupVisibility,
-                Runnable[] updateTypeHeader, Runnable[] updateTextHeader) {
+                Runnable[] updateTypeHeader, Runnable[] updateTextHeader, boolean allowEmpty) {
             int[] typeBits = {EventScheduleEntry.TYPE_VOICE, EventScheduleEntry.TYPE_ROUND,
                     EventScheduleEntry.TYPE_VIDEO, EventScheduleEntry.TYPE_PHOTO, EventScheduleEntry.TYPE_TEXT};
             int newTypes = 0;
@@ -714,7 +781,7 @@ public final class EventScheduleHelper {
                     }
                 }
             }
-            if (newTypes == 0 && unique.isEmpty()) {
+            if (newTypes == 0 && unique.isEmpty() && !allowEmpty) {
                 if (!typeExpanded[0] || !textExpanded[0]) {
                     typeExpanded[0] = true;
                     textExpanded[0] = true;
@@ -730,7 +797,16 @@ public final class EventScheduleHelper {
 
         void openSheet(Context context) {
             BottomBuilder builder = new BottomBuilder(context, true, Theme.getColor(Theme.key_windowBackgroundGray), true);
-            builder.addTitle(getString(R.string.EventScheduleTitle), getString(R.string.EventScheduleArmed));
+            builder.addTitle(getString(cancel ? R.string.FollowUpTrigger : R.string.EventScheduleTitle),
+                    getString(cancel ? R.string.FollowUpArmed : R.string.EventScheduleArmed));
+            if (cancel) {
+                TextInfoPrivacyCell note = new TextInfoPrivacyCell(context, 21);
+                note.setText(DialogObject.isChatDialog(dialogId)
+                        ? getString(R.string.FollowUpInfo) + " " + getString(R.string.FollowUpInfoGroup)
+                        : getString(R.string.FollowUpInfo));
+                note.setTag(RecyclerListView.TAG_NOT_SECTION);
+                builder.addCustomView(note);
+            }
             View introSpacer = builder.addCustomView(new View(context));
             introSpacer.setTag(RecyclerListView.TAG_NOT_SECTION);
             introSpacer.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
@@ -837,7 +913,7 @@ public final class EventScheduleHelper {
             final CollapsibleFrame textFrame = new CollapsibleFrame(context, textBody);
             builder.addCustomView(textFrame);
             final TextInfoPrivacyCell patternInfo = new TextInfoPrivacyCell(context, 21);
-            patternInfo.setText(getString(R.string.EventScheduleMatchInfo));
+            patternInfo.setText(getString(cancel ? R.string.FollowUpMatchInfo : R.string.EventScheduleMatchInfo));
             // Its own frame, tagged: a TextInfoPrivacyCell is only kept out of the white card by its class,
             // which the frame around it would hide.
             final CollapsibleFrame infoFrame = new CollapsibleFrame(context, patternInfo);
@@ -928,10 +1004,13 @@ public final class EventScheduleHelper {
             // Terminate this section run here -- without a TAG_NOT_SECTION spacer, delayCardContainer
             // (added further below) stays part of the same SectionsScrollView run as the Presets header
             // and rows, so the delay slider would get painted inside the Presets card.
-            View presetsDelaySpacer = builder.addCustomView(new View(context));
-            presetsDelaySpacer.setTag(RecyclerListView.TAG_NOT_SECTION);
-            presetsDelaySpacer.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-            presetsDelaySpacer.setLayoutParams(LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
+            // The follow-up sheet has no delay card, so there is nothing to separate.
+            if (!cancel) {
+                View presetsDelaySpacer = builder.addCustomView(new View(context));
+                presetsDelaySpacer.setTag(RecyclerListView.TAG_NOT_SECTION);
+                presetsDelaySpacer.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+                presetsDelaySpacer.setLayoutParams(LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
+            }
 
             final java.util.function.Consumer<EventSchedulePresetStore.Preset> confirmRemovePreset = (preset) -> {
                 AlertDialog.Builder confirmBuilder = new AlertDialog.Builder(context);
@@ -1128,6 +1207,12 @@ public final class EventScheduleHelper {
             };
             addPatternRow.setOnClickListener(v -> addRowActionHolder[0].run());
 
+            // With nothing set at all a follow-up is cancelled by any reply, so neither section is "Off" then.
+            java.util.function.Supplier<String> emptySummary = () -> {
+                boolean anyType = false;
+                for (int i = 0; i < typeGroup.size(); i++) anyType |= typeGroup.get(i).isChecked();
+                return getString(cancel && !anyType && !hasAnyPattern(rows) ? R.string.FollowUpAny : R.string.EventScheduleTriggerOff);
+            };
             java.util.function.Supplier<String> typeSummary = () -> {
                 ArrayList<String> selected = new ArrayList<>();
                 if (voiceCell.isChecked()) selected.add(getString(R.string.AttachAudio));
@@ -1136,7 +1221,7 @@ public final class EventScheduleHelper {
                 if (photoCell.isChecked()) selected.add(getString(R.string.AttachPhoto));
                 if (textCell.isChecked()) selected.add(getString(R.string.EventScheduleTypeText));
                 if (selected.isEmpty()) {
-                    return getString(R.string.EventScheduleTriggerOff);
+                    return emptySummary.get();
                 }
                 if (selected.size() <= 2) {
                     return TextUtils.join(", ", selected);
@@ -1155,7 +1240,7 @@ public final class EventScheduleHelper {
                     unique.add(value);
                 }
                 if (unique.isEmpty()) {
-                    return getString(R.string.EventScheduleTriggerOff);
+                    return emptySummary.get();
                 }
                 String summary = unique.get(0);
                 if (unique.size() > 1) {
@@ -1174,10 +1259,12 @@ public final class EventScheduleHelper {
             syncTextDividers[0] = () -> regexCell.setDivider(false);
             updateTypeHeader[0] = () -> {
                 typeHeader.bind(getString(R.string.EventScheduleSectionType), typeSummary.get(), typeExpanded[0]);
+                if (cancel) textHeader.bind(getString(R.string.EventScheduleSectionPattern), textSummary.get(), textExpanded[0]);
                 syncResetButton[0].run();
             };
             updateTextHeader[0] = () -> {
                 textHeader.bind(getString(R.string.EventScheduleSectionPattern), textSummary.get(), textExpanded[0]);
+                if (cancel) typeHeader.bind(getString(R.string.EventScheduleSectionType), typeSummary.get(), typeExpanded[0]);
                 syncResetButton[0].run();
             };
             // Only user-driven toggles animate. Validation's auto-expand stays instant because its
@@ -1235,7 +1322,7 @@ public final class EventScheduleHelper {
             updateRowAccessibility(rows);
             updateAddRow(rows, addPatternRow);
             boolean hasAnyCondition = (types & EventScheduleEntry.TYPE_MASK) != 0 || hasAnyPattern(rows);
-            typeExpanded[0] = !hasAnyCondition;
+            typeExpanded[0] = !cancel && !hasAnyCondition;
             textExpanded[0] = false;
             syncGroupVisibility[0].run();
             updateTypeHeader[0].run();
@@ -1320,7 +1407,8 @@ public final class EventScheduleHelper {
             org.telegram.messenger.AndroidUtilities.doOnLayout(delaySeekBar, () -> delaySeekBar.setProgress(initialDelayProgress));
             FrameLayout delayCardContainer = new FrameLayout(context);
             delayCardContainer.addView(delayLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            builder.addCustomView(delayCardContainer);
+            // a reply cancels at once
+            if (!cancel) builder.addCustomView(delayCardContainer);
 
             // I-5: real bodies for the Presets section's apply/save actions, deferred to here because both
             // need delaySeekBar/stagedDelay/delayIndex/delayValue, which only exist from this point on.
@@ -1388,7 +1476,7 @@ public final class EventScheduleHelper {
                     if (delayValues[i] <= preset.delaySeconds) floorIndex = i;
                 }
                 delayIndex[0] = floorIndex;
-                stagedDelay[0] = preset.delaySeconds;
+                stagedDelay[0] = cancel ? 0 : preset.delaySeconds;
                 delayValue.setText(formatDelayLabel(stagedDelay[0]));
                 delaySeekBar.setProgress(floorIndex / (float) (delayValues.length - 1), true);
             };
@@ -1411,7 +1499,7 @@ public final class EventScheduleHelper {
 
             savePresetActionHolder[0] = () -> {
                 ExtractedConfig extracted = extractAndValidate(context, rows, textFrame, typeGroup, regexCell,
-                        typeExpanded, textExpanded, syncGroupVisibility, updateTypeHeader, updateTextHeader);
+                        typeExpanded, textExpanded, syncGroupVisibility, updateTypeHeader, updateTextHeader, false);
                 if (extracted == null) return;
                 boolean savedRegex = regexCell.isChecked();
                 int savedDelay = stagedDelay[0];
@@ -1578,7 +1666,7 @@ public final class EventScheduleHelper {
 
             TextView doneButton = builder.addButton(getString(R.string.Done), true, false, it -> {
                 ExtractedConfig extracted = extractAndValidate(context, rows, textFrame, typeGroup, regexCell,
-                        typeExpanded, textExpanded, syncGroupVisibility, updateTypeHeader, updateTextHeader);
+                        typeExpanded, textExpanded, syncGroupVisibility, updateTypeHeader, updateTextHeader, cancel);
                 if (extracted == null) return kotlin.Unit.INSTANCE;
 
                 int newDelay = stagedDelay[0];
@@ -1589,7 +1677,11 @@ public final class EventScheduleHelper {
                 patterns.addAll(extracted.patterns);
                 regex = regexCell.isChecked();
                 delay = newDelay;
-                EventScheduleLastSetup.put(account, lastSetupGeneration, types, patterns, regex, delay);
+                if (!cancel) EventScheduleLastSetup.put(account, lastSetupGeneration, types, patterns, regex, delay);
+                if (other != null) {
+                    other.enabled = false;
+                    other.updateChip();
+                }
                 updateChip();
                 builder.dismiss();
                 return kotlin.Unit.INSTANCE;
@@ -1654,7 +1746,7 @@ public final class EventScheduleHelper {
             if (EventScheduleStore.currentGeneration(account) != storeGeneration) {
                 return null;
             }
-            return enabled ? new TriggerArmIntent(new EventScheduleConfig(types, patterns, regex, delay), storeGeneration) : null;
+            return enabled ? new TriggerArmIntent(new EventScheduleConfig(types, patterns, regex, delay, cancel), storeGeneration) : null;
         }
 
         @Override
@@ -1679,7 +1771,7 @@ public final class EventScheduleHelper {
             // The arm carries the construction-time storeGeneration (a field) -- synchronously below, or
             // across the async durable-reconcile hop -- and the store rejects it if a logout clears (and
             // possibly reuses) the slot in between.
-            EventScheduleConfig config = new EventScheduleConfig(types, patterns, regex, delay);
+            EventScheduleConfig config = new EventScheduleConfig(types, patterns, regex, delay, cancel);
             if (editIds != null && editIds.length > 0) {
                 // Editing an existing scheduled message. The schedule picker fires this commit even when the
                 // user never opened the trigger controls, so a schedule-only edit must not reconfigure or
@@ -1732,6 +1824,7 @@ public final class EventScheduleHelper {
                 return;
             }
             EventScheduleEntry entry = new EventScheduleEntry();
+            entry.cancel = cancel;
             entry.types = types;
             entry.setPatterns(config.patterns);
             entry.regex = regex;

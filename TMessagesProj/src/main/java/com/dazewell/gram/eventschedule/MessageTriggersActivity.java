@@ -2,7 +2,6 @@ package com.dazewell.gram.eventschedule;
 
 import android.content.Context;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -23,7 +22,6 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
-import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
@@ -48,7 +46,6 @@ import org.telegram.ui.Components.NumberTextView;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.RecyclerViewItemRangeSelector;
 
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -63,6 +60,8 @@ import java.util.Set;
  * chat; long-press starts a selection whose only action is removal. Its whole reason to
  * exist: after arming several messages on one trigger, this is the one place that tells the truth
  * about whether they are actually armed, without the user having to wait and see if they fire.
+ *
+ * <p>Below them, faded, are the messages a reply cancelled ({@link EventScheduleCancelled}).
  *
  * <p>Deliberately flat, not the two-level {@code BookmarkManagerActivity} drill-down shape: a
  * collapsed count is exactly the kind of confident-looking summary that this page exists to
@@ -95,6 +94,13 @@ public class MessageTriggersActivity extends BaseFragment {
      * identical chat name, identical trigger text, distinguishable only by an easy-to-miss year.
      */
     private record RowItem(long dialogId, TLObject peer, CharSequence brief, CharSequence timeline, EventScheduleEntry entry, boolean divider) implements ListItem {
+    }
+
+    /** Heads the messages a reply cancelled, which come after everything that is still armed. */
+    private record CancelledHeaderItem() implements ListItem {
+    }
+
+    private record CancelledItem(TLObject peer, CharSequence brief, CharSequence status, EventScheduleCancelled.Mark mark, boolean divider) implements ListItem {
     }
 
     /** Trust statement, appended once below the list when it is non-empty -- see applyRows(). */
@@ -160,6 +166,12 @@ public class MessageTriggersActivity extends BaseFragment {
         listView.setAdapter(adapter);
 
         listView.setOnItemClickListener((view, position) -> {
+            if (position >= 0 && position < items.size() && items.get(position) instanceof CancelledItem cancelled) {
+                if (!actionBar.isActionModeShowed()) {
+                    openScheduled(cancelled.mark().dialogId, cancelled.mark().messageId);
+                }
+                return;
+            }
             if (position < 0 || position >= items.size() || !(items.get(position) instanceof RowItem row)) {
                 return;
             }
@@ -302,79 +314,9 @@ public class MessageTriggersActivity extends BaseFragment {
         args.putInt("chatMode", ChatActivity.MODE_SCHEDULED);
         ChatActivity chat = new ChatActivity(args);
         if (messageId != 0) {
-            scrollWhenLoaded(chat, messageId);
+            com.dazewell.gram.scheduledbanner.ScheduledFocus.scrollWhenLoaded(chat, messageId);
         }
         presentFragment(chat);
-    }
-
-    /**
-     * Not the stock "message_id" argument: its post-load match takes the first loaded message whose
-     * id is <= the target, which assumes list order follows id order. A scheduled list is ordered by
-     * date, so any message scheduled out of creation order breaks that and it can land on the wrong
-     * message (cited in docs/codemap/upstream-traps.md). Instead this waits for that fragment's own
-     * load and then scrolls to the exact id (see scrollWhenSettled). A message that is no longer
-     * scheduled is simply not in the load, so the list opens as before. The observer goes once the
-     * id has loaded, on the server's answer, or after 30 s (a not-modified reply posts nothing).
-     */
-    private void scrollWhenLoaded(ChatActivity chat, int messageId) {
-        final NotificationCenter center = NotificationCenter.getInstance(currentAccount);
-        final int guid = chat.getClassGuid();
-        // Weak, so backing out of the chat before its load lands doesn't keep it alive for the wait.
-        final WeakReference<ChatActivity> chatRef = new WeakReference<>(chat);
-        final boolean[] scrolled = {false};
-        final NotificationCenter.NotificationCenterDelegate[] observer = new NotificationCenter.NotificationCenterDelegate[1];
-        final Runnable stop = () -> center.removeObserver(observer[0], NotificationCenter.messagesDidLoad);
-        observer[0] = (id, account, args) -> {
-            if ((Integer) args[10] != guid) {
-                if (chatRef.get() == null) {
-                    AndroidUtilities.cancelRunOnUIThread(stop);
-                    stop.run();
-                }
-                return;
-            }
-            boolean found = false;
-            for (Object loaded : (ArrayList<?>) args[2]) {
-                if (((MessageObject) loaded).getId() == messageId) {
-                    found = true;
-                    break;
-                }
-            }
-            if (found && !scrolled[0]) {
-                scrolled[0] = true;
-                // Posted, so it starts after the chat has added this load to its list.
-                final long deadline = SystemClock.elapsedRealtime() + 3000;
-                AndroidUtilities.runOnUIThread(() -> scrollWhenSettled(chatRef, messageId, deadline));
-            }
-            if (scrolled[0] || !(Boolean) args[3]) {
-                AndroidUtilities.cancelRunOnUIThread(stop);
-                stop.run();
-            }
-        };
-        center.addObserver(observer[0], NotificationCenter.messagesDidLoad);
-        AndroidUtilities.runOnUIThread(stop, 30000);
-    }
-
-    /**
-     * Scrolls only once the chat's open transition has ended and its list is idle. Calling
-     * scrollToMessageId straight after the first load left the list at the bottom on a device. That
-     * load lands before the delayed open animation, and RecyclerAnimationScrollHelper.scrollToPosition
-     * drops a scroll outright while the list's item animator is running. Re-checks every 50 ms, and
-     * past the deadline scrolls anyway rather than never.
-     */
-    private static void scrollWhenSettled(WeakReference<ChatActivity> chatRef, int messageId, long deadline) {
-        ChatActivity chat = chatRef.get();
-        if (chat == null || chat.getFragmentView() == null) {
-            return;
-        }
-        RecyclerView list = chat.getChatListView();
-        boolean busy = !chat.openAnimationEnded
-                || NotificationCenter.getInstance(chat.getCurrentAccount()).isAnimationInProgress()
-                || list != null && list.getItemAnimator() != null && list.getItemAnimator().isRunning();
-        if (busy && SystemClock.elapsedRealtime() < deadline) {
-            AndroidUtilities.runOnUIThread(() -> scrollWhenSettled(chatRef, messageId, deadline), 50);
-            return;
-        }
-        chat.scrollToMessageId(messageId, 0, true, 0, true, 0);
     }
 
     /**
@@ -395,13 +337,18 @@ public class MessageTriggersActivity extends BaseFragment {
         // dialog is up, and the user confirmed the count they were shown.
         final ArrayList<String> keys = new ArrayList<>(selectedKeys);
         int count = keys.size();
+        boolean followUps = false;
+        for (String key : keys) {
+            EventScheduleEntry entry = EventScheduleStore.findByKey(getCurrentAccount(), key);
+            followUps |= entry != null && entry.cancel;
+        }
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
         if (count == 1) {
             builder.setTitle(LocaleController.getString(R.string.EventScheduleClear));
-            builder.setMessage(LocaleController.getString(R.string.MessageTriggersRemoveConfirm));
+            builder.setMessage(LocaleController.getString(followUps ? R.string.FollowUpRemoveConfirm : R.string.MessageTriggersRemoveConfirm));
         } else {
             builder.setTitle(LocaleController.formatPluralString("MessageTriggersRemoveCount", count));
-            builder.setMessage(LocaleController.getString(R.string.MessageTriggersRemoveSelectedConfirm));
+            builder.setMessage(LocaleController.getString(followUps ? R.string.FollowUpRemoveSelectedConfirm : R.string.MessageTriggersRemoveSelectedConfirm));
         }
         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
         builder.setPositiveButton(LocaleController.getString(R.string.Remove), (dialog, which) -> removeEntries(keys));
@@ -476,7 +423,7 @@ public class MessageTriggersActivity extends BaseFragment {
             }
         }
         if (!anyRowLeft) {
-            items.clear();
+            items.removeIf(item -> item instanceof FooterItem);
         }
         adapter.notifyDataSetChanged();
         updateEmptyView();
@@ -524,6 +471,10 @@ public class MessageTriggersActivity extends BaseFragment {
             // pre-hop snapshot as the peers above -- see loadPreviews() for why the join key at
             // apply time still has to be recomputed per entry rather than reused from here.
             LinkedHashMap<Long, ArrayList<Integer>> previewIdsByDialog = new LinkedHashMap<>();
+            for (EventScheduleCancelled.Mark mark : EventScheduleCancelled.all(account)) {
+                collectPeerToLoad(messagesController, mark.dialogId, usersToLoad, chatsToLoad, seenUsers, seenChats);
+                previewIdsByDialog.computeIfAbsent(mark.dialogId, d -> new ArrayList<>()).add(mark.messageId);
+            }
             for (EventScheduleEntry entry : snapshotForPeers) {
                 collectPeerToLoad(messagesController, entry.dialogId, usersToLoad, chatsToLoad, seenUsers, seenChats);
                 previewIdsByDialog.computeIfAbsent(entry.dialogId, d -> new ArrayList<>()).add(entry.serverIds.get(0));
@@ -639,6 +590,8 @@ public class MessageTriggersActivity extends BaseFragment {
                 message.id = cursor.intValue(1);
                 message.date = cursor.intValue(2);
                 message.dialog_id = cursor.longValue(3);
+                // rescheduled elsewhere: without a preview it is not listed as cancelled
+                if (EventScheduleCancelled.isOutdated(account, message.dialog_id, message.id, message.date)) continue;
                 // generateLayout=false: this is a lightweight lookup for a one-line preview, not a
                 // chat row -- updateMessageText() runs unconditionally either way (MessageObject.
                 // java:1952), so the brief text (and Telegram's own localized voice/round/video/
@@ -722,7 +675,9 @@ public class MessageTriggersActivity extends BaseFragment {
             // triggerKey() guarantees every member of this group shares types/regex and the same
             // normalized pattern set, so any member's summary(false) speaks for the whole group -- that's what makes it safe
             // to show the trigger once here instead of repeating it on every row below.
-            items.add(new HeaderItem(chatTitle, first.summary(false)));
+            CharSequence trigger = first.summary(false);
+            if (first.cancel) trigger = LocaleController.formatString(R.string.FollowUpCancelOn, trigger);
+            items.add(new HeaderItem(chatTitle, trigger));
             for (int i = 0; i < group.size(); i++) {
                 EventScheduleEntry entry = group.get(i);
                 CharSequence brief = resolveBrief(entry, previews);
@@ -736,6 +691,7 @@ public class MessageTriggersActivity extends BaseFragment {
         if (!items.isEmpty()) {
             items.add(new FooterItem());
         }
+        addCancelledRows(messagesController, previews);
         // A selected trigger that fired or was removed elsewhere since the last load is gone from
         // the rows, so it leaves the selection too -- Delete must never count a row you can't see.
         HashSet<String> liveKeys = new HashSet<>();
@@ -747,6 +703,25 @@ public class MessageTriggersActivity extends BaseFragment {
         }
         adapter.notifyDataSetChanged();
         updateEmptyView();
+    }
+
+    /** Messages a reply cancelled, latest first; a tap opens them in the chat, where they can be copied, rescheduled or deleted. */
+    private void addCancelledRows(MessagesController messagesController, LinkedHashMap<PreviewKey, CharSequence> previews) {
+        ArrayList<EventScheduleCancelled.Mark> marks = EventScheduleCancelled.all(getCurrentAccount());
+        // one deleted from another device while this one was offline has no message any more
+        marks.removeIf(mark -> !previews.containsKey(new PreviewKey(mark.dialogId, mark.messageId)));
+        if (marks.isEmpty()) {
+            return;
+        }
+        marks.sort((a, b) -> Integer.compare(b.at, a.at));
+        items.add(new CancelledHeaderItem());
+        for (int i = 0; i < marks.size(); i++) {
+            EventScheduleCancelled.Mark mark = marks.get(i);
+            TLObject peer = resolvePeer(messagesController, mark.dialogId);
+            CharSequence status = LocaleController.formatString(R.string.FollowUpCancelledAt,
+                    LocaleController.formatDateTime(mark.at, true), resolveTitle(peer));
+            items.add(new CancelledItem(peer, previews.get(new PreviewKey(mark.dialogId, mark.messageId)), status, mark, i < marks.size() - 1));
+        }
     }
 
     /** (dialogId, messageId) -- message ids collide across dialogs, so messageId alone can't key this. */
@@ -854,6 +829,8 @@ public class MessageTriggersActivity extends BaseFragment {
         private static final int VIEW_TYPE_HEADER = 0;
         private static final int VIEW_TYPE_ROW = 1;
         private static final int VIEW_TYPE_FOOTER = 2;
+        private static final int VIEW_TYPE_CANCELLED_HEADER = 3;
+        private static final int VIEW_TYPE_CANCELLED = 4;
 
         private final Context context;
         private final ArrayList<ListItem> items;
@@ -877,6 +854,10 @@ public class MessageTriggersActivity extends BaseFragment {
                 return VIEW_TYPE_HEADER;
             } else if (item instanceof FooterItem) {
                 return VIEW_TYPE_FOOTER;
+            } else if (item instanceof CancelledHeaderItem) {
+                return VIEW_TYPE_CANCELLED_HEADER;
+            } else if (item instanceof CancelledItem) {
+                return VIEW_TYPE_CANCELLED;
             }
             return VIEW_TYPE_ROW;
         }
@@ -889,6 +870,14 @@ public class MessageTriggersActivity extends BaseFragment {
             } else if (viewType == VIEW_TYPE_FOOTER) {
                 TextInfoPrivacyCell cell = new TextInfoPrivacyCell(context);
                 cell.setText(LocaleController.getString(R.string.MessageTriggersFooter));
+                return new RecyclerListView.Holder(cell);
+            } else if (viewType == VIEW_TYPE_CANCELLED_HEADER) {
+                GraySectionCell cell = new GraySectionCell(context);
+                cell.setText(LocaleController.getString(R.string.FollowUpCancelledSection));
+                return new RecyclerListView.Holder(cell);
+            } else if (viewType == VIEW_TYPE_CANCELLED) {
+                UserCell cell = new UserCellNoBadge(context, 8, 0, false);
+                cell.setAlpha(0.5f);
                 return new RecyclerListView.Holder(cell);
             }
             return new RecyclerListView.Holder(new UserCellNoBadge(context, 8, 1, false));
@@ -905,6 +894,8 @@ public class MessageTriggersActivity extends BaseFragment {
             } else if (item instanceof RowItem row && holder.itemView instanceof UserCell cell) {
                 cell.setData(row.peer(), row.brief(), row.timeline(), 0, row.divider());
                 cell.setChecked(selectedKeys.contains(row.entry().key()), false);
+            } else if (item instanceof CancelledItem row && holder.itemView instanceof UserCell cell) {
+                cell.setData(row.peer(), row.brief(), row.status(), 0, row.divider());
             }
         }
 

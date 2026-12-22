@@ -6519,7 +6519,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             transChanged = true;
         }
 
-        ayuDeleted = messageObject.isAyuDeleted();
+        ayuDeleted = messageObject.isAyuDeleted() || com.dazewell.gram.eventschedule.EventScheduleCancelled.isCancelled(messageObject); // NagramX: #follow-up faded like a deleted message
         if (messageChanged || dataChanged || groupChanged || pollChanged || widthChanged && messageObject.isPoll() || isPhotoDataChanged(messageObject) || pinnedBottom != bottomNear || pinnedTop != topNear || transChanged || bookmarkChanged || ayuDeleted) {
             postRunnableHolder.clear();
 
@@ -12154,7 +12154,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                  boolean topNear,
                                  boolean firstInChat,
                                  boolean lastInChatList) {
-        ayuDeleted = messageObject.isAyuDeleted();
+        ayuDeleted = messageObject.isAyuDeleted() || com.dazewell.gram.eventschedule.EventScheduleCancelled.isCancelled(messageObject); // NagramX: #follow-up faded like a deleted message
         if (attachedToWindow && !frozen) {
             setMessageContent(messageObject, groupedMessages, bottomNear, topNear, firstInChat, lastInChatList);
         } else {
@@ -15941,6 +15941,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             return formatString(R.string.GhostHoldCaptionDated, LocaleController.getInstance().getFormatterDay().format((long) heldDate * 1000));
         }
+        CharSequence cancelledText = com.dazewell.gram.eventschedule.EventScheduleCancelled.timeText(current); // NagramX: #follow-up its date is only where it was parked
+        if (cancelledText != null) return cancelledText;
         if (current.scheduled && current.messageOwner.date == 0x7FFFFFFE || current.realDate != 0 || current.isRepostPreview) {
             return null;
         }
@@ -16008,7 +16010,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         boolean hasReplies = messageObject.hasReplies();
 
-        var ayuDeletedVal = messageObject.isAyuDeleted();
+        var ayuDeletedVal = messageObject.isAyuDeleted() || com.dazewell.gram.eventschedule.EventScheduleCancelled.isCancelled(messageObject); // NagramX: #follow-up
         var translated = messageObject.isTranslated();
         if (currentMessagesGroup != null) {
             MessageObject captionMessage = currentMessagesGroup.findCaptionMessageObject();
@@ -16080,7 +16082,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         // dialog id and timestamp.
         timeString = com.dazewell.gram.chattimezone.ChatTimeZoneRenderer.augmentMessageTime(
                 timeString, currentAccount, messageObject.getDialogId(),
-                messageObject.messageOwner != null ? messageObject.messageOwner.date : 0);
+                messageObject.messageOwner != null ? com.dazewell.gram.eventschedule.EventScheduleCancelled.shownDate(messageObject) : 0);
         currentTimeString = new SpannableStringBuilder(timeString);
         if (signString != null) {
             if (messageObject.messageOwner.via_business_bot_id != 0) {
@@ -16138,7 +16140,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (edited && NaConfig.INSTANCE.getUseEditedIcon().Bool() && TimeStringHelper.editedDrawable != null) {
                 timeTextWidth = timeWidth += TimeStringHelper.editedDrawable.getIntrinsicWidth();
             }
-            if (ayuDeleted && NaConfig.INSTANCE.getUseDeletedIcon().Bool() && TimeStringHelper.deletedDrawable != null) {
+            if (showAyuDeletedMark && NaConfig.INSTANCE.getUseDeletedIcon().Bool() && TimeStringHelper.deletedDrawable != null) {
                 timeTextWidth = timeWidth += TimeStringHelper.deletedDrawable.getIntrinsicWidth();
             }
             if (translated && TimeStringHelper.translatedDrawable != null) {
@@ -18636,7 +18638,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     } else {
                         currentSelectedBackgroundAlpha = 0;
                         currentBackgroundDrawable.setAlpha((int) (255 * alphaInternal));
-                        if (NaConfig.INSTANCE.getTranslucentDeletedMessages().Bool() && ayuDeleted && currentMessageObject.isOutOwner()) {
+                        if (shouldTranslucentDeleted() && ayuDeleted && currentMessageObject.isOutOwner()) {
                             currentBackgroundDrawable.setAlpha((int) (255 * 0.75f));
                         }
                         currentBackgroundDrawable.drawCached(canvas, backgroundCacheParams);
@@ -25230,11 +25232,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     protected boolean shouldShowAyuDeletedMark(MessageObject messageObject) {
-        return true;
+        return !com.dazewell.gram.eventschedule.EventScheduleCancelled.isCancelled(messageObject); // NagramX: #follow-up it has its own caption
     }
 
     protected boolean shouldTranslucentDeleted() {
-        return NaConfig.INSTANCE.getTranslucentDeletedMessages().Bool();
+        return NaConfig.INSTANCE.getTranslucentDeletedMessages().Bool() || com.dazewell.gram.eventschedule.EventScheduleCancelled.isCancelled(currentMessageObject); // NagramX: #follow-up
     }
 
     // bookmark start

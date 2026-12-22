@@ -7675,6 +7675,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             if (scheduled) {
                 getMessagesStorage().markMessagesAsDeleted(dialogId, messages, true, false, ChatActivity.MODE_SCHEDULED, 0);
+                com.dazewell.gram.eventschedule.EventScheduleStore.purgeIds(currentAccount, dialogId, messages); // NagramX: #eventschedule offline the server's update comes later, and the trigger must not outlive its message
             } else if (quickReplies) {
                 if (mode == ChatActivity.MODE_QUICK_REPLIES) {
                     QuickRepliesController.getInstance(currentAccount).deleteLocalMessages(messages);
@@ -19837,6 +19838,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (arrayList == null) {
                         continue;
                     }
+                    com.dazewell.gram.eventschedule.EventScheduleStore.purgeIds(currentAccount, key, arrayList); // NagramX: #eventschedule the post below names no dialog for a DM or basic group, and ids repeat between chats
                     ArrayList<Integer> sentMessageIds = scheduledDeletedMessagesSentFinal != null ? scheduledDeletedMessagesSentFinal.get(key) : null;
                     getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, arrayList, DialogObject.isChatDialog(key) && ChatObject.isChannel(getChat(-key)) ? -key : 0, true, false, false, 0, sentMessageIds);
                 }

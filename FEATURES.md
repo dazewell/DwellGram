@@ -279,6 +279,10 @@ Selected scheduled messages show pick numbers, which *Send Now* follows; *Resche
 <img height="260" alt="Message Triggers list showing armed triggers with their message-type and text conditions" src="docs/images/features/message-triggers-list.png" />
 <img height="260" alt="the Presets card listing one saved preset by name with a summary of its conditions, above a Save current as preset row" src="docs/images/features/trigger-presets-card.png" />
 
+### Cancel on reply <!-- #follow-up -->
+
+Schedule a message with *Cancel on reply* on, and it is not sent if they answer first. You can limit it to message types or text; in groups, anyone's message counts. A cancelled message stays in Scheduled Messages, faded and moved about a year ahead, and a banner in the chat leads to it until you reschedule or delete it. If your phone is offline, the message is still sent.
+
 ### Upcoming scheduled message banner <!-- #scheduled-message-banner -->
 
 ### Send in their morning <!-- #send-in-morning -->

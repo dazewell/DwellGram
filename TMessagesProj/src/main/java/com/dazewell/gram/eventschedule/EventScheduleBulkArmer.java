@@ -190,7 +190,7 @@ public final class EventScheduleBulkArmer implements RescheduleSpreadExecutor.Tr
             boolean scheduled = args.length > 2 && args[2] instanceof Boolean && (Boolean) args[2];
             if (!scheduled) return;
             long channelId = args.length > 1 && args[1] instanceof Long ? (Long) args[1] : 0L;
-            // Scheduled-delete channelId is channel-only; mirror EventScheduleStore.purgeIds' filter so
+            // Scheduled-delete channelId is channel-only; use it where it is set, so
             // a delete in another chat can't invalidate this run.
             if (channelId != 0 && dialogId != -channelId) return;
             Object raw = args.length > 0 ? args[0] : null;
@@ -562,6 +562,7 @@ public final class EventScheduleBulkArmer implements RescheduleSpreadExecutor.Tr
         EventScheduleEntry e = new EventScheduleEntry();
         e.dialogId = dialogId;
         for (int id : albumIds) e.serverIds.add(id);
+        e.cancel = config.cancel;
         e.types = config.types;
         e.setPatterns(config.patterns);
         e.regex = config.regex;

@@ -94,7 +94,7 @@ public final class EventScheduleStore {
                     // drop the whole entry here rather than let it surface as a phantom armed row.
                     if (entry == null || isPast(entry, now)
                             || entry.hasInvalidIds()
-                            || (entry.types == 0 && !entry.hasAnyPattern())
+                            || (!entry.cancel && entry.types == 0 && !entry.hasAnyPattern())
                             || (entry.serverIds.isEmpty() && entry.localIds.isEmpty()
                             && (entry.bindExpiresAt <= 0 || entry.bindExpiresAt <= now))) {
                         if (ed == null) ed = sp.edit();
@@ -142,6 +142,8 @@ public final class EventScheduleStore {
         entry.delaySeconds = Math.min(entry.delaySeconds, EventScheduleEntry.MAX_DELAY_SECONDS);
         HashMap<String, EventScheduleEntry> m = cache(account);
         m.put(entry.key(), entry);
+        // armed again, even if at the same far date
+        EventScheduleCancelled.forget(account, entry.dialogId, entry.serverIds);
         try {
             String json = entry.toJson();
             if (json != null) {
@@ -202,6 +204,7 @@ public final class EventScheduleStore {
         try {
             ApplicationLoader.applicationContext.getSharedPreferences(prefsName(account), 0)
                     .edit().clear().apply();
+            EventScheduleCancelled.clear(account);
         } catch (Throwable ignore) {
         }
     }
@@ -320,6 +323,11 @@ public final class EventScheduleStore {
                 if (!target.serverIds.contains(id)) target.serverIds.add(id);
             }
             target.revision++;
+            // a follow-up that is only edited keeps its start, or a reply this phone missed would be forgotten
+            if (config.cancel && !target.cancel) target.since = EventScheduleFollowUp.now(account);
+            EventScheduleFollowUp.abandon(account, target);
+            target.cancel = config.cancel;
+            target.checkedFor = 0;
             target.types = config.types;
             target.setPatterns(config.patterns);
             target.regex = config.regex;
@@ -337,6 +345,8 @@ public final class EventScheduleStore {
         for (int id : positiveIds) {
             if (!fresh.serverIds.contains(id)) fresh.serverIds.add(id);
         }
+        fresh.cancel = config.cancel;
+        if (config.cancel) fresh.since = EventScheduleFollowUp.now(account);
         fresh.types = config.types;
         fresh.setPatterns(config.patterns);
         fresh.regex = config.regex;
@@ -688,11 +698,15 @@ public final class EventScheduleStore {
         return true;
     }
 
-    /** Drops scheduled ids that just left the queue (send-now, delete, or the fallback firing). */
-    public static synchronized void purgeIds(int account, long channelId, ArrayList<Integer> ids) {
+    /**
+     * Drops the triggers of scheduled messages that just left this chat's queue (send-now, delete, or the fallback
+     * firing). MessagesController, UI thread.
+     */
+    public static synchronized void purgeIds(int account, long dialogId, ArrayList<Integer> ids) {
+        EventScheduleCancelled.forget(account, dialogId, ids);
         boolean changed = false;
         for (EventScheduleEntry e : new ArrayList<>(cache(account).values())) {
-            if (channelId != 0 && e.dialogId != -channelId) continue;
+            if (e.dialogId != dialogId) continue;
             boolean hit = false;
             for (int id : ids) {
                 if (e.serverIds.contains(id)) {
