@@ -234,7 +234,7 @@ public final class ChatPrivacySheet {
                         return;
                     }
                     HideLastMessageDialog.showTextEditor(fragment, LocaleController.getString(R.string.HideNameModeCustom),
-                            LocaleController.getString(R.string.HideNameGeneric), HideNameController.getCustomName(account, dialogId), text -> {
+                            LocaleController.getString(R.string.HideNameModeCustomInfo), HideNameController.getCustomName(account, dialogId), text -> {
                                 HideNameController.setCustomName(account, dialogId, text);
                                 refreshRef[0].run();
                             });

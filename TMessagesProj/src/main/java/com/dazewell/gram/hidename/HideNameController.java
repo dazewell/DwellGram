@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
@@ -17,6 +18,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 
 /**
@@ -25,8 +27,8 @@ import java.util.Map;
  * never read by the notification code, which has its own cover (NotificationCoverController).
  *
  * <p>Storage is a {@code hidename_<account>} SharedPreferences file mapping {@code dialogId} to
- * {@code scope,photo|mode|custom name}. Presence of a key means hidden; a part that is missing or
- * can't be read falls back to both places, letters, or the generic label.
+ * {@code scope,photo,everyday name|mode|custom name}. Presence of a key means hidden; a part that is missing or
+ * can't be read falls back to both places, letters, or initials.
  */
 public final class HideNameController {
 
@@ -34,10 +36,11 @@ public final class HideNameController {
     public static final int SCOPE_LIST = 1;
     public static final int SCOPE_BOTH = 2;
 
-    public static final int MODE_GENERIC = 0;
+    public static final int MODE_INITIALS = 0;
     public static final int MODE_TYPE = 1;
-    public static final int MODE_INITIALS = 2;
-    public static final int MODE_CUSTOM = 3;
+    public static final int MODE_EVERYDAY = 2;
+    public static final int MODE_FIRST_NAME = 3;
+    public static final int MODE_CUSTOM = 4;
 
     public static final int PHOTO_LETTERS = 0;
     public static final int PHOTO_GRAY = 1;
@@ -51,10 +54,10 @@ public final class HideNameController {
             R.string.HideNameScopeChatInfo, R.string.HideNameScopeListInfo, R.string.HideNameScopeBothInfo
     };
     public static final int[] MODE_LABELS = {
-            R.string.HideNameGeneric, R.string.HideNameModeType, R.string.HideNameModeInitials, R.string.HideNameModeCustom
+            R.string.HideNameModeInitials, R.string.HideNameModeType, R.string.HideNameModeEveryday, R.string.HideNameModeFirst, R.string.HideNameModeCustom
     };
     public static final int[] MODE_DESCRIPTIONS = {
-            R.string.HideNameGenericInfo, R.string.HideNameModeTypeInfo, R.string.HideNameModeInitialsInfo, R.string.HideNameModeCustomInfo
+            R.string.HideNameModeInitialsInfo, R.string.HideNameModeTypeInfo, R.string.HideNameModeEverydayInfo, R.string.HideNameModeFirstInfo, R.string.HideNameModeCustomInfo
     };
 
     public static final int[] PHOTO_LABELS = {
@@ -66,12 +69,23 @@ public final class HideNameController {
 
     private static final String[] PHOTO_NAMES = {"letters", "gray", "icon"};
     private static final String[] SCOPE_NAMES = {"chat", "list", "both"};
-    private static final String[] MODE_NAMES = {"generic", "type", "initials", "custom"};
+    private static final String[] MODE_NAMES = {"initials", "type", "everyday", "first", "custom"};
+
+    // Names nobody looks at twice. No commas or bars: the chosen one is stored.
+    private static final String[] PEOPLE = {
+            "Alex", "Sam", "Chris", "Pat", "Robin", "Taylor", "Jamie", "Casey", "Jordan", "Morgan", "Lee", "Max",
+            "Nick", "Kim", "Ben", "Kate", "Tom", "Anna", "Dan", "Emma", "Paul", "Laura", "Mark", "Julia"
+    };
+    private static final String[] GROUPS = {
+            "Weekend plans", "Book club", "Neighbors", "Classmates", "Recipes", "Travel tips",
+            "Movie night", "Work stuff", "Garden", "Running", "Music", "City news"
+    };
 
     private static final class Entry {
         int scope = SCOPE_BOTH;
         int photo = PHOTO_LETTERS;
-        int mode = MODE_GENERIC;
+        int mode = MODE_INITIALS;
+        String everyday = "";
         String custom = "";
     }
 
@@ -101,10 +115,11 @@ public final class HideNameController {
     private static Entry parse(String raw) {
         Entry entry = new Entry();
         String[] parts = raw.split("\\|", 3);
-        String[] look = parts[0].split(",", 2);
+        String[] look = parts[0].split(",", 3);
         entry.scope = indexOf(SCOPE_NAMES, look[0], SCOPE_BOTH);
         if (look.length > 1) entry.photo = indexOf(PHOTO_NAMES, look[1], PHOTO_LETTERS);
-        if (parts.length > 1) entry.mode = indexOf(MODE_NAMES, parts[1], MODE_GENERIC);
+        if (look.length > 2) entry.everyday = look[2];
+        if (parts.length > 1) entry.mode = indexOf(MODE_NAMES, parts[1], MODE_INITIALS);
         if (parts.length > 2) entry.custom = parts[2];
         return entry;
     }
@@ -164,7 +179,7 @@ public final class HideNameController {
 
     public static int getMode(int account, long dialogId) {
         Entry entry = entry(account, dialogId);
-        return entry == null ? MODE_GENERIC : entry.mode;
+        return entry == null ? MODE_INITIALS : entry.mode;
     }
 
     @NonNull
@@ -176,19 +191,25 @@ public final class HideNameController {
     /** The name shown instead of the real one. */
     @NonNull
     public static String label(int account, long dialogId) {
-        String text = null;
+        String text;
         switch (getMode(account, dialogId)) {
             case MODE_TYPE:
                 text = type(account, dialogId);
                 break;
-            case MODE_INITIALS:
-                text = initials(account, dialogId);
+            case MODE_EVERYDAY:
+                text = getEverydayName(account, dialogId);
+                break;
+            case MODE_FIRST_NAME:
+                text = firstName(account, dialogId);
                 break;
             case MODE_CUSTOM:
                 text = getCustomName(account, dialogId);
                 break;
+            default:
+                text = initials(account, dialogId);
+                break;
         }
-        return TextUtils.isEmpty(text) ? LocaleController.getString(R.string.HideNameGeneric) : text;
+        return TextUtils.isEmpty(text) ? type(account, dialogId) : text;
     }
 
     public static void setHidden(int account, long dialogId, boolean hidden) {
@@ -215,15 +236,16 @@ public final class HideNameController {
         Entry entry = entry(account, dialogId);
         if (entry == null) return;
         entry.mode = mode;
+        if (mode == MODE_EVERYDAY && entry.everyday.isEmpty()) entry.everyday = pickEverydayName(account, dialogId);
         store(account, dialogId, entry);
     }
 
-    /** A blank name goes back to the generic label. */
+    /** A blank name goes back to initials. */
     public static void setCustomName(int account, long dialogId, String name) {
         Entry entry = entry(account, dialogId);
         if (entry == null) return;
         entry.custom = name == null ? "" : name.trim();
-        entry.mode = entry.custom.isEmpty() ? MODE_GENERIC : MODE_CUSTOM;
+        entry.mode = entry.custom.isEmpty() ? MODE_INITIALS : MODE_CUSTOM;
         store(account, dialogId, entry);
     }
 
@@ -236,7 +258,7 @@ public final class HideNameController {
                 editor.remove(key);
             } else {
                 cache(account).put(dialogId, entry);
-                editor.putString(key, SCOPE_NAMES[entry.scope] + "," + PHOTO_NAMES[entry.photo] + "|" + MODE_NAMES[entry.mode] + "|" + entry.custom);
+                editor.putString(key, SCOPE_NAMES[entry.scope] + "," + PHOTO_NAMES[entry.photo] + "," + entry.everyday + "|" + MODE_NAMES[entry.mode] + "|" + entry.custom);
             }
             editor.apply();
         }
@@ -259,14 +281,46 @@ public final class HideNameController {
     }
 
     private static String type(int account, long dialogId) {
-        if (DialogObject.isEncryptedDialog(dialogId)) {
-            return LocaleController.getString(R.string.AccDescrSecretChat);
-        }
         if (DialogObject.isChatDialog(dialogId)) {
             TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
             return LocaleController.getString(ChatObject.isChannelAndNotMegaGroup(chat) ? R.string.AccDescrChannel : R.string.AccDescrGroup);
         }
-        return LocaleController.getString(UserObject.isBot(user(account, dialogId)) ? R.string.HideNameTypeBot : R.string.HideNameTypePrivate);
+        return LocaleController.getString(UserObject.isBot(user(account, dialogId)) ? R.string.HideNameTypeBot : R.string.HideNameTypeChat);
+    }
+
+    private static String getEverydayName(int account, long dialogId) {
+        Entry entry = entry(account, dialogId);
+        return entry == null ? null : entry.everyday;
+    }
+
+    /** Picked once and stored, so it never changes. Skips names already given to a hidden chat or worn by a contact, which would read as that person. */
+    private static String pickEverydayName(int account, long dialogId) {
+        HashSet<String> taken = new HashSet<>();
+        synchronized (HideNameController.class) {
+            for (Entry other : cache(account).values()) taken.add(other.everyday);
+        }
+        for (Long userId : ContactsController.getInstance(account).contactsDict.keySet()) {
+            TLRPC.User contact = MessagesController.getInstance(account).getUser(userId);
+            if (contact != null && contact.first_name != null) taken.add(contact.first_name.trim());
+        }
+        String[] names = DialogObject.isChatDialog(dialogId) ? GROUPS : PEOPLE;
+        int start = (int) (Math.abs(dialogId % names.length));
+        for (int i = 0; i < names.length; i++) {
+            String name = names[(start + i) % names.length];
+            if (!taken.contains(name)) return name;
+        }
+        return names[start];
+    }
+
+    /** A person's first name, or the first word of a group's or channel's title. */
+    @Nullable
+    private static String firstName(int account, long dialogId) {
+        if (DialogObject.isChatDialog(dialogId)) {
+            TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+            return chat == null || chat.title == null ? null : chat.title.trim().split("\\s+")[0];
+        }
+        TLRPC.User user = user(account, dialogId);
+        return user == null || user.first_name == null ? null : user.first_name.trim();
     }
 
     /** "A. K.", from the first two words that start with a letter or digit; null when there are none. */
