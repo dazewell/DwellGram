@@ -200,6 +200,11 @@ public final class ChatTimeZoneRenderer {
         return minutes == 0 ? hours + "h" : hours + "h " + minutes + "m";
     }
 
+    /** 22:00 to 07:00, the hours the time zone sheet shades as night. */
+    public static boolean isNight(int hour) {
+        return hour < 7 || hour > 21;
+    }
+
     /**
      * Returns true when the configured zone is operationally identical to the
      * device zone (same id, or fully equivalent rules across the year).

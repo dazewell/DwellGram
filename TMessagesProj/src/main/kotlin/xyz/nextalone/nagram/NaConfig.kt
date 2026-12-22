@@ -1721,6 +1721,20 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    // NagramX (#send-in-morning): the "Send at 09:00" pill while it is night in the chat's time zone.
+    val sendInMorning =
+        addConfig(
+            "SendInMorning",
+            ConfigItem.configTypeBool,
+            true
+        )
+    // NagramX (#send-in-morning): what that pill calls the morning, minutes since midnight in the peer's zone.
+    val sendInMorningTime =
+        addConfig(
+            "SendInMorningTime",
+            ConfigItem.configTypeInt,
+            540
+        )
     // NagramX (#combined-pinned-player): pinned message and audio player share one top row.
     val combinePinnedWithPlayer =
         addConfig(

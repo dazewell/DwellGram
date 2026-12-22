@@ -281,6 +281,10 @@ Selected scheduled messages show pick numbers, which *Send Now* follows; *Resche
 
 ### Upcoming scheduled message banner <!-- #scheduled-message-banner -->
 
+### Send in their morning <!-- #send-in-morning -->
+
+In chats with a time zone set, when it is night there (22:00 to 07:00) and you have typed something, a button above the message box reads *03:12 for Anna · Send at 09:00*. Tap it to schedule the text for that time, or ignore it and send as usual. Long-press it to choose another morning time for all chats. On by default; turn it off under N-Settings → Chat.
+
 ### Countdown after scheduling <!-- #scheduled-countdown -->
 
 After you schedule or reschedule a message, a bulletin says how long until it sends, such as *Sends in 3 days, 11 hours and 2 minutes*. When you schedule several at once, like an album or a forwarded set, it counts to the first. Always on.

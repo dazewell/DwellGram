@@ -1058,6 +1058,11 @@
     <!-- Chat banner for an approaching scheduled send #scheduled-message-banner -->
     <string name="ScheduledMessageBanner">Upcoming scheduled message banner</string>
     <string name="ScheduledMessageBannerNotice">Show a countdown in a chat when a scheduled message is due within five minutes.</string>
+    <!-- Pill over the message box while it is night in the chat's time zone #send-in-morning -->
+    <string name="SendInMorning">Send in their morning</string>
+    <string name="SendInMorningNotice">In chats with a time zone set, offer to schedule your text for their morning while it is night there. Hold the offer to change the time.</string>
+    <string name="SendInMorningTime">Morning time</string>
+    <string name="SendInMorningChip">%1$s for %2$s · Send at %3$s</string>
     <string name="ScheduledBannerCount_one">%1$d message within 5 min · next in %2$s</string>
     <string name="ScheduledBannerCount_other">%1$d messages within 5 min · next in %2$s</string>
     <string name="ScheduledBannerAccessibility">%1$s. Open Scheduled Messages</string>

@@ -641,6 +641,7 @@ public class ChatActivity extends BaseFragment implements
     private HintView2 guestBotHintView;
     private HintView2 bottomSuggestHintView;
     private ChatActivityTopPanelLayout topPanelLayout;
+    private com.dazewell.gram.chattimezone.PeerNightChip peerNightChip; // NagramX (#send-in-morning): "Send at 09:00" over the message box while it is night for the peer
     private com.dazewell.gram.scheduledbanner.ScheduledBanner scheduledBanner; // NagramX: each open chat owns its countdown
 
     private boolean ignoreItemAnimation;
@@ -3885,6 +3886,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        if (peerNightChip != null) peerNightChip.pause(); // NagramX (#send-in-morning)
         if (scheduledBanner != null) scheduledBanner.destroy(); // NagramX: discard pending storage results with the chat
         // NagramX: disposal may happen without the search field collapsing first.
         if (supportsDmSearchFilters()) getMediaDataController().closeDmSearch(classGuid, dialog_id);
@@ -8184,11 +8186,13 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 updateMessageListAccessibilityVisibility();
+                if (peerNightChip != null) peerNightChip.requestUpdate(); // NagramX (#send-in-morning): the list opens over the pill
             }
 
             @Override
             protected void onClose() {
                 updateMessageListAccessibilityVisibility();
+                if (peerNightChip != null) peerNightChip.requestUpdate(); // NagramX (#send-in-morning)
             }
 
             @Override
@@ -8236,6 +8240,7 @@ public class ChatActivity extends BaseFragment implements
             final int indexToAdd = chatActivityFadeView != null ? contentView.indexOfChild(chatActivityFadeView) : -1;
             contentView.addView(mentionContainer, indexToAdd, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 110, Gravity.LEFT | Gravity.BOTTOM));
         }
+        createPeerNightChip(); // NagramX (#send-in-morning)
         contentPreviewViewerDelegate = new ContentPreviewViewer.ContentPreviewViewerDelegate() {
             @Override
             public void sendSticker(TLRPC.Document sticker, String query, Object parent, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
@@ -8843,6 +8848,13 @@ public class ChatActivity extends BaseFragment implements
             @Override
             protected void onChangedInputPrimaryWidth() {
                 updatePagedownButtonsPosition();
+            }
+
+            // NagramX (#send-in-morning): every composer change passes here, silent draft restores included, which never reach onTextChanged
+            @Override
+            public void checkSendButton(boolean animated) {
+                super.checkSendButton(animated);
+                if (peerNightChip != null) peerNightChip.requestUpdate();
             }
 
             @Override
@@ -13025,6 +13037,7 @@ public class ChatActivity extends BaseFragment implements
                 - getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM)
                 - chatInputViewsContainer.getInputBubbleBottomLift() - dp(4);
             sideControlsButtonsLayout.setTranslationY(baseTranslationY2);
+            if (peerNightChip != null) peerNightChip.setTranslationY(baseTranslationY2); // NagramX (#send-in-morning)
         }
 
         if (suggestEmojiPanel != null) {
@@ -27820,6 +27833,7 @@ public class ChatActivity extends BaseFragment implements
                 if (avatarContainer != null) {
                     avatarContainer.updateTimeZonePill();
                 }
+                if (peerNightChip != null) peerNightChip.requestUpdate(); // NagramX (#send-in-morning): a person's zone lives in their notes
                 if (chatActivityEnterView != null) {
                     chatActivityEnterView.checkChannelRights();
                     chatActivityEnterView.updateGiftButton(true);
@@ -27887,6 +27901,7 @@ public class ChatActivity extends BaseFragment implements
                 if (avatarContainer != null) {
                     avatarContainer.updateTimeZonePill();
                 }
+                if (peerNightChip != null) peerNightChip.requestUpdate(); // NagramX (#send-in-morning)
             }
         } else if (id == NotificationCenter.personalRepliesCountsUpdated) {
             // NagramX: locally derived private reply counts landed, so redraw the rows that show them
@@ -34036,6 +34051,7 @@ public class ChatActivity extends BaseFragment implements
             scheduledBanner = new com.dazewell.gram.scheduledbanner.ScheduledBanner(getContext(), topPanelLayout, currentAccount, dialog_id, isTopic ? threadMessageId : 0, themeDelegate, this::openScheduledMessages);
             if (!isPaused) scheduledBanner.resume();
         }
+        if (peerNightChip != null) peerNightChip.requestUpdate(); // NagramX (#send-in-morning): a peek expanded into the chat
         nkUpdateChatMenu(); // NagramX: a peek expanded into the chat shows its header icons
         if (currentUser != null && audioCallIconItem != null) {
             TLRPC.UserFull userFull = getMessagesController().getUserFull(currentUser.id);
@@ -34125,6 +34141,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        if (peerNightChip != null) peerNightChip.resume(); // NagramX (#send-in-morning)
         if (scheduledBanner != null) scheduledBanner.resume(); // NagramX: refresh against server time after returning
         // NagramX: re-cover a "require password" chat if backgrounding cleared its unlock, and drive the
         // cover's lifecycle so it auto-prompts fingerprint like the app lock
@@ -34385,6 +34402,7 @@ public class ChatActivity extends BaseFragment implements
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         org.telegram.messenger.FeedReports.pendingLink.left(); // a link cancelled here sends nothing later
         super.onPause();
+        if (peerNightChip != null) peerNightChip.pause(); // NagramX (#send-in-morning): no minute timer while the chat is away
         if (scheduledBanner != null) scheduledBanner.pause(); // NagramX: no countdown callbacks while the chat is paused
         // NagramX: #stash keeps its batch: its offer follows the user, so leaving for Scheduled before the
         // copies are confirmed must not drop it
@@ -40817,6 +40835,29 @@ public class ChatActivity extends BaseFragment implements
             return false;
         }
         return !nkBookmarks && currentEncryptedChat == null && (bottomChannelButtonsLayout == null || bottomChannelButtonsLayout.getVisibility() != View.VISIBLE) && (!isThreadChat() || isTopic); // NagramX: #bookmarks-chat
+    }
+
+    // NagramX (#send-in-morning)
+    private void createPeerNightChip() {
+        if (peerNightChip != null) peerNightChip.pause(); // a view rebuild must retire the old timer
+        peerNightChip = null;
+        if (chatMode != MODE_DEFAULT || UserObject.isUserSelf(currentUser) || UserObject.isBot(currentUser)) return;
+        peerNightChip = new com.dazewell.gram.chattimezone.PeerNightChip(currentAccount, dialog_id, contentView, mentionContainer,
+                themeDelegate, new com.dazewell.gram.chattimezone.PeerNightChip.Host() {
+            @Override
+            public boolean canScheduleDraft() {
+                // selection, search and adding a poll option leave the draft in the hidden field, so ask which bar is up
+                return !isInsideContainer && !isInPreviewMode() && !isInPollAddOptionMode() && !mentionContainer.isOpen()
+                        && bottomViewsVisibilityController.getCurrentPriorityContainerId() == MESSAGE_INPUT_CONTAINER
+                        && chatActivityEnterView != null && chatActivityEnterView.canScheduleDraft();
+            }
+
+            @Override
+            public void scheduleDraft(int date) {
+                chatActivityEnterView.scheduleDraftAt(date);
+            }
+        });
+        if (!isPaused) peerNightChip.resume();
     }
 
     public boolean canSendMessage() {
@@ -54206,6 +54247,7 @@ public class ChatActivity extends BaseFragment implements
         chatInputViewsContainer.setInputBubbleBottomInset(chatActivityEnterView != null ? chatActivityEnterView.getInputBubbleBottomInset() : 0);
         chatInputViewsContainer.setInputBubbleBottomLiftReduction(calculateInputIslandBottomLiftReduction());
         updatePagedownButtonsPosition();
+        if (peerNightChip != null) peerNightChip.requestUpdate(); // NagramX (#send-in-morning): selection, search and the fullscreen field swap the composer through here
         updateBotforumTabsBottomMargin();
         checkUi_botMenuPosition();
         checkUi_BlurHeight();
@@ -55289,6 +55331,7 @@ public class ChatActivity extends BaseFragment implements
         }
         if (sideControlsButtonsLayout != null) {
             sideControlsButtonsLayout.updateColors();
+            if (peerNightChip != null) peerNightChip.updateColors(); // NagramX (#send-in-morning)
         }
         if (bottomChannelButtonsLayout != null) {
             bottomChannelButtonsLayout.updateColors();
