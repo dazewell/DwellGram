@@ -8298,6 +8298,22 @@ public class ChatActivityEnterView extends FrameLayout implements
         return true;
     }
 
+    // NagramX (#send-in-morning): whether one tap may schedule the typed text. Stricter than the picker above: with no
+    // sheet to back out of, anything a plain send would first rewrite, convert or refuse is left to the send button.
+    public boolean canScheduleDraft() {
+        return isScheduleEligible() && editingMessageObject == null && !richDraftActive && !isMessageEditExpanded()
+                && !recordingAudioVideo && !hasAudioToSend() && slowModeTimer != Integer.MAX_VALUE
+                && (dictation == null || !dictation.isActive()) && !aiBusy && AiAlways.get(currentAccount, aiDialogId()) == null
+                && messageEditText != null && !TextUtils.isEmpty(AndroidUtilities.getTrimmedString(messageEditText.getTextToUse()));
+    }
+
+    public void scheduleDraftAt(int scheduleDate) {
+        // the text stays in the field for a moment after a plain send, see moveToSendStateRunnable
+        if (canScheduleDraft() && !isSendClickIgnored()) {
+            sendMessageInternal(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), scheduleDate, 0, 0, true);
+        }
+    }
+
     // NagramX: physical keyboard hotkeys, Alt+; — emoji search with keyboard navigation
     public boolean openEmojiSearchFromHotkey() {
         showEmojiView();

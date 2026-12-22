@@ -1086,7 +1086,7 @@ public final class ChatTimeZoneHoursSheet {
                 label = Integer.toString(hour);
             }
             hourPaint.setTextSize(dp(hour == 0 && minute == 0 ? 11 : 13));
-            hourPaint.setColor(isNight(hour) && !(hour == 0 && minute == 0) ? nightTextColor : textColor);
+            hourPaint.setColor(ChatTimeZoneRenderer.isNight(hour) && !(hour == 0 && minute == 0) ? nightTextColor : textColor);
             float textW = hourPaint.measureText(label);
             float baseline = y + cellH / 2f - (hourPaint.descent() + hourPaint.ascent()) / 2f;
             canvas.drawText(label, x + (cellW - textW) / 2f, baseline, hourPaint);
@@ -1096,10 +1096,6 @@ public final class ChatTimeZoneHoursSheet {
             if (hour >= 9 && hour <= 18) return workColor;
             if (hour >= 7 && hour <= 21) return shoulderColor;
             return nightColor;
-        }
-
-        private boolean isNight(int hour) {
-            return hour < 7 || hour > 21;
         }
     }
 
