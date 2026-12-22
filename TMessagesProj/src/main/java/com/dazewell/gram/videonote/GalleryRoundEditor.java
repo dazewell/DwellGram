@@ -55,7 +55,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
     private final String path;
     private final MediaController.PhotoEntry viewerEntry;
     private final VideoPlayer player = new VideoPlayer();
-    private final VideoTimelinePlayView timeline;
+    private final RoundTimeline timeline;
     private final TextureView preview;
     private final ActionBar bar;
     private final TextView time;
@@ -197,8 +197,10 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
             return true;
         });
 
-        timeline = new VideoTimelinePlayView(getContext());
-        root.addView(timeline, -1, dp(58));
+        timeline = new RoundTimeline(getContext(), this);
+        LinearLayout.LayoutParams strip = new LinearLayout.LayoutParams(-1, dp(58));
+        strip.setMargins(dp(12), 0, dp(12), 0);
+        root.addView(timeline, strip);
         FrameLayout controls = new FrameLayout(getContext());
         root.addView(controls, -1, dp(64));
         play = new PlayPauseButton(getContext());
@@ -261,7 +263,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
     }
 
     private void prepare() {
-        timeline.setVideoPath(path, 0, 0, 1, -1);
+        timeline.setClip(path);
         duration = timeline.getLength();
         int width = timeline.getDisplayWidth(), height = timeline.getDisplayHeight();
         if (duration <= 0 || width <= 0 || height <= 0) {
@@ -270,9 +272,6 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
         }
         frame = new RoundFrame(width, height);
         transform();
-        timeline.setMaxProgressDiff(Math.min(1, RoundFrame.LIMIT_MS / (float) duration));
-        timeline.setMinProgressDiff(Math.min(1, 1000f / duration));
-        timeline.setDelegate(this);
         updateRange();
         player.setDelegate(this);
         player.setTextureView(preview);

@@ -3564,3 +3564,13 @@ placed from the measured island height (`ChatActivity.checkUi_botMenuPosition`),
 and was not affected.
 
 *(Established 2026-12-22, `#suggestion-gap-fix`; read from the code.)*
+
+## A trim handle can move its partner on the first drag
+
+`VideoTimelinePlayView.java:175` measures the right handle from 22dp, but
+`:288` subtracts 16dp when converting a move back to time. At the maximum
+span, `:290` pushes that extra 6dp onto the left edge. The longer the file,
+the more time disappears. The gallery round editor measures finger travel
+from the initial selection instead.
+
+*(Established 2026-12-22, `#gallery-round-video`; reproduced from the touch math.)*
