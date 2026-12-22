@@ -272,7 +272,7 @@ Voice messages stretch across most of the chat width, even for short recordings.
 
 ### Scheduled message triggers <!-- #reschedule --> <!-- #eventschedule --> <!-- #reschedule-order -->
 
-Selected scheduled messages show pick numbers, which *Send Now* follows; *Reschedule* spreads them from a base time and interval, in pick or current order. *Send on event*, in the schedule picker or *Reschedule*, sends early when a chosen message type or text arrives, after a delay up to 5 minutes. It works in the background, with a permanent notification while armed. Presets save setups. Chats nav ⋯ → *Message Triggers* lists armed triggers.
+Selected scheduled messages show pick numbers, which *Send Now* follows; *Reschedule* spreads them from a base time and interval, in pick or current order. *Send on event*, in the schedule picker or *Reschedule*, sends early when a chosen message type or text arrives, up to 5 minutes later. It works in the background, with a permanent notification while armed. Presets save setups. Chats nav ⋯ → *Message Triggers* lists them.
 
 <img height="260" alt="bulk Reschedule sheet with a base time, per-message interval, and a delay slider" src="docs/images/features/reschedule.png" />
 <img height="260" alt="Send on event trigger editor with By message type and Or by text collapsible sections" src="docs/images/features/trigger-editor.png" />
