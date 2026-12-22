@@ -240,10 +240,18 @@ public final class SelfDestructController {
         for (SelfDestructEntry entry : SelfDestructStore.all(account)) {
             if (!entry.fired && dialogs.add(entry.dialogId)) {
                 withPeer(account, entry, ready -> {
-                    if (ready && !isOut(account, entry.dialogId)) {
-                        pollDialog(account, entry.dialogId, entry.channel);
-                    } else {
+                    if (!ready) {
+                        // a failed read of the storage looks the same as an unknown chat
+                        if (++entry.attempts >= MAX_ATTEMPTS) giveUp(account, entry.dialogId);
+                        return;
+                    }
+                    entry.attempts = 0;
+                    if (isOut(account, entry.dialogId)) {
                         giveUp(account, entry.dialogId);
+                    } else if (isUpgraded(account, entry.dialogId)) {
+                        keepTimers(account, entry.dialogId);
+                    } else {
+                        pollDialog(account, entry.dialogId, entry.channel);
                     }
                 });
             }
@@ -319,11 +327,33 @@ public final class SelfDestructController {
         sync(account);
     }
 
+    /** The group became a supergroup: nobody can react or reply in the old one, but its messages can still be deleted. */
+    private static boolean isUpgraded(int account, long dialogId) {
+        TLRPC.Chat chat = dialogId < 0 ? MessagesController.getInstance(account).getChat(-dialogId) : null;
+        return chat != null && chat.deactivated;
+    }
+
+    private static void keepTimers(int account, long dialogId) {
+        boolean changed = false;
+        for (SelfDestructEntry entry : SelfDestructStore.all(account)) {
+            if (entry.dialogId != dialogId || entry.fired || !entry.onInteraction()) continue;
+            changed = true;
+            if (entry.deadline > 0) {
+                entry.onReaction = entry.onReply = false;
+                SelfDestructStore.put(account, entry);
+            } else {
+                SelfDestructStore.remove(account, entry);
+                EventScheduleNotifier.notifySelfDestructFailed(account, dialogId);
+            }
+        }
+        if (changed) sync(account);
+    }
+
     private static boolean isOut(int account, long dialogId) {
         TLRPC.Chat chat = dialogId < 0 ? MessagesController.getInstance(account).getChat(-dialogId) : null;
         // left alone is fine in a supergroup: some let people write without joining
-        return chat != null && (chat.kicked || chat.deactivated || chat instanceof TLRPC.TL_channelForbidden || chat instanceof TLRPC.TL_chatForbidden
-                || chat.left && !ChatObject.isChannel(chat));
+        return chat != null && (chat.kicked || chat instanceof TLRPC.TL_channelForbidden || chat instanceof TLRPC.TL_chatForbidden
+                || chat.left && !chat.deactivated && !ChatObject.isChannel(chat));
     }
 
     private static void pollReplies(int account, SelfDestructEntry entry, int messageId, int generation) {

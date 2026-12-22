@@ -108,7 +108,7 @@ public final class SelfDestructSheet {
             if (dialogId == UserConfig.getInstance(message.currentAccount).getClientUserId() || UserObject.isReplyUser(dialogId)) return false;
         } else if (DialogObject.isChatDialog(dialogId)) {
             chat = controller.getChat(-dialogId);
-            if (chat == null || ChatObject.isChannelAndNotMegaGroup(chat) || ChatObject.isMonoForum(chat)) return false;
+            if (chat == null || chat.deactivated || ChatObject.isChannelAndNotMegaGroup(chat) || ChatObject.isMonoForum(chat)) return false;
         } else {
             return false;
         }
