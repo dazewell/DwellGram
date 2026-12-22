@@ -921,6 +921,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- NagramX: #follow-up wakes for the last check before a follow-up is sent, and restores armed triggers after a reboot or update -->
+        <receiver android:name="com.dazewell.gram.eventschedule.EventScheduleWakeReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver android:name=".RefererReceiver" android:exported="true" android:permission="android.permission.INSTALL_PACKAGES">
             <intent-filter>
                 <action android:name="com.android.vending.INSTALL_REFERRER" />

@@ -1308,6 +1308,18 @@ channels; the old `nax_cover_v1_channel_*` ids are only deleted at logout (`dele
 
 *(Updated 2026-10-07, `#disguise-parity`.)*
 
+## Rows that unfold inside a sheet go in CollapsibleFrame, not setVisibility
+
+`CollapsibleFrame` animates its own measured height, so the sheet grows with it
+(`com/dazewell/gram/ui/CollapsibleFrame.java:79`). `setExpanded(x, true)` is safe to
+call from a sheet's catch-all refresh: it snaps before the sheet is attached and ignores
+a repeat of the same state (`:34`). Two traps: it measures the body without its margins,
+so use padding; and it hides the body's class from `SectionsScrollView`, so a frame around
+a `TextInfoPrivacyCell` needs `TAG_NOT_SECTION` itself
+(`com/dazewell/gram/chatprivacy/ChatPrivacySheet.java:133`; the several-rows helper is `:335`).
+
+*(Established 2026-12-22, `#sheet-motion-fix`.)*
+
 ## Tokenized broadcast interaction path for covered notifications
 
 All cover interactions now use immutable **broadcast** PendingIntents into the

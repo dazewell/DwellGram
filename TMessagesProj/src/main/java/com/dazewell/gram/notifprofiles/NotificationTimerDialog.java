@@ -2,6 +2,8 @@ package com.dazewell.gram.notifprofiles;
 
 import android.app.Activity;
 
+import com.dazewell.gram.chatlock.LockedChatDialogs;
+
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -29,7 +31,7 @@ public final class NotificationTimerDialog {
                     : LocaleController.formatPluralString("Minutes", minutes);
         }
         items[PRESET_MINUTES.length] = LocaleController.getString(R.string.NaxNotifTimerUntil);
-        new AlertDialog.Builder(activity, rp)
+        LockedChatDialogs.track(new AlertDialog.Builder(activity, rp)
                 .setTitle(LocaleController.formatString(R.string.NaxNotifTimerFor, LocaleController.getString(NotificationProfiles.labelRes(profile))))
                 .setItems(items, (d, which) -> {
                     if (which < PRESET_MINUTES.length) {
@@ -37,7 +39,7 @@ public final class NotificationTimerDialog {
                     } else {
                         pickTime(activity, account, dialogId, profile, onApplied);
                     }
-                }).show();
+                }).show());
     }
 
     // The wheel counts minutes from today's midnight and runs from the next minute to 24 hours ahead, so its hours past 23
@@ -50,7 +52,10 @@ public final class NotificationTimerDialog {
         int initial = nowMinute + 60;
         // the sheet reads a start in hour 24 as 23:59, so start an hour later than that
         if (initial / 60 == 24) initial += 60;
-        AlertsCreator.createTimePickerDialog(activity, LocaleController.getString(R.string.NaxNotifTimerUntil), initial, nowMinute + 1, nowMinute + 24 * 60, minutes -> {
+        // closed by the lock rather than by the user, so nothing was picked
+        boolean[] locked = {false};
+        LockedChatDialogs.track(AlertsCreator.createTimePickerDialog(activity, LocaleController.getString(R.string.NaxNotifTimerUntil), initial, nowMinute + 1, nowMinute + 24 * 60, minutes -> {
+            if (locked[0]) return;
             // anchored to the day the sheet opened: its minutes count from that midnight, and a sheet left open past
             // midnight would otherwise push every pick a day later
             Calendar until = (Calendar) now.clone();
@@ -60,7 +65,7 @@ public final class NotificationTimerDialog {
             until.set(Calendar.HOUR_OF_DAY, minutes / 60);
             until.set(Calendar.MINUTE, minutes % 60);
             apply(account, dialogId, profile, until.getTimeInMillis(), onApplied);
-        });
+        }), () -> locked[0] = true);
     }
 
     private static void apply(int account, long dialogId, int profile, long until, Runnable onApplied) {

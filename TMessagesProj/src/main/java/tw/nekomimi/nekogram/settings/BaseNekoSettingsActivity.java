@@ -85,6 +85,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     protected int rowCount;
     protected HashMap<String, Integer> rowMap = new HashMap<>(20);
     protected HashMap<Integer, String> rowMapReverse = new HashMap<>(20);
+    private final HashMap<Integer, Integer> titleRows = new HashMap<>();
 
 
     @Override
@@ -256,9 +257,35 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         }
     }
 
+    // NagramX: lets the settings search find a row by its title. Kept apart from rowMap, whose keys also turn on Copy Link
+    // for the row. A row that isn't shown (-1) is left out.
+    protected void nameRow(int titleRes, int row) {
+        if (row >= 0) {
+            titleRows.put(titleRes, row);
+        }
+    }
+
+    public void scrollToTitle(int titleRes) {
+        Integer row = titleRows.get(titleRes);
+        if (row == null || listView == null) {
+            return;
+        }
+        layoutManager.scrollToPositionWithOffset(row, dp(60));
+        // Same wait as BaseNekoXSettingsActivity.scrollToRow: before the next draw the row is still where it was.
+        listView.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                listView.getViewTreeObserver().removeOnPreDrawListener(this);
+                listView.highlightRow(() -> row);
+                return true;
+            }
+        });
+    }
+
     protected void updateRows() {
         rowCount = 0;
         rowMap.clear();
+        titleRows.clear();
     }
 
     @Override

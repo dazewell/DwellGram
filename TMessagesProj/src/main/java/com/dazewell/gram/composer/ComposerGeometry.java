@@ -1,5 +1,8 @@
 package com.dazewell.gram.composer;
 
+import android.view.Gravity;
+import android.widget.TextView;
+
 import com.dazewell.gram.ui.ComposerToolbarLayout;
 
 import org.telegram.ui.Components.ChatActivityEnterView;
@@ -52,6 +55,22 @@ public final class ComposerGeometry {
         }
         final int disc = com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3() ? FIELD_ROW - 2 * SEND_INSET : GLASS_BESIDE_DISC;
         return Math.max(0, (int) Math.ceil(disc * size + (FIELD_ROW - disc)) - FIELD_ROW);
+    }
+
+    /** How far below its top padding the field's text starts, in px, when the field is taller than the text: its minimum height does that. */
+    public static int textTopSlackPx(TextView field) {
+        if (field.getLayout() == null) {
+            return 0;
+        }
+        final int slack = Math.max(0, field.getHeight() - field.getPaddingTop() - field.getPaddingBottom() - field.getLayout().getHeight());
+        switch (field.getGravity() & Gravity.VERTICAL_GRAVITY_MASK) {
+            case Gravity.TOP:
+                return 0;
+            case Gravity.BOTTOM:
+                return slack;
+            default:
+                return slack / 2;
+        }
     }
 
     /** The field row's height with one line of text, grown by {@link #fieldRowGrowthDp()}. */

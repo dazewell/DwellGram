@@ -31,6 +31,8 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.dazewell.gram.settingssearch.SettingsSearchIndex;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.R;
@@ -73,6 +75,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     private int translatorRow;
     private int chatRow;
     private int passcodeRow;
+    private int specialChatsRow;
     private int experimentRow;
     private int categoriesEndRow;
 
@@ -97,6 +100,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         } else {
             passcodeRow = -1;
         }
+        specialChatsRow = addRow();
         experimentRow = addRow();
         categoriesEndRow = addRow();
 
@@ -107,6 +111,11 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         nSettingsEndRow = addRow();
 
         aboutRow = addRow();
+
+        nameRow(R.string.BackupSettings, exportSettingsRow);
+        nameRow(R.string.ImportSettings, importSettingsRow);
+        nameRow(R.string.ResetSettings, resetSettingsRow);
+        nameRow(R.string.RestartApp, appRestartRow);
     }
 
     @Override
@@ -147,6 +156,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                 } catch (Exception ignore) {
                 }
             }));
+
+            results.removeIf(r -> !SettingsSearchIndex.isAvailable(r.guid));
 
             final ArrayList<SettingsSearchResult> filtered = new ArrayList<>(results);
             final String[] currentQuery = new String[]{""};
@@ -266,7 +277,12 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                 if (position < 0 || position >= filtered.size()) return;
                 SettingsSearchResult r = filtered.get(position);
                 try {
-                    if (r.openRunnable != null) r.openRunnable.run();
+                    int rootTitle = SettingsSearchIndex.rootTitle(r.guid);
+                    if (rootTitle != 0) {
+                        scrollToTitle(rootTitle);
+                    } else if (r.openRunnable != null) {
+                        r.openRunnable.run();
+                    }
                 } catch (Exception ignore) {
                 }
                 dialog.dismiss();
@@ -337,6 +353,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             presentFragment(new NekoGeneralSettingsActivity());
         } else if (position == passcodeRow) {
             presentFragment(new NekoPasscodeSettingsActivity());
+        } else if (position == specialChatsRow) {
+            presentFragment(new com.dazewell.gram.specialchats.SpecialChatsActivity());
         } else if (position == experimentRow) {
             presentFragment(new NekoExperimentalSettingsActivity());
         } else if (position == translatorRow) {
@@ -408,6 +426,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                                 com.dazewell.gram.privacyprofiles.PrivacyProfilesController.getActiveProfile();
                         textCell.setTextAndValueAndIcon(getString(R.string.PasscodeNeko),
                                 activeProfile != null ? activeProfile.name : null, R.drawable.msg_permissions, true);
+                    } else if (position == specialChatsRow) {
+                        textCell.setTextAndIcon(getString(R.string.SpecialChats), R.drawable.msg_customize, true);
                     } else if (position == experimentRow) {
                         textCell.setTextAndIcon(getString(R.string.Experimental), R.drawable.msg_fave, true);
                     } else if (position == importSettingsRow) {
@@ -431,7 +451,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         public int getItemViewType(int position) {
             if (position == categoriesEndRow || position == nSettingsEndRow) {
                 return TYPE_SHADOW;
-            } else if (position == chatRow || position == generalRow || position == passcodeRow || position == experimentRow || position == translatorRow ||
+            } else if (position == chatRow || position == generalRow || position == passcodeRow || position == specialChatsRow || position == experimentRow || position == translatorRow ||
                     position == importSettingsRow || position == exportSettingsRow || position == resetSettingsRow || position == appRestartRow ||
                     position == aboutRow) {
                 return TYPE_TEXT;

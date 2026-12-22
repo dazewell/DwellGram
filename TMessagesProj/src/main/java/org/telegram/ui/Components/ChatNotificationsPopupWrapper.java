@@ -103,7 +103,8 @@ public class ChatNotificationsPopupWrapper {
         ActionBarMenuSubItem item = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_mute_period, LocaleController.getString(R.string.MuteForPopup), false, resourcesProvider);
         item.setOnClickListener(view -> {
             dismiss();
-            AlertsCreator.createMuteForPickerDialog(context, resourcesProvider, (notify, inSecond, scheduleRepeatPeriod) -> {
+            // NagramX: shows itself, so nothing else closes it when a locked chat locks again
+            com.dazewell.gram.chatlock.LockedChatDialogs.track(AlertsCreator.createMuteForPickerDialog(context, resourcesProvider, (notify, inSecond, scheduleRepeatPeriod) -> {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (inSecond != 0) {
                         SharedPreferences sharedPreferences = MessagesController.getNotificationsSettings(currentAccount);
@@ -118,7 +119,7 @@ public class ChatNotificationsPopupWrapper {
                     }
                     callback.muteFor(inSecond);
                 }, 16);
-            });
+            }).create());
         });
 
         item = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_customize, LocaleController.getString(R.string.NotificationsCustomize), false, resourcesProvider);
@@ -368,7 +369,8 @@ public class ChatNotificationsPopupWrapper {
         final ActionBarMenuSubItem soundToggle = options.getLast();
 
         options.add(R.drawable.msg_mute_period, LocaleController.getString(R.string.MuteForPopup), () -> {
-            AlertsCreator.createMuteForPickerDialog(o.getContext(), resourcesProvider, (notify, inSecond, scheduleRepeatPeriod) -> {
+            // NagramX: shows itself, so nothing else closes it when a locked chat locks again
+            com.dazewell.gram.chatlock.LockedChatDialogs.track(AlertsCreator.createMuteForPickerDialog(o.getContext(), resourcesProvider, (notify, inSecond, scheduleRepeatPeriod) -> {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (inSecond != 0) {
                         SharedPreferences sharedPreferences = MessagesController.getNotificationsSettings(currentAccount);
@@ -383,7 +385,7 @@ public class ChatNotificationsPopupWrapper {
                     }
                     muteFor.run(inSecond);
                 }, 16);
-            });
+            }).create());
         });
 
         options.add(R.drawable.msg_customize, getString(R.string.NotificationsCustomize), () -> {

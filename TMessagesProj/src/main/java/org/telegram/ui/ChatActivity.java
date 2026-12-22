@@ -13041,14 +13041,8 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (suggestEmojiPanel != null) {
-            // NagramX (#composer-suggestion-strip): the panel's own bottom stands in for the text field's, and
-            // SuggestEmojiView offsets up from there by the field's height to reach the emoji's line. The fork's
-            // action row sits under the field, so lift the panel by it or the whole callout lands that much too
-            // low, over the field and the row. Same number the drawn pill is shortened by, so the two agree by
-            // construction; it reads 0 while a record or review panel owns the row, and the field is GONE then.
             float baseTranslationY2 = -windowInsetsStateHolder.getAnimatedMaxBottomInset()
-                - chatInputViewsContainer.getInputBubbleBottomLift() - dp(7)
-                - (chatActivityEnterView != null ? chatActivityEnterView.getInputBubbleBottomInset() : 0);
+                - chatInputViewsContainer.getInputBubbleBottomLift() - dp(7);
             suggestEmojiPanel.setTranslationY(baseTranslationY2);
             // NagramX (#composer-suggestion-strip): the send and mic column is drawn inside the input's own
             // trailing end, which the panel spans too. Hold the callout off it on the same line the text stops at.
@@ -15485,6 +15479,7 @@ public class ChatActivity extends BaseFragment implements
                 ChatActivity.this.openHashtagSearch(text);
             }
         };
+        if (scheduledBanner != null) scheduledBanner.focus(fragment); // NagramX: a tap on the banner opens the list on its message
         presentFragment(fragment, false);
     }
 
@@ -24911,7 +24906,7 @@ public class ChatActivity extends BaseFragment implements
                         if (obj.messageOwner.date == 0x7ffffffe) {
                             dateMsg.message = LocaleController.getString(R.string.MessageScheduledUntilOnline);
                         } else {
-                            dateMsg.message = LocaleController.formatString(R.string.MessageScheduledOn, LocaleController.formatDateChat(obj.messageOwner.date, true));
+                            dateMsg.message = com.dazewell.gram.eventschedule.EventScheduleCancelled.dayText(obj, LocaleController.formatString(R.string.MessageScheduledOn, LocaleController.formatDateChat(obj.messageOwner.date, true))); // NagramX: #follow-up say why it is there
                         }
                     } else {
                         dateMsg.message = LocaleController.formatDateChat(obj.messageOwner.date);
@@ -29936,7 +29931,7 @@ public class ChatActivity extends BaseFragment implements
                             if (obj.messageOwner.date == 0x7ffffffe) {
                                 dateMsg.message = LocaleController.getString(R.string.MessageScheduledUntilOnline);
                             } else {
-                                dateMsg.message = LocaleController.formatString(R.string.MessageScheduledOn, LocaleController.formatDateChat(obj.messageOwner.date, true));
+                                dateMsg.message = com.dazewell.gram.eventschedule.EventScheduleCancelled.dayText(obj, LocaleController.formatString(R.string.MessageScheduledOn, LocaleController.formatDateChat(obj.messageOwner.date, true))); // NagramX: #follow-up say why it is there
                             }
                         } else {
                             dateMsg.message = LocaleController.formatDateChat(obj.messageOwner.date);
@@ -39127,7 +39122,7 @@ public class ChatActivity extends BaseFragment implements
                     // NagramX: re-measure (not just repaint) the affected rows so the bolt marker's width change lands immediately.
                     com.dazewell.gram.eventschedule.EventScheduleHelper.armEdit(currentAccount, dialog_id, naxEventIds, naxEventLocalIds, () -> updateVisibleRows(msg -> msg != null && org.telegram.messenger.support.ArrayUtils.contains(naxEventIds, msg.getId())));
                 }
-                AlertsCreator.createEditScheduleDatePickerDialog(getParentActivity(), dialog_id, message.messageOwner.date, message.messageOwner.schedule_repeat_period, (notify, scheduleDate, scheduleRepeatPeriod) -> {
+                AlertsCreator.createEditScheduleDatePickerDialog(getParentActivity(), dialog_id, com.dazewell.gram.eventschedule.EventScheduleCancelled.sheetDate(message), message.messageOwner.schedule_repeat_period, (notify, scheduleDate, scheduleRepeatPeriod) -> {
                     if (group != null && !group.messages.isEmpty()) {
                         SendMessagesHelper.getInstance(currentAccount).editMessage(group.messages.get(0), null, false, ChatActivity.this, null, scheduleDate, scheduleRepeatPeriod);
                     } else {
@@ -40008,7 +40003,7 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         final int count = preview.size();
-        final long currentDate = preview.get(0).messageOwner.date;
+        final long currentDate = com.dazewell.gram.eventschedule.EventScheduleCancelled.sheetDate(preview.get(0)); // NagramX: #follow-up not a year ahead
         // NagramX: readiness for the shared trigger chip and the overwrite heads-up count are decided once,
         // here, over the album-expanded server/local identity of the whole selection. Both policies live in
         // the fork-owned armer API; the base file only captures raw ids. Any still-in-flight (non-positive)

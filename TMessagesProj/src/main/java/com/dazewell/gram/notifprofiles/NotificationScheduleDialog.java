@@ -6,6 +6,8 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.dazewell.gram.chatlock.LockedChatDialogs;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
@@ -52,13 +54,13 @@ public final class NotificationScheduleDialog {
                 int[] choices = {NotificationProfiles.LOUD, NotificationProfiles.PASSIVE};
                 String[] names = new String[choices.length];
                 for (int i = 0; i < choices.length; i++) names[i] = LocaleController.getString(NotificationProfiles.labelRes(choices[i]));
-                new AlertDialog.Builder(activity, rp)
+                LockedChatDialogs.track(new AlertDialog.Builder(activity, rp)
                         .setTitle(LocaleController.getString(R.string.NaxNotifScheduleOutside))
                         .setItems(names, (d, which) -> {
                             NotificationProfiles.setBase(account, dialogId, choices[which]);
                             NotificationProfiles.onChanged(account, dialogId);
                             refresh[0].run();
-                        }).show();
+                        }).show());
             });
             layout.addView(outside);
 
@@ -104,7 +106,7 @@ public final class NotificationScheduleDialog {
         builder.setOnDismissListener(d -> {
             if (onClosed != null) onClosed.run();
         });
-        builder.show();
+        LockedChatDialogs.track(builder.show());
     }
 
     // A new rule starts as a nightly Passive window the user then adjusts. Muted isn't offered: it is Telegram's server-side
@@ -191,16 +193,18 @@ public final class NotificationScheduleDialog {
         if (onDelete != null) {
             builder.setNeutralButton(LocaleController.getString(R.string.Delete), (d, w) -> onDelete.run());
         }
-        dialog[0] = builder.show();
+        dialog[0] = LockedChatDialogs.track(builder.show());
         styleChips.run();
     }
 
     private static void pickTime(Activity activity, int titleRes, int[] value, Runnable done) {
         // the helper shows its own sheet and reports the pick when that sheet is dismissed
-        AlertsCreator.createTimePickerDialog(activity, LocaleController.getString(titleRes), value[0], 0, 1439, minutes -> {
+        boolean[] locked = {false};
+        LockedChatDialogs.track(AlertsCreator.createTimePickerDialog(activity, LocaleController.getString(titleRes), value[0], 0, 1439, minutes -> {
+            if (locked[0]) return;
             value[0] = Math.max(0, Math.min(1439, minutes));
             done.run();
-        });
+        }), () -> locked[0] = true);
     }
 
     // An end that is not after the start belongs to the next day (equal times make a full 24 hours).

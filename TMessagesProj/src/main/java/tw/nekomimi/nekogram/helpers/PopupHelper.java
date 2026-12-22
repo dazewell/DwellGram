@@ -29,7 +29,7 @@ public class PopupHelper {
         show(entries, title, checkedIndex, context, listener, null);
     }
 
-    public static void show(ArrayList<? extends CharSequence> entries, String title, int checkedIndex, Context context, OnItemClickListener listener, Theme.ResourcesProvider resourcesProvider) {
+    public static AlertDialog show(ArrayList<? extends CharSequence> entries, String title, int checkedIndex, Context context, OnItemClickListener listener, Theme.ResourcesProvider resourcesProvider) {
         AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
         builder.setTitle(title);
         final LinearLayout linearLayout = new LinearLayout(context);
@@ -50,10 +50,10 @@ public class PopupHelper {
             });
         }
         builder.setNegativeButton(getString(R.string.Cancel), null);
-        builder.show();
+        return builder.show();
     }
 
-    public static void show(String title, ArrayList<String> prefTitle, ArrayList<String> prefDesc, int checkedIndex, Context context, OnItemClickListener listener, Theme.ResourcesProvider resourcesProvider) {
+    public static AlertDialog show(String title, ArrayList<String> prefTitle, ArrayList<String> prefDesc, int checkedIndex, Context context, OnItemClickListener listener, Theme.ResourcesProvider resourcesProvider) {
         AlertDialog.Builder builder = new AlertDialog.Builder(context, resourcesProvider);
         builder.setTitle(title);
         final LinearLayout linearLayout = new LinearLayout(context);
@@ -74,7 +74,7 @@ public class PopupHelper {
             });
         }
         builder.setNegativeButton(getString(R.string.Cancel), null);
-        builder.show();
+        return builder.show();
     }
 
     public interface OnItemClickListener {

@@ -3625,7 +3625,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         request.no_webpage = true;
                     }
                     if (messageObject.scheduled) {
-                        request.schedule_date = messageObject.messageOwner.date;
+                        request.schedule_date = com.dazewell.gram.eventschedule.EventScheduleCancelled.editDate(messageObject); // NagramX: #follow-up a reply may have moved it while it was being edited
                         request.flags |= 32768;
                         if (messageObject.messageOwner.schedule_repeat_period != 0) {
                             request.schedule_repeat_period = messageObject.messageOwner.schedule_repeat_period;
@@ -3775,7 +3775,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         req.rich_message = richMessageToInputRichMessage(rich, users);
         req.flags |= TLObject.FLAG_23;
         if (messageObject.scheduled) {
-            req.schedule_date = messageObject.messageOwner.date;
+            req.schedule_date = com.dazewell.gram.eventschedule.EventScheduleCancelled.editDate(messageObject); // NagramX: #follow-up as above
             req.flags |= TLObject.FLAG_15;
         }
         if ((messageObject.messageOwner.flags & 1073741824) != 0) {

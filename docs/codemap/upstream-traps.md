@@ -2692,8 +2692,8 @@ a scheduled chat at an exact message, wait for that fragment's own `messagesDidL
 (match its `classGuid`), then for its open animation (`openAnimationEnded`) and an
 idle list, and only then call `scrollToMessageId(id, 0, true, 0, true, 0)`, which
 looks the id up exactly and highlights it. Called straight after the first load, the
-list stayed at the bottom on a device. The Message Triggers page does this
-(`MessageTriggersActivity.java:186`, `:231`).
+list stayed at the bottom on a device. `ScheduledFocus.scrollWhenLoaded`
+does this (`ScheduledFocus.java:28`, `:73`).
 
 *(Established 2026-10-12, `#eventschedule`.)*
 
@@ -3550,3 +3550,17 @@ A `Handler` delay still stops in deep sleep with the service running, so
 anything timed also needs a wake lock (`EventScheduleBackground`).
 
 *(Established 2026-12-22, `#eventschedule`; read from the code.)*
+
+## The emoji suggestion callout already lifts itself by the field's bottom margin
+
+Since 13.4.4 `SuggestEmojiView` subtracts `getEditFieldBottomOffset()` when it
+places its callout (`SuggestEmojiView.java:845`), and
+`ChatActivityEnterView.getEditFieldBottomOffset()` reads the field's bottom
+margin (`ChatActivityEnterView.java:13617-13621`). The composer's tools row and
+its gap live in that margin, so `ChatActivity.updatePagedownButtonsPosition()`
+must not add them to the panel's translation as well: doing both left a gap as
+tall as the row. The sticker, mention and command list is a different view,
+placed from the measured island height (`ChatActivity.checkUi_botMenuPosition`),
+and was not affected.
+
+*(Established 2026-12-22, `#suggestion-gap-fix`; read from the code.)*

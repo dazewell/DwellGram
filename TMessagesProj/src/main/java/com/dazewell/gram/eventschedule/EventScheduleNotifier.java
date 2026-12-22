@@ -9,15 +9,19 @@ import androidx.core.app.NotificationManagerCompat;
 
 import com.dazewell.gram.chatprivacy.NotificationCoverController;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.LaunchActivity;
+
+import xyz.nextalone.nagram.NaConfig;
 
 /**
  * Posts a local heads-up to the sender when a trigger sends a scheduled message early, so the
@@ -29,6 +33,8 @@ final class EventScheduleNotifier {
     // Separate bases keep "sent early" and "stalled run" notifications from replacing each other.
     private static final int SENT_ID_BASE = 0x6E780000;
     private static final int STALLED_ID_BASE = 0x6E7A0000;
+    private static final int CANCELLED_ID_BASE = 0x6E7C0000;
+    private static final int CANCEL_FAILED_ID_BASE = 0x6E7E0000;
 
     private EventScheduleNotifier() {}
 
@@ -40,6 +46,14 @@ final class EventScheduleNotifier {
         notify(account, dialogId, STALLED_ID_BASE, R.string.EventScheduleBatchStalled);
     }
 
+    static void notifyCancelled(int account, long dialogId) {
+        notify(account, dialogId, CANCELLED_ID_BASE, R.string.FollowUpCancelledNotification);
+    }
+
+    static void notifyCancelFailed(int account, long dialogId) {
+        notify(account, dialogId, CANCEL_FAILED_ID_BASE, R.string.FollowUpCancelFailedNotification);
+    }
+
     private static void notify(int account, long dialogId, int idBase, int bodyRes) {
         try {
             Context context = ApplicationLoader.applicationContext;
@@ -47,7 +61,11 @@ final class EventScheduleNotifier {
             // Disguised chats must not leak activity via the shade either, so skip the heads-up entirely.
             if (NotificationCoverController.isCovered(account, dialogId)) return;
 
-            String name = resolveName(account, dialogId);
+            // the same rule as message notifications: NotificationsController.shouldHideNotificationContentForPasscode
+            boolean hidden = (AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter)
+                    && !NaConfig.INSTANCE.getShowNotificationPreviewWhenLocked().Bool();
+            String name = !hidden ? resolveName(account, dialogId) : LocaleController.getString(
+                    DialogObject.isChatDialog(dialogId) ? R.string.NotificationHiddenChatName : R.string.NotificationHiddenName);
             int id = idBase + (account << 24) + (int) (dialogId ^ (dialogId >>> 32));
 
             Intent intent = new Intent(context, LaunchActivity.class);

@@ -4640,6 +4640,7 @@ public class AlertsCreator {
             }
         }
         final ActionBarMenuItem finalOptionsButton = optionsButton;
+        final com.dazewell.gram.eventschedule.EventScheduleHelper.TriggerRow[] naxOnlineRow = {null}; // NagramX: #follow-up the row is built further down
         if (finalOptionsButton != null) {
             finalOptionsButton.setOnClickListener(v -> {
                 finalOptionsButton.toggleSubMenu();
@@ -4650,6 +4651,7 @@ public class AlertsCreator {
             finalOptionsButton.setDelegate(id -> {
                 if (id == 1) {
                     datePickerDelegate.didSelectDate(notify[0], 0x7ffffffe, 0);
+                    if (naxOnlineRow[0] != null) naxOnlineRow[0].onSendWhenOnline(); // NagramX: #follow-up this path never commits the row, and a follow-up can't wait for "online"
                     builder.getDismissRunnable().run();
                 }
             });
@@ -4839,6 +4841,7 @@ public class AlertsCreator {
                         isReschedule, forcedTitle != null,
                         isReschedule ? new com.dazewell.gram.eventschedule.EventScheduleHelper.BulkTriggerContext(reschedule.triggerReady, reschedule.armedCount) : null,
                         datePickerColors.textColor, datePickerColors.backgroundColor);
+        naxOnlineRow[0] = naxEventRow;
 
         checkScheduleDate(isReschedule ? null : buttonTextView, null, minScheduleSeconds, 0, scheduleType, dayPicker, hourPicker, minutePicker);
         // The initial validation above may have snapped the pickers forward; re-render the readout.

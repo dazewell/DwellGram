@@ -8,10 +8,12 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.dazewell.gram.chatlock.ChatLockController;
+import com.dazewell.gram.chatlock.LockedChatDialogs;
 import com.dazewell.gram.hidelastmessage.HideLastMessageController;
 import com.dazewell.gram.hidelastmessage.HideLastMessageDialog;
 import com.dazewell.gram.hidelastmessage.HideLastMessagePreview;
 import com.dazewell.gram.hidename.HideNameController;
+import com.dazewell.gram.ui.CollapsibleFrame;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -66,9 +68,8 @@ public final class ChatPrivacySheet {
         content.addView(hideCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         final TextSettingsCell placeholderCell = new TextSettingsCell(context, 21, fragment.getResourceProvider());
-        placeholderCell.setCanDisable(true);
         placeholderCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
-        content.addView(placeholderCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        final CollapsibleFrame placeholderFrame = addDetails(content, placeholderCell);
 
         final TextCheckCell nameCell = new TextCheckCell(context, 21, true, fragment.getResourceProvider());
         nameCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
@@ -76,15 +77,13 @@ public final class ChatPrivacySheet {
 
         final TextSettingsCell shownNameCell = new TextSettingsCell(context, 21, fragment.getResourceProvider());
         shownNameCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
-        content.addView(shownNameCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         final TextSettingsCell shownPhotoCell = new TextSettingsCell(context, 21, fragment.getResourceProvider());
         shownPhotoCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
-        content.addView(shownPhotoCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         final TextSettingsCell nameScopeCell = new TextSettingsCell(context, 21, fragment.getResourceProvider());
         nameScopeCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
-        content.addView(nameScopeCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        final CollapsibleFrame nameFrame = addDetails(content, shownNameCell, shownPhotoCell, nameScopeCell);
 
         final TextCheckCell lockCell = new TextCheckCell(context, 21, true, fragment.getResourceProvider());
         lockCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
@@ -97,15 +96,22 @@ public final class ChatPrivacySheet {
 
         final TextCheckCell disguiseCell = new TextCheckCell(context, 21, true, fragment.getResourceProvider());
         disguiseCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
+        // Set once here: this setter snaps the switch, so a refresh only calls setChecked, which slides it.
+        disguiseCell.setTextAndValueAndCheck(
+                LocaleController.getString(R.string.NaxCoverDisguiseTitle),
+                LocaleController.getString(R.string.NaxCoverDisguiseSubtitle),
+                NotificationCoverController.isCovered(account, dialogId),
+                true,
+                true
+        );
         content.addView(disguiseCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         final TextSettingsCell coverCell = new TextSettingsCell(context, 21, fragment.getResourceProvider());
         coverCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
-        content.addView(coverCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         final TextSettingsCell previewCell = new TextSettingsCell(context, 21, fragment.getResourceProvider());
         previewCell.setBackground(Theme.getSelectorDrawable(false, fragment.getResourceProvider()));
-        content.addView(previewCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        final CollapsibleFrame coverFrame = addDetails(content, coverCell, previewCell);
 
         final boolean[] limitationsExpanded = {false};
         final CollapseTextCell limitationsHeader = new CollapseTextCell(context, fragment.getResourceProvider());
@@ -124,15 +130,15 @@ public final class ChatPrivacySheet {
 
         final TextInfoPrivacyCell limitationsCell = new TextInfoPrivacyCell(context, 21, fragment.getResourceProvider());
         limitationsCell.setText(LocaleController.getString(R.string.NaxCoverLimitations));
-        limitationsCell.setVisibility(View.GONE);
-        content.addView(limitationsCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        final CollapsibleFrame limitationsFrame = addDetails(content, limitationsCell);
+        limitationsFrame.setTag(RecyclerListView.TAG_NOT_SECTION);
 
         final Runnable[] refreshRef = new Runnable[1];
         refreshRef[0] = () -> {
             boolean hidden = HideLastMessageController.isHidden(account, dialogId);
             hideCell.setTextAndCheck(LocaleController.getString(R.string.HideLastMessageTitle), hidden, true);
 
-            placeholderCell.setVisibility(hidden ? View.VISIBLE : View.GONE);
+            placeholderFrame.setExpanded(hidden, true);
             if (hidden) {
                 placeholderCell.setTextAndValue(
                         LocaleController.getString(R.string.ChatPrivacyPlaceholderText),
@@ -148,9 +154,7 @@ public final class ChatPrivacySheet {
 
             boolean nameHidden = HideNameController.isHidden(account, dialogId);
             nameCell.setTextAndCheck(LocaleController.getString(R.string.HideNameTitle), nameHidden, true);
-            shownNameCell.setVisibility(nameHidden ? View.VISIBLE : View.GONE);
-            shownPhotoCell.setVisibility(nameHidden ? View.VISIBLE : View.GONE);
-            nameScopeCell.setVisibility(nameHidden ? View.VISIBLE : View.GONE);
+            nameFrame.setExpanded(nameHidden, true);
             if (nameHidden) {
                 shownNameCell.setTextAndValue(LocaleController.getString(R.string.HideNameShownName), HideNameController.label(account, dialogId), true);
                 shownPhotoCell.setTextAndValue(LocaleController.getString(R.string.HideNameShownPhoto),
@@ -183,18 +187,10 @@ public final class ChatPrivacySheet {
                 );
                 lockCell.setEnabled(false);
             }
-            placeholderCell.setEnabled(hidden);
 
             boolean disguised = NotificationCoverController.isCovered(account, dialogId);
-            disguiseCell.setTextAndValueAndCheck(
-                    LocaleController.getString(R.string.NaxCoverDisguiseTitle),
-                    LocaleController.getString(R.string.NaxCoverDisguiseSubtitle),
-                    disguised,
-                    true,
-                    true
-            );
-            coverCell.setVisibility(disguised ? View.VISIBLE : View.GONE);
-            previewCell.setVisibility(disguised ? View.VISIBLE : View.GONE);
+            disguiseCell.setChecked(disguised);
+            coverFrame.setExpanded(disguised, true);
             if (disguised) {
                 coverCell.setTextAndValue(
                         LocaleController.getString(R.string.NaxCoverRowTitle),
@@ -313,7 +309,7 @@ public final class ChatPrivacySheet {
 
         limitationsHeader.setOnClickListener(v -> {
             limitationsExpanded[0] = !limitationsExpanded[0];
-            limitationsCell.setVisibility(limitationsExpanded[0] ? View.VISIBLE : View.GONE);
+            limitationsFrame.setExpanded(limitationsExpanded[0], true);
             updateLimitationsHeader.run();
         });
 
@@ -334,6 +330,18 @@ public final class ChatPrivacySheet {
         sheetRef[0].setBackgroundColor(gray);
         sheetRef[0].fixNavigationBar(gray);
         fragment.showDialog(sheetRef[0]);
+    }
+
+    // Rows that belong to the switch above them: they unfold under it instead of popping in.
+    private static CollapsibleFrame addDetails(LinearLayout content, View... rows) {
+        LinearLayout body = new LinearLayout(content.getContext());
+        body.setOrientation(LinearLayout.VERTICAL);
+        for (View row : rows) {
+            body.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
+        CollapsibleFrame frame = new CollapsibleFrame(content.getContext(), body);
+        content.addView(frame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        return frame;
     }
 
     private static void showModePicker(BaseFragment fragment, int account, long dialogId, Runnable refresh) {
@@ -357,7 +365,7 @@ public final class ChatPrivacySheet {
             titles.add(LocaleController.getString(labels[i]));
             descriptions.add(LocaleController.getString(infos[i]));
         }
-        PopupHelper.show(LocaleController.getString(title), titles, descriptions, checked, fragment.getParentActivity(), listener, fragment.getResourceProvider());
+        LockedChatDialogs.track(PopupHelper.show(LocaleController.getString(title), titles, descriptions, checked, fragment.getParentActivity(), listener, fragment.getResourceProvider()));
     }
 
     private static void showCoverPicker(BaseFragment fragment, int account, long dialogId, Runnable refresh) {
@@ -374,7 +382,7 @@ public final class ChatPrivacySheet {
                 checked = i;
             }
         }
-        PopupHelper.show(
+        LockedChatDialogs.track(PopupHelper.show(
                 entries,
                 LocaleController.getString(R.string.NaxCoverSheetTitle),
                 checked,
@@ -385,7 +393,7 @@ public final class ChatPrivacySheet {
                     refresh.run();
                 },
                 fragment.getResourceProvider()
-        );
+        ));
     }
 
 }

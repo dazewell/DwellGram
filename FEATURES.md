@@ -98,6 +98,10 @@ Clear Message Database now removes only the media this install has database rows
 
 Each chat's Notifications screen (open a chat → its name → Notifications) has a **Show on Watch** switch under Message Preview, on by default. Turn it off and that chat's message notifications stop reaching a paired Wear OS watch, while the phone notification is unaffected. It isn't available on secret chats — set it on a forum's main chat to cover every topic.
 
+### Chats with special settings <!-- #special-chats -->
+
+N-Settings → *Chats with special settings* lists this account's chats that have a password, a hidden name or last message, disguised notifications, a notification profile or a time zone, with what is set under each name. Tap one to open it or change its settings. Chats that are only muted aren't listed. With an app passcode set, the page asks for it first.
+
 ### Notification profile per chat <!-- #notification-profiles --> <!-- #notif-profile-muted -->
 
 Each chat has a **Notification profile**: **Loud** (Telegram's usual alerts, the default), **Passive** (shade only: no status-bar icon, lock screen, sound, vibration, popup or watch) or **Muted** (Telegram's own mute, on every device). Set it on the chat's Notifications screen or with the header bell, which replaces the title's mute icon: tap to cycle, long-press to pick. Not on forum topics.
@@ -278,6 +282,10 @@ Selected scheduled messages show pick numbers, which *Send Now* follows; *Resche
 <img height="260" alt="Send on event trigger editor with By message type and Or by text collapsible sections" src="docs/images/features/trigger-editor.png" />
 <img height="260" alt="Message Triggers list showing armed triggers with their message-type and text conditions" src="docs/images/features/message-triggers-list.png" />
 <img height="260" alt="the Presets card listing one saved preset by name with a summary of its conditions, above a Save current as preset row" src="docs/images/features/trigger-presets-card.png" />
+
+### Cancel on reply <!-- #follow-up -->
+
+Schedule a message with *Cancel on reply* on, and it is not sent if they answer first. You can limit it to message types or text; in groups, anyone's message counts. A cancelled message stays in Scheduled Messages, faded and moved about a year ahead, and a banner in the chat leads to it until you reschedule or delete it. If your phone is offline, the message is still sent.
 
 ### Upcoming scheduled message banner <!-- #scheduled-message-banner -->
 
@@ -539,6 +547,10 @@ Another bulletin that appears while the Stash bar or the scheduling countdown is
 ### Pinned settings <!-- #pinned-settings -->
 
 Long-press most settings in N-Settings and choose *Pin to Settings* to put a shortcut to one on the main Settings screen, under N-Settings. Tap it to jump to the setting, long-press to unpin; tap the *Pinned settings* header to fold the list. Up to eight pins, and nothing shows until you pin one.
+
+### Search all N-Settings <!-- #settings-search -->
+
+The search on the Settings tab and the one inside N-Settings find the settings of every N-Settings screen, including switches in folded groups. Tap a result to go to that setting; a folded group opens by itself. Capital letters don't matter. Switches inside popup menus aren't listed, but the menus themselves are. Always on.
 
 ### News tab <!-- #news-tab -->
 
