@@ -771,7 +771,7 @@
     <string name="FollowUpAny">Any</string>
     <string name="FollowUpAnyReply">any reply</string>
     <string name="FollowUpArmed">Cancelled if they reply first, otherwise sent at the scheduled time</string>
-    <string name="FollowUpInfo">Leave everything empty and any reply cancels it. Reactions, calls and automatic replies don\'t count. A cancelled message stays in Message Triggers, where you can copy it or schedule it again. If your phone doesn\'t see the reply in time, the message is still sent.</string>
+    <string name="FollowUpInfo">Leave everything empty and any reply cancels it. Reactions, calls and automatic replies don\'t count. A cancelled message stays in Scheduled Messages, moved a year ahead, until you reschedule or delete it. If your phone doesn\'t see the reply in time, the message is still sent.</string>
     <string name="FollowUpInfoGroup">In groups, only replies to you and mentions count.</string>
     <string name="FollowUpMatchInfo">A message type or any one pattern is enough.</string>
     <string name="FollowUpCancelOn">Cancel on: %1$s</string>
@@ -781,10 +781,8 @@
     <string name="FollowUpCancelFailedNotification">They replied, but the scheduled message couldn\'t be cancelled. Check the chat.</string>
     <string name="FollowUpCancelledSection">Cancelled by a reply</string>
     <string name="FollowUpCancelledAt">Cancelled %1$s · %2$s</string>
-    <string name="FollowUpCancelledDetails">Was scheduled for %1$s. Cancel on: %2$s</string>
-    <string name="FollowUpCancelledClear">Remove all cancelled messages from this list?</string>
-    <string name="FollowUpShowReply">Show the reply</string>
-    <string name="FollowUpScheduleAgain">Schedule again</string>
+    <string name="FollowUpCancelledBubble">Cancelled by a reply · was %1$s</string>
+    <string name="FollowUpCancelledDay">Cancelled by a reply. Still sends on %1$s unless you delete it</string>
     <string name="FollowUpNeedsTime">Cancel on reply needs a set time, so it\'s off for this message.</string>
     <string name="FollowUpNoRepeat">Cancel on reply doesn\'t work with repeating messages, so it\'s off for this message.</string>
     <string name="EventScheduleBackgroundChannel">Background triggers</string>
@@ -1089,6 +1087,8 @@
     <string name="SendInMorningChip">%1$s for %2$s · Send at %3$s</string>
     <string name="ScheduledBannerCount_one">%1$d message within 5 min · next in %2$s</string>
     <string name="ScheduledBannerCount_other">%1$d messages within 5 min · next in %2$s</string>
+    <string name="ScheduledBannerCancelled_one">%1$d message cancelled by a reply</string>
+    <string name="ScheduledBannerCancelled_other">%1$d messages cancelled by a reply</string>
     <string name="ScheduledBannerAccessibility">%1$s. Open Scheduled Messages</string>
     <string name="ScheduleCountdownOne">Scheduled. Sends in %1$s</string>
     <string name="ScheduleCountdownFirst">Scheduled. The first sends in %1$s</string>

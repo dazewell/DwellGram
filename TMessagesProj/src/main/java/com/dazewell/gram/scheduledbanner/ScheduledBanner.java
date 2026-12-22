@@ -11,6 +11,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.dazewell.gram.eventschedule.EventScheduleCancelled;
 import com.dazewell.gram.ghosthold.GhostHoldController;
 
 import org.telegram.SQLite.SQLiteCursor;
@@ -28,6 +29,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.ChatActivityTopPanelLayout;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Locale;
 
 /** One open chat owns the row, its callbacks and its storage-query generation. */
@@ -42,6 +44,8 @@ public final class ScheduledBanner {
     private final ImageView icon;
     private final TextView text;
     private final ArrayList<Integer> dates = new ArrayList<>();
+    /** messages a reply cancelled; they keep the row up until each is rescheduled or deleted */
+    private int cancelled;
     private boolean resumed;
     private int generation;
     private int iconColor;
@@ -151,6 +155,7 @@ public final class ScheduledBanner {
     private void clear() {
         cancelWork();
         dates.clear();
+        cancelled = 0;
         panel.setViewVisible(row, false, false);
     }
 
@@ -175,6 +180,8 @@ public final class ScheduledBanner {
         currentQuery.runnable = () -> {
             if (currentQuery.cancelled || !enabled()) return;
             ArrayList<Integer> found = new ArrayList<>();
+            int foundCancelled = 0;
+            HashSet<Long> cancelledAlbums = new HashSet<>();
             SQLiteCursor cursor = null;
             try {
                 cursor = storage.getDatabase().queryFinalized(String.format(Locale.US,
@@ -193,6 +200,10 @@ public final class ScheduledBanner {
                     message.dialog_id = dialogId;
                     // This is the same predicate the scheduled list uses in ForumUtilities.
                     if (queryTopicId != 0 && MessageObject.getTopicId(account, message, true) != queryTopicId) continue;
+                    if (EventScheduleCancelled.isCancelled(account, dialogId, message.id, date)) {
+                        if (message.grouped_id == 0 || cancelledAlbums.add(message.grouped_id)) foundCancelled++;
+                        continue;
+                    }
                     found.add(date);
                 }
             } catch (Exception e) {
@@ -200,6 +211,7 @@ public final class ScheduledBanner {
             } finally {
                 if (cursor != null) cursor.dispose();
             }
+            final int cancelledCount = foundCancelled;
             AndroidUtilities.runOnUIThread(() -> {
                 if (!resumed || queryGeneration != generation || currentQuery.cancelled) return;
                 if (!enabled()) {
@@ -209,6 +221,7 @@ public final class ScheduledBanner {
                 query = null;
                 dates.clear();
                 dates.addAll(found);
+                cancelled = cancelledCount;
                 render();
             });
         };
@@ -225,12 +238,12 @@ public final class ScheduledBanner {
         long now = ConnectionsManager.getInstance(account).getCurrentTimeMillis();
         while (!dates.isEmpty() && dates.get(0) * 1000L <= now) dates.remove(0);
         if (dates.isEmpty()) {
-            panel.setViewVisible(row, false);
+            show(null);
             return;
         }
         long remaining = dates.get(0) * 1000L - now;
         if (remaining > 300000) {
-            panel.setViewVisible(row, false);
+            show(null);
             AndroidUtilities.runOnUIThread(tick, remaining - 300000);
             return;
         }
@@ -257,10 +270,24 @@ public final class ScheduledBanner {
             if (minutes == 1) delay = 1;
         }
         delay = Math.min(delay, nextEntryDelay);
-        String label = LocaleController.formatPluralString("ScheduledBannerCount", count, next);
+        show(LocaleController.formatPluralString("ScheduledBannerCount", count, next));
+        AndroidUtilities.runOnUIThread(tick, Math.max(1, delay));
+    }
+
+    /** @param upcoming the countdown, null when nothing is close */
+    private void show(String upcoming) {
+        String label = upcoming;
+        if (cancelled > 0) {
+            // first, or the end of a narrow row would cut it off
+            label = LocaleController.formatPluralString("ScheduledBannerCancelled", cancelled);
+            if (upcoming != null) label += " \u00b7 " + upcoming;
+        }
+        if (label == null) {
+            panel.setViewVisible(row, false);
+            return;
+        }
         text.setText(label);
         row.setContentDescription(LocaleController.formatString(R.string.ScheduledBannerAccessibility, label));
         panel.setViewVisible(row, true);
-        AndroidUtilities.runOnUIThread(tick, Math.max(1, delay));
     }
 }

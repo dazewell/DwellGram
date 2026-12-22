@@ -70,7 +70,7 @@ public final class EventScheduleBackground {
         apply();
     }
 
-    /** Main thread. A follow-up's delete is due in this long. */
+    /** Main thread. A follow-up's message is to be moved in this long. */
     static void awakeForCancel(long waitMs) {
         cancelUntilMs = Math.max(cancelUntilMs, SystemClock.elapsedRealtime() + waitMs + SEND_MARGIN_MS);
         apply();

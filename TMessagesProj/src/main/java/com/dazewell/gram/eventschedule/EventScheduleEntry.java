@@ -82,17 +82,18 @@ public final class EventScheduleEntry {
     public boolean regex;
     public int delaySeconds;
     public int fallbackDate;
-    // "Cancel on reply": a match deletes the message instead of sending it (EventScheduleFollowUp),
+    // "Cancel on reply": a match moves the message far ahead instead of sending it (EventScheduleFollowUp),
     // and no conditions at all means any reply.
     public boolean cancel;
     // Server time a follow-up was armed; an older message is not an answer to it.
     public int since;
     // Process-local: the fallbackDate whose last check has started.
     public int checkedFor;
-    // Process-local: the reply that is cancelling this message.
-    public int replyId;
-    // Process-local: the delete request in flight, 0 for none.
-    public int deleteRequest;
+    // Process-local: the far date a reply is moving this message to, 0 for none. Kept across retries, or an album
+    // could end up split.
+    public int movingTo;
+    // Process-local: the requests in flight for that.
+    public final ArrayList<Integer> moveRequests = new ArrayList<>();
     public long createdAt;
     // Correlation metadata: first non-zero grouped_id bound to this arm, and the arm bind window.
     public long bindGroupedId;

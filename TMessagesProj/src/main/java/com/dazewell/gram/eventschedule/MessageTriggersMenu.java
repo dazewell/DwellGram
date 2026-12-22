@@ -30,7 +30,7 @@ public final class MessageTriggersMenu {
         int account = fragment.getCurrentAccount();
         EventScheduleController.ensureWarm(account);
         // messages a reply cancelled are listed there too
-        boolean hasLiveArm = EventScheduleCancelled.hasAny(account);
+        boolean hasLiveArm = !EventScheduleCancelled.all(account).isEmpty();
         for (EventScheduleEntry entry : EventScheduleStore.forAccount(account)) {
             if (MessageTriggersActivity.isLiveArm(entry)) {
                 hasLiveArm = true;

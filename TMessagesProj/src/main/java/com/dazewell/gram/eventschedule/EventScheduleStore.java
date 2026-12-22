@@ -142,6 +142,8 @@ public final class EventScheduleStore {
         entry.delaySeconds = Math.min(entry.delaySeconds, EventScheduleEntry.MAX_DELAY_SECONDS);
         HashMap<String, EventScheduleEntry> m = cache(account);
         m.put(entry.key(), entry);
+        // armed again, even if at the same far date
+        EventScheduleCancelled.forget(account, entry.dialogId, entry.serverIds);
         try {
             String json = entry.toJson();
             if (json != null) {
@@ -701,6 +703,7 @@ public final class EventScheduleStore {
      * firing). MessagesController, UI thread.
      */
     public static synchronized void purgeIds(int account, long dialogId, ArrayList<Integer> ids) {
+        EventScheduleCancelled.forget(account, dialogId, ids);
         boolean changed = false;
         for (EventScheduleEntry e : new ArrayList<>(cache(account).values())) {
             if (e.dialogId != dialogId) continue;

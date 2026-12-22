@@ -42,9 +42,7 @@ import org.telegram.ui.Cells.GraySectionCell;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.UserCell;
 import org.telegram.ui.ChatActivity;
-import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.BulletinFactory;
-import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.NumberTextView;
 import org.telegram.ui.Components.RecyclerListView;
@@ -65,6 +63,8 @@ import java.util.Set;
  * chat; long-press starts a selection whose only action is removal. Its whole reason to
  * exist: after arming several messages on one trigger, this is the one place that tells the truth
  * about whether they are actually armed, without the user having to wait and see if they fire.
+ *
+ * <p>Below them, faded, are the messages a reply cancelled ({@link EventScheduleCancelled}).
  *
  * <p>Deliberately flat, not the two-level {@code BookmarkManagerActivity} drill-down shape: a
  * collapsed count is exactly the kind of confident-looking summary that this page exists to
@@ -103,7 +103,7 @@ public class MessageTriggersActivity extends BaseFragment {
     private record CancelledHeaderItem() implements ListItem {
     }
 
-    private record CancelledItem(TLObject peer, CharSequence brief, CharSequence status, EventScheduleCancelled.Item item, boolean divider) implements ListItem {
+    private record CancelledItem(TLObject peer, CharSequence brief, CharSequence status, EventScheduleCancelled.Mark mark, boolean divider) implements ListItem {
     }
 
     /** Trust statement, appended once below the list when it is non-empty -- see applyRows(). */
@@ -165,13 +165,13 @@ public class MessageTriggersActivity extends BaseFragment {
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        adapter = new ListAdapter(context, items, selectedKeys, this::confirmClearCancelled);
+        adapter = new ListAdapter(context, items, selectedKeys);
         listView.setAdapter(adapter);
 
         listView.setOnItemClickListener((view, position) -> {
             if (position >= 0 && position < items.size() && items.get(position) instanceof CancelledItem cancelled) {
                 if (!actionBar.isActionModeShowed()) {
-                    showCancelledOptions(view, cancelled);
+                    openScheduled(cancelled.mark().dialogId, cancelled.mark().messageId);
                 }
                 return;
             }
@@ -544,9 +544,9 @@ public class MessageTriggersActivity extends BaseFragment {
             // pre-hop snapshot as the peers above -- see loadPreviews() for why the join key at
             // apply time still has to be recomputed per entry rather than reused from here.
             LinkedHashMap<Long, ArrayList<Integer>> previewIdsByDialog = new LinkedHashMap<>();
-            ArrayList<EventScheduleCancelled.Item> cancelled = EventScheduleCancelled.list(account);
-            for (EventScheduleCancelled.Item item : cancelled) {
-                collectPeerToLoad(messagesController, item.entry.dialogId, usersToLoad, chatsToLoad, seenUsers, seenChats);
+            for (EventScheduleCancelled.Mark mark : EventScheduleCancelled.all(account)) {
+                collectPeerToLoad(messagesController, mark.dialogId, usersToLoad, chatsToLoad, seenUsers, seenChats);
+                previewIdsByDialog.computeIfAbsent(mark.dialogId, d -> new ArrayList<>()).add(mark.messageId);
             }
             for (EventScheduleEntry entry : snapshotForPeers) {
                 collectPeerToLoad(messagesController, entry.dialogId, usersToLoad, chatsToLoad, seenUsers, seenChats);
@@ -569,9 +569,6 @@ public class MessageTriggersActivity extends BaseFragment {
                 // NagramX: batches into the same storage-queue runnable as the peer reads above,
                 // rather than adding a second hop -- see loadPreviews() doc for the query itself.
                 LinkedHashMap<PreviewKey, CharSequence> previews = loadPreviews(account, previewIdsByDialog);
-                for (EventScheduleCancelled.Item item : cancelled) {
-                    EventScheduleCancelled.loadMessages(account, item);
-                }
                 AndroidUtilities.runOnUIThread(() -> {
                     if (requestId != loadRequestId) {
                         return;
@@ -586,7 +583,7 @@ public class MessageTriggersActivity extends BaseFragment {
                             live.add(entry);
                         }
                     }
-                    applyRows(messagesController, live, previews, cancelled);
+                    applyRows(messagesController, live, previews);
                 });
             });
         });
@@ -677,7 +674,8 @@ public class MessageTriggersActivity extends BaseFragment {
                 // redesign: two captioned videos in one chat must stay distinguishable by their
                 // caption text, not collapse to the same generic label. A caption-less voice/round
                 // video/album still falls back to messageText's localized type label.
-                result.put(new PreviewKey(message.dialog_id, message.id), briefOf(messageObject));
+                CharSequence brief = !TextUtils.isEmpty(messageObject.caption) ? messageObject.caption : messageObject.messageText;
+                result.put(new PreviewKey(message.dialog_id, message.id), AndroidUtilities.replaceNewLines(brief));
             }
         } catch (Throwable t) {
             FileLog.e(t);
@@ -687,10 +685,6 @@ public class MessageTriggersActivity extends BaseFragment {
             }
         }
         return result;
-    }
-
-    private static CharSequence briefOf(MessageObject message) {
-        return AndroidUtilities.replaceNewLines(!TextUtils.isEmpty(message.caption) ? message.caption : message.messageText);
     }
 
     private TLObject resolvePeer(MessagesController messagesController, long dialogId) {
@@ -726,7 +720,7 @@ public class MessageTriggersActivity extends BaseFragment {
     private record GroupKey(long dialogId, String triggerKey) {
     }
 
-    private void applyRows(MessagesController messagesController, ArrayList<EventScheduleEntry> live, LinkedHashMap<PreviewKey, CharSequence> previews, ArrayList<EventScheduleCancelled.Item> cancelled) {
+    private void applyRows(MessagesController messagesController, ArrayList<EventScheduleEntry> live, LinkedHashMap<PreviewKey, CharSequence> previews) {
         LinkedHashMap<GroupKey, ArrayList<EventScheduleEntry>> groups = new LinkedHashMap<>();
         for (EventScheduleEntry entry : live) {
             GroupKey key = new GroupKey(entry.dialogId, entry.triggerKey());
@@ -768,7 +762,7 @@ public class MessageTriggersActivity extends BaseFragment {
         if (!items.isEmpty()) {
             items.add(new FooterItem());
         }
-        addCancelledRows(messagesController, cancelled);
+        addCancelledRows(messagesController, previews);
         // A selected trigger that fired or was removed elsewhere since the last load is gone from
         // the rows, so it leaves the selection too -- Delete must never count a row you can't see.
         HashSet<String> liveKeys = new HashSet<>();
@@ -782,92 +776,23 @@ public class MessageTriggersActivity extends BaseFragment {
         updateEmptyView();
     }
 
-    private void addCancelledRows(MessagesController messagesController, ArrayList<EventScheduleCancelled.Item> cancelled) {
-        if (cancelled.isEmpty()) {
+    /** Messages a reply cancelled, latest first; a tap opens them in the chat, where they can be copied, rescheduled or deleted. */
+    private void addCancelledRows(MessagesController messagesController, LinkedHashMap<PreviewKey, CharSequence> previews) {
+        ArrayList<EventScheduleCancelled.Mark> marks = EventScheduleCancelled.all(getCurrentAccount());
+        // one deleted from another device while this one was offline has no message any more
+        marks.removeIf(mark -> !previews.containsKey(new PreviewKey(mark.dialogId, mark.messageId)));
+        if (marks.isEmpty()) {
             return;
         }
+        marks.sort((a, b) -> Integer.compare(b.at, a.at));
         items.add(new CancelledHeaderItem());
-        for (int i = 0; i < cancelled.size(); i++) {
-            EventScheduleCancelled.Item item = cancelled.get(i);
-            TLObject peer = resolvePeer(messagesController, item.entry.dialogId);
-            CharSequence brief = item.messages.isEmpty()
-                    ? LocaleController.getString(R.string.MessageTriggersUnavailable) : briefOf(item.messages.get(0));
+        for (int i = 0; i < marks.size(); i++) {
+            EventScheduleCancelled.Mark mark = marks.get(i);
+            TLObject peer = resolvePeer(messagesController, mark.dialogId);
             CharSequence status = LocaleController.formatString(R.string.FollowUpCancelledAt,
-                    LocaleController.formatDateTime(item.at, true), resolveTitle(peer));
-            items.add(new CancelledItem(peer, brief, status, item, i < cancelled.size() - 1));
+                    LocaleController.formatDateTime(mark.at, true), resolveTitle(peer));
+            items.add(new CancelledItem(peer, previews.get(new PreviewKey(mark.dialogId, mark.messageId)), status, mark, i < marks.size() - 1));
         }
-    }
-
-    private void showCancelledOptions(View view, CancelledItem row) {
-        EventScheduleCancelled.Item item = row.item();
-        CharSequence text = item.text();
-        ItemOptions.makeOptions(this, view)
-                .addText(LocaleController.formatString(R.string.FollowUpCancelledDetails,
-                        LocaleController.formatDateTime(item.entry.fallbackDate, true), item.entry.summary(false)), 13, AndroidUtilities.dp(240))
-                .addGap()
-                .addIf(item.replyId > 0, R.drawable.msg_message, LocaleController.getString(R.string.FollowUpShowReply), () -> openReply(item))
-                .addIf(!TextUtils.isEmpty(text), R.drawable.msg_copy, LocaleController.getString(R.string.Copy), () -> {
-                    if (AndroidUtilities.addToClipboard(text)) {
-                        BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.TextCopied)).show();
-                    }
-                })
-                .addIf(EventScheduleCancelled.canSchedule(item), R.drawable.msg_calendar2, LocaleController.getString(R.string.FollowUpScheduleAgain), () -> scheduleAgain(item))
-                .add(R.drawable.msg_delete, LocaleController.getString(R.string.Delete), true, () -> {
-                    EventScheduleCancelled.remove(getCurrentAccount(), item.key);
-                    reloadData();
-                })
-                .show();
-    }
-
-    private void openReply(EventScheduleCancelled.Item item) {
-        Bundle args = new Bundle();
-        long dialogId = item.entry.dialogId;
-        if (DialogObject.isChatDialog(dialogId)) {
-            args.putLong("chat_id", -dialogId);
-        } else {
-            args.putLong("user_id", dialogId);
-        }
-        args.putInt("message_id", item.replyId);
-        presentFragment(new ChatActivity(args));
-    }
-
-    /** The usual schedule sheet, so a new trigger can be set on it as well. */
-    private void scheduleAgain(EventScheduleCancelled.Item item) {
-        if (getParentActivity() == null) {
-            return;
-        }
-        final int account = getCurrentAccount();
-        final int generation = EventScheduleStore.currentGeneration(account);
-        final long dialogId = item.entry.dialogId;
-        AlertsCreator.createScheduleDatePickerDialog(getParentActivity(), dialogId, (notify, date, repeatPeriod) ->
-                AlertsCreator.ensurePaidMessageConfirmation(account, dialogId, item.messages.size(), payStars -> {
-                    if (EventScheduleStore.currentGeneration(account) != generation) {
-                        return;
-                    }
-                    EventScheduleCancelled.schedule(account, item, notify, date, repeatPeriod, payStars);
-                    EventScheduleCancelled.remove(account, item.key);
-                    openScheduled(dialogId, 0);
-                }));
-    }
-
-    private void confirmClearCancelled() {
-        if (getParentActivity() == null || actionBar.isActionModeShowed()) {
-            return;
-        }
-        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-        builder.setTitle(LocaleController.getString(R.string.FollowUpCancelledSection));
-        builder.setMessage(LocaleController.getString(R.string.FollowUpCancelledClear));
-        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-        builder.setPositiveButton(LocaleController.getString(R.string.Clear), (dialog, which) -> {
-            // only what is on screen: one cancelled a moment ago has not been seen yet
-            for (ListItem listItem : items) {
-                if (listItem instanceof CancelledItem row) {
-                    EventScheduleCancelled.remove(getCurrentAccount(), row.item().key);
-                }
-            }
-            reloadData();
-        });
-        showDialog(builder.create());
     }
 
     /** (dialogId, messageId) -- message ids collide across dialogs, so messageId alone can't key this. */
@@ -981,13 +906,11 @@ public class MessageTriggersActivity extends BaseFragment {
         private final Context context;
         private final ArrayList<ListItem> items;
         private final Set<String> selectedKeys;
-        private final Runnable onClearCancelled;
 
-        ListAdapter(Context context, ArrayList<ListItem> items, Set<String> selectedKeys, Runnable onClearCancelled) {
+        ListAdapter(Context context, ArrayList<ListItem> items, Set<String> selectedKeys) {
             this.context = context;
             this.items = items;
             this.selectedKeys = selectedKeys;
-            this.onClearCancelled = onClearCancelled;
         }
 
         @Override
@@ -1021,8 +944,7 @@ public class MessageTriggersActivity extends BaseFragment {
                 return new RecyclerListView.Holder(cell);
             } else if (viewType == VIEW_TYPE_CANCELLED_HEADER) {
                 GraySectionCell cell = new GraySectionCell(context);
-                cell.setText(LocaleController.getString(R.string.FollowUpCancelledSection),
-                        LocaleController.getString(R.string.Clear), v -> onClearCancelled.run());
+                cell.setText(LocaleController.getString(R.string.FollowUpCancelledSection));
                 return new RecyclerListView.Holder(cell);
             } else if (viewType == VIEW_TYPE_CANCELLED) {
                 UserCell cell = new UserCellNoBadge(context, 8, 0, false);
