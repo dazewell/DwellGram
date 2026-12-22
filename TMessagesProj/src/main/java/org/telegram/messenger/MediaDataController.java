@@ -3760,6 +3760,7 @@ public class MediaDataController extends BaseController {
                 i--;
             }
         }
+        transcriptMatches.remove(id);
     }
 
     public boolean processDeletedMessage(int id, long[] topic_id) {
@@ -3845,11 +3846,15 @@ public class MediaDataController extends BaseController {
         searchResultMessages.clear();
         searchServerResultMessages.clear();
         searchLocalResultMessages.clear();
+        transcriptMatches.clear();
     }
 
     public boolean isMessageFound(int messageId, boolean mergeDialog) {
-        return searchServerResultMessagesMap[mergeDialog ? 1 : 0].indexOfKey(messageId) >= 0;
+        return searchServerResultMessagesMap[mergeDialog ? 1 : 0].indexOfKey(messageId) >= 0 || transcriptMatches.contains(messageId, mergeDialog, lastMergeDialogId);
     }
+
+    // NagramX: the server can't search transcripts, so voice and round messages matched by them are added here.
+    private final com.dazewell.gram.search.TranscriptMatches transcriptMatches = new com.dazewell.gram.search.TranscriptMatches(currentAccount);
 
     // NagramX: each account owns its search bounds and invalidates queued callbacks on close.
     private final com.dazewell.gram.search.DmSearchPager dmSearchPager = new com.dazewell.gram.search.DmSearchPager(currentAccount);
@@ -3975,9 +3980,9 @@ public class MediaDataController extends BaseController {
     public int getSearchCount() {
         if (dmSearchPager.active()) return dmSearchPager.matches().size();
         if (searchServerResultMessages.isEmpty()) {
-            return Math.max(Math.max(messagesSearchCount[0] + messagesSearchCount[1], messagesLocalSearchCount), searchServerResultMessages.size());
+            return Math.max(Math.max(messagesSearchCount[0] + messagesSearchCount[1], messagesLocalSearchCount), searchServerResultMessages.size()) + transcriptMatches.count();
         }
-        return Math.max(messagesSearchCount[0] + messagesSearchCount[1], searchServerResultMessages.size());
+        return Math.max(messagesSearchCount[0] + messagesSearchCount[1], searchServerResultMessages.size()) + transcriptMatches.count();
     }
 
     public void setSearchedPosition(int index) {
@@ -4082,6 +4087,8 @@ public class MediaDataController extends BaseController {
             searchLocalResultMessages.clear();
             searchServerResultMessagesMap[0].clear();
             searchServerResultMessagesMap[1].clear();
+            // NagramX: a saved tag search shows its results as the chat itself, where a transcript row can't stand in.
+            transcriptMatches.startChat(reaction == null ? query : null, dialogId, mergeDialogId, replyMessageId, user != null ? user.id : chat != null ? -chat.id : 0, dmSearch.criteria.minDate, dmSearch.criteria.maxDate, filter);
             getNotificationCenter().postNotificationName(NotificationCenter.chatSearchResultsLoading, guid);
         }
         // NagramX: only a new request supersedes same-owner asynchronous search work.
@@ -4262,7 +4269,7 @@ public class MediaDataController extends BaseController {
                         getMessagesStorage().putUsersAndChats(res.users, res.chats, true, true);
                         getMessagesController().putUsers(res.users, false);
                         getMessagesController().putChats(res.chats, false);
-                        Runnable done = () -> {
+                        Runnable done = transcriptMatches.gate(() -> {
                             // NagramX: reply loading can finish after another search has taken ownership.
                             if (currentReqId != lastReqId || !dmSearchSession.isCurrent(dmSearch)) {
                                 return;
@@ -4286,7 +4293,9 @@ public class MediaDataController extends BaseController {
                             updateSearchResults();
                             messagesSearchEndReached[queryWithDialogFinal == dialogId ? 0 : 1] = res.messages.size() < req.limit;
                             messagesSearchCount[queryWithDialogFinal == dialogId ? 0 : 1] = res instanceof TLRPC.TL_messages_messagesSlice || res instanceof TLRPC.TL_messages_channelMessages ? res.count : res.messages.size();
-                            if (searchServerResultMessages.isEmpty()) {
+                            // NagramX: after the end flags above, which decide how far the transcript matches may go.
+                            added |= transcriptMatches.mergeIntoChat(searchResultMessages, searchServerResultMessagesMap[0], searchServerResultMessagesMap[1], mergeDialogId, messagesSearchEndReached[0], messagesSearchEndReached[1]);
+                            if (searchServerResultMessages.isEmpty() && !transcriptMatches.hasShown()) {
                                 getNotificationCenter().postNotificationName(NotificationCenter.chatSearchResultsAvailable, guid, 0, getMask(), (long) 0, 0, 0, jumpToMessage);
                             } else {
                                 if (added) {
@@ -4302,7 +4311,7 @@ public class MediaDataController extends BaseController {
                             if (queryWithDialogFinal == dialogId && messagesSearchEndReached[0] && mergeDialogId != 0 && !messagesSearchEndReached[1]) {
                                 searchMessagesInChat(lastSearchQuery, dialogId, mergeDialogId, guid, 0, replyMessageId, true, user, chat, jumpToMessage, lastReaction, lastSearchFilter);
                             }
-                        };
+                        });
                         if (isSaved) {
                             loadReplyMessagesForMessages(messageObjects, dialogId, 0, lastReplyMessageId, done, guid, null);
                         } else {
@@ -4317,6 +4326,7 @@ public class MediaDataController extends BaseController {
     public void portSavedSearchResults(int guid, ReactionsLayoutInBubble.VisibleReaction reaction, String query, ArrayList<MessageObject> local, ArrayList<MessageObject> loaded, int num, int count, boolean reached) {
         lastReaction = reaction;
         lastSearchQuery = query;
+        transcriptMatches.clear();
         messagesSearchEndReached[0] = reached;
         messagesSearchEndReached[1] = true;
         searchServerResultMessages.clear();

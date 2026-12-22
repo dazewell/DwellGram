@@ -38,9 +38,9 @@ import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
-import org.telegram.ui.Components.SeekBarView;
 
 import com.dazewell.gram.ui.CollapsibleFrame;
+import com.dazewell.gram.ui.DelaySliderView;
 import com.dazewell.gram.ui.DisclosureHeaderCell;
 
 import java.util.ArrayList;
@@ -351,7 +351,7 @@ public final class EventScheduleHelper {
         boolean regex;
         // Always kept within [0, MAX_DELAY_SECONDS] -- clamped at seed time below, and enforced again by
         // EventScheduleStore.persist regardless of what this ends up carrying. Not necessarily a member of
-        // delayValues, though (see delayValue's label comment in openSheet()).
+        // the slider's steps, though.
         int delay;
         String pendingEntryKey;
 
@@ -988,8 +988,8 @@ public final class EventScheduleHelper {
             final Runnable[] updatePresetsHeader = new Runnable[]{() -> {}};
             final Runnable[] syncPresetsVisibility = new Runnable[]{() -> {}};
             final Runnable[] rebuildPresetsList = new Runnable[]{() -> {}};
-            // Real bodies assigned after the delay slider is built (I-5): both need stagedDelay/delayIndex/
-            // delaySeekBar/delayValue, which are declared later in this method.
+            // Real bodies assigned after the delay slider is built (I-5): both need delaySlider,
+            // which is declared later in this method.
             final PresetApplier[] applyPresetHolder = new PresetApplier[]{preset -> {}};
             final Runnable[] savePresetActionHolder = new Runnable[]{() -> {}};
 
@@ -1328,90 +1328,13 @@ public final class EventScheduleHelper {
             updateTypeHeader[0].run();
             updateTextHeader[0].run();
 
-            final int[] delayValues = {0, 2, 5, 10, 15, 20, 25, 30, 60, EventScheduleEntry.MAX_DELAY_SECONDS};
-            int startIndex = 0;
-            for (int i = 0; i < delayValues.length; i++) {
-                if (delayValues[i] <= delay) startIndex = i;
-            }
-            // NagramX: delayIndex tracks the slider's current visual step (for the snap-to-step call on
-            // release); stagedDelay is the value Done will actually commit. It starts equal to the raw
-            // seed `delay` -- not delayValues[startIndex] -- so an untouched Done reuses the exact seed
-            // (which need not be a stop; see the label comment below) and only a real onSeekBarDrag
-            // callback overwrites it with a snapped stop. Neither is written back to the Row's `delay`
-            // field until Done (see the Done handler): Cancel must discard a mid-drag selection, and this
-            // sheet has no other way to leave the delay unmodified than simply never writing it.
-            final int[] delayIndex = {startIndex};
-            final int[] stagedDelay = {delay};
-
-            LinearLayout delayLayout = new LinearLayout(context);
-            delayLayout.setOrientation(LinearLayout.VERTICAL);
-
-            LinearLayout delayHeader = new LinearLayout(context);
-            delayHeader.setOrientation(LinearLayout.HORIZONTAL);
-            delayHeader.setGravity(Gravity.CENTER_VERTICAL);
-            delayLayout.addView(delayHeader, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 21, 8, 21, 0));
-
-            TextView delayTitle = new TextView(context);
-            delayTitle.setText(getString(R.string.EventScheduleDelayTitle));
-            delayTitle.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-            delayTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-            delayTitle.setGravity(Gravity.CENTER_VERTICAL);
-            delayTitle.setSingleLine(true);
-            delayTitle.setEllipsize(TextUtils.TruncateAt.END);
-            delayHeader.addView(delayTitle, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-
-            final TextView delayValue = new TextView(context);
-            // NagramX: label the sheet-local staged value, not the floor-matched stop -- fromJson's
-            // Math.min clamp does not guarantee stop membership (a raw disk value like 7 stays 7, which
-            // isn't in delayValues), so a floor-matched label could disagree with what Done actually
-            // commits. Labeling stagedDelay directly keeps the two in lockstep by construction, both here
-            // at initial paint (stagedDelay starts equal to the raw seed) and after a real drag
-            // (stagedDelay is reassigned alongside this label in the delegate below).
-            delayValue.setText(formatDelayLabel(delay));
-            delayValue.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
-            delayValue.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            delayValue.setGravity(Gravity.CENTER_VERTICAL | (org.telegram.messenger.LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT));
-            delayHeader.addView(delayValue, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-
-            final SeekBarView delaySeekBar = new SeekBarView(context, null);
-            delaySeekBar.setReportChanges(true);
-            delaySeekBar.setSeparatorsCount(delayValues.length);
-            delaySeekBar.setDelegate(new SeekBarView.SeekBarViewDelegate() {
-                @Override
-                public void onSeekBarDrag(boolean stop, float progress) {
-                    int step = Math.round(progress * (delayValues.length - 1));
-                    delayIndex[0] = step;
-                    stagedDelay[0] = delayValues[step];
-                    delayValue.setText(formatDelayLabel(stagedDelay[0]));
-                    syncResetButton[0].run();
-                    if (stop) {
-                        delaySeekBar.setProgress(step / (float) (delayValues.length - 1), true);
-                    }
-                }
-
-                @Override
-                public CharSequence getContentDescription() {
-                    return delayTitle.getText() + ", " + delayValue.getText();
-                }
-
-                @Override
-                public int getStepsCount() {
-                    return delayValues.length - 1;
-                }
-            });
-            // NagramX: 38dp is the app-wide height for this widget (BrightnessControlCell:76,
-            // ThemePreviewActivity:2086, BlurSettingsBottomSheet:72,100,129) -- this sheet deliberately
-            // diverges to 48dp to clear the touch-target minimum; don't "fix" it back to 38.
-            delayLayout.addView(delaySeekBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 13, 0, 13, 0));
-            final float initialDelayProgress = startIndex / (float) (delayValues.length - 1);
-            org.telegram.messenger.AndroidUtilities.doOnLayout(delaySeekBar, () -> delaySeekBar.setProgress(initialDelayProgress));
-            FrameLayout delayCardContainer = new FrameLayout(context);
-            delayCardContainer.addView(delayLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            // Holds what Done will commit. Not written back to the Row's `delay` until then: Cancel must discard a drag.
+            final DelaySliderView delaySlider = new DelaySliderView(context, getString(R.string.EventScheduleDelayTitle), delay, () -> syncResetButton[0].run(), null);
             // a reply cancels at once
-            if (!cancel) builder.addCustomView(delayCardContainer);
+            if (!cancel) builder.addCustomView(delaySlider);
 
             // I-5: real bodies for the Presets section's apply/save actions, deferred to here because both
-            // need delaySeekBar/stagedDelay/delayIndex/delayValue, which only exist from this point on.
+            // need delaySlider, which only exists from this point on.
             // applyDraft replaces the draft fields only; preset apply also replaces section expand state,
             // Reset leaves it alone.
             final PresetApplier applyDraft = (preset) -> {
@@ -1468,17 +1391,8 @@ public final class EventScheduleHelper {
                     clearAllRowMessages(rows);
                 }
 
-                // I-6: floor-snap only the slider's visual position; stagedDelay (what Done will commit)
-                // is set to the exact preset value, never the floored stop -- collapsing this distinction
-                // would silently corrupt the delay the user saved.
-                int floorIndex = 0;
-                for (int i = 0; i < delayValues.length; i++) {
-                    if (delayValues[i] <= preset.delaySeconds) floorIndex = i;
-                }
-                delayIndex[0] = floorIndex;
-                stagedDelay[0] = cancel ? 0 : preset.delaySeconds;
-                delayValue.setText(formatDelayLabel(stagedDelay[0]));
-                delaySeekBar.setProgress(floorIndex / (float) (delayValues.length - 1), true);
+                // I-6: the exact preset value, never a snapped one, or the delay the user saved would be corrupted.
+                delaySlider.setSeconds(cancel ? 0 : preset.delaySeconds);
             };
             applyPresetHolder[0] = (preset) -> {
                 boolean animate = focusedField(rows) == null;
@@ -1502,7 +1416,7 @@ public final class EventScheduleHelper {
                         typeExpanded, textExpanded, syncGroupVisibility, updateTypeHeader, updateTextHeader, false);
                 if (extracted == null) return;
                 boolean savedRegex = regexCell.isChecked();
-                int savedDelay = stagedDelay[0];
+                int savedDelay = delaySlider.getSeconds();
 
                 EditTextBoldCursor nameField = new EditTextBoldCursor(context);
                 nameField.setBackground(null);
@@ -1657,7 +1571,7 @@ public final class EventScheduleHelper {
                     for (int i = 0; i < typeGroup.size(); i++) {
                         anyType |= typeGroup.get(i).isChecked();
                     }
-                    boolean configured = anyType || hasAnyPattern(rows) || regexCell.isChecked() || stagedDelay[0] != 0;
+                    boolean configured = anyType || hasAnyPattern(rows) || regexCell.isChecked() || delaySlider.getSeconds() != 0;
                     resetButton.setEnabled(configured);
                     resetButton.setAlpha(configured ? 1f : 0.5f);
                 };
@@ -1669,7 +1583,7 @@ public final class EventScheduleHelper {
                         typeExpanded, textExpanded, syncGroupVisibility, updateTypeHeader, updateTextHeader, cancel);
                 if (extracted == null) return kotlin.Unit.INSTANCE;
 
-                int newDelay = stagedDelay[0];
+                int newDelay = delaySlider.getSeconds();
                 enabled = true;
                 userTouchedTrigger = true;
                 types = extracted.types;
@@ -1841,16 +1755,6 @@ public final class EventScheduleHelper {
         private void refresh() {
             if (onChanged != null) onChanged.run();
         }
-    }
-
-    private static String formatDelayLabel(int seconds) {
-        if (seconds <= 0) {
-            return getString(R.string.EventScheduleNoDelay);
-        }
-        if (seconds < 60 || seconds % 60 != 0) {
-            return org.telegram.messenger.LocaleController.formatPluralString("Seconds", seconds);
-        }
-        return org.telegram.messenger.LocaleController.formatPluralString("Minutes", seconds / 60);
     }
 
     // I-2: EventScheduleEntry.summary(boolean) never references regex -- append the same suffix the

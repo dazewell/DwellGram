@@ -49,6 +49,7 @@ public final class EventScheduleBackground {
      * triggers whose time has passed, and retries a service start Android refused in the background.
      */
     public static void onTimerTick(int account) {
+        com.dazewell.gram.selfdestruct.SelfDestructController.onTimerTick(account); // the same clock, without a second hook upstream
         if (!EventScheduleStore.hasAny(account) && !BackgroundConnection.holds(account, BackgroundConnection.TRIGGERS)) return;
         long now = SystemClock.elapsedRealtime();
         if (lastTickMs[account] != 0 && now - lastTickMs[account] < TICK_MS) return;

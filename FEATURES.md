@@ -176,6 +176,8 @@ Arrange the button row under Chat settings → Composer Toolbar → Buttons, wit
 
 ### Numbered and bullet lists <!-- #composer-lists -->
 
+Start a line in the message field with `1.`, `*` or `-` and a space, and Enter begins the next item for you. Add or remove an item and the numbers below it update; press Enter on an empty item to end the list. Off by default; turn on *Numbered and bullet lists* under Chat settings → Composer Toolbar → Panel → Extensions.
+
 ### Attach button stays visible while typing <!-- #composer-attach-pinned -->
 
 The attach paperclip remains visible on the toolbar even when the field is full of text, rather than swapping into the header overflow menu.
@@ -287,7 +289,13 @@ Selected scheduled messages show pick numbers, which *Send Now* follows; *Resche
 
 Schedule a message with *Cancel on reply* on, and it is not sent if they answer first. You can limit it to message types or text; in groups, anyone's message counts. A cancelled message stays in Scheduled Messages, faded and moved about a year ahead, and a banner in the chat leads to it until you reschedule or delete it. If your phone is offline, the message is still sent.
 
+### Self-destruct on interaction <!-- #self-destruct -->
+
+*Self-destruct*, in the menu of your own message in private chats and groups, deletes it for everyone once someone reacts, replies directly to it, or a time runs out (off by default). It can wait up to 5 minutes after a reaction or reply, and replace the text, or a photo with a broken image, instead. Tap an armed message's line to change or disarm. Your phone must be connected.
+
 ### Upcoming scheduled message banner <!-- #scheduled-message-banner -->
+
+When scheduled messages in a chat are due within five minutes, a line at the top of the chat shows how many there are and when the next one sends. It also shows messages cancelled by a reply. Tap it to open Scheduled Messages at the message it is about. On by default; turn it off under N-Settings → Chat.
 
 ### Send in their morning <!-- #send-in-morning -->
 
@@ -399,6 +407,10 @@ A Spoiler button sits beside flash in the round video recorder, and in the Video
 
 Round video recordings warn you before they end. Configured via N-Settings → Chat → Camera → Video Messages, you get a light warning buzz 5 seconds before the cutoff, and a medium cutoff buzz when it actually lands.
 
+### Send a gallery video as a video message <!-- #gallery-round-video -->
+
+Select one video in the attachment gallery and choose *Send as video message* from ⋯, or hold Send in the gallery or full-screen viewer. Drag or pinch to frame the circle, trim up to 59 seconds and tap to pause. *Play Once* is available in the same chats as for recorded video messages.
+
 ### Video Messages settings <!-- #round-video-unify -->
 
 Chats and story replies use the same video message recorder. N-Settings → Chat → Camera → *Video Messages* groups camera, recording, vibration and quality settings. Turn on *Use Camera2* to choose the output resolution, camera resolution and bitrate. They default to 480p, High and 1.2 Mbps.
@@ -482,6 +494,10 @@ A fast, free voice-to-text option that runs Whisper on Groq. Audio uploads have 
 ### On-device transcription provider <!-- #on-device-transcription -->
 
 Transcribe voice and round video messages offline with Telegram's speech models, free and private. Pick On-device under Voice-to-Text Conversion › Provider, or from Retry with…. Without Premium, Auto uses it when no cloud key is set, and a cloud provider you pick always wins over it. Secret chats always transcribe on the device.
+
+### Search voice messages by what was said <!-- #transcript-search -->
+
+Searching in a chat or from the chat list also finds voice and round video messages by the words in their transcripts, with the matching part highlighted. It covers messages already transcribed on this phone; searching never starts a transcription. Secret chats, a search across all of a forum's topics, and Saved Messages tag searches aren't covered.
 
 ### Retry or switch a transcription provider <!-- #transcribe-retry -->
 

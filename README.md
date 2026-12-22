@@ -70,7 +70,9 @@ Latest versions are available through:
 
 ## Updates
 
-App updates come through GitHub Releases, with test builds available from GitHub Actions. In-app checks are intentionally unavailable because the old inherited metadata source is no longer maintained. Update Channel and manual checks therefore show Unavailable; on a fresh install, the remote Emoji Sets catalog stays empty and Fix Link Preview has no remote rules to apply.
+Stable versions come through GitHub Releases, and test builds through GitHub Actions. The app can also offer each new test build by itself: tap the version at the bottom of Settings and set *Update Channel* to Staging. It is off by default.
+
+A build you compile yourself has no update channel, so *Update Channel* shows Unavailable there, and on a fresh install the *Emoji Sets* catalog stays empty. In every build, *Fix Link Preview* has no remote rules to apply on a fresh install.
 
 ## Package names
 
