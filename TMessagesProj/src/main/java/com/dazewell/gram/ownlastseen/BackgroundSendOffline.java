@@ -30,7 +30,11 @@ public final class BackgroundSendOffline {
                 || request instanceof TLRPC.TL_messages_sendMedia
                 || request instanceof TLRPC.TL_messages_sendMultiMedia
                 // an #eventschedule trigger firing in the background
-                || request instanceof TLRPC.TL_messages_sendScheduledMessages)) {
+                || request instanceof TLRPC.TL_messages_sendScheduledMessages
+                // a #self-destruct message going off in the background; whether these mark us online isn't known
+                || request instanceof TLRPC.TL_messages_editMessage
+                || request instanceof TLRPC.TL_messages_deleteMessages
+                || request instanceof TLRPC.TL_channels_deleteMessages)) {
             return onComplete;
         }
         return (response, error) -> {

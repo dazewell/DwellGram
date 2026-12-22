@@ -57,9 +57,74 @@ public final class PrivacyProfileDurationSheet {
         return LocaleController.formatString(R.string.SlowmodeHours, (int) (ms / 3600000L));
     }
 
+    /** What the picked time is for. */
+    public interface Host {
+        /** Epoch millis of the time set now, or null. */
+        Long deadline();
+
+        /** Whether that one was picked on the Until tab. */
+        boolean untilMode();
+
+        /** The duration to open with when there is no deadline, or negative. */
+        long lastDurationMs();
+
+        String title();
+
+        String forButton(String duration);
+
+        String untilButton(String date);
+
+        /** Epoch millis for {@code until}, a duration otherwise. False keeps the sheet open with an error. */
+        boolean pick(boolean until, boolean preset, long millis);
+    }
+
     public static void show(BaseFragment fragment, PrivacyProfile profile, Runnable onActivated) {
+        show(fragment, new Host() {
+            @Override
+            public Long deadline() {
+                PrivacyProfile active = PrivacyProfilesController.getActiveProfile();
+                return active != null && active.id == profile.id ? PrivacyProfilesController.getActiveDeadline() : null;
+            }
+
+            @Override
+            public boolean untilMode() {
+                return PrivacyProfilesController.isActiveUntilMode();
+            }
+
+            @Override
+            public long lastDurationMs() {
+                return PrivacyProfilesController.getLastCustomDurationMillis(profile.id);
+            }
+
+            @Override
+            public String title() {
+                return getString(R.string.PrivacyProfileSetTimerTitle);
+            }
+
+            @Override
+            public String forButton(String duration) {
+                return LocaleController.formatString(R.string.PrivacyProfileActivateForButton, duration);
+            }
+
+            @Override
+            public String untilButton(String date) {
+                return LocaleController.formatString(R.string.PrivacyProfileActivateUntilButton, date);
+            }
+
+            @Override
+            public boolean pick(boolean until, boolean preset, long millis) {
+                PrivacyProfilesController.ActivationMode mode = until ? PrivacyProfilesController.ActivationMode.UNTIL
+                        : preset ? PrivacyProfilesController.ActivationMode.FOR : PrivacyProfilesController.ActivationMode.FOR_CUSTOM;
+                if (!PrivacyProfilesController.activate(profile.id, mode, millis)) return false;
+                if (onActivated != null) onActivated.run();
+                return true;
+            }
+        });
+    }
+
+    public static BottomSheet show(BaseFragment fragment, Host host) {
         Context context = fragment.getParentActivity();
-        if (context == null) return;
+        if (context == null) return null;
 
         final AlertsCreator.ScheduleDatePickerColors colors = new AlertsCreator.ScheduleDatePickerColors(fragment.getResourceProvider());
         final BottomSheet.Builder builder = new BottomSheet.Builder(context, false, fragment.getResourceProvider());
@@ -156,7 +221,7 @@ public final class PrivacyProfileDurationSheet {
         FrameLayout titleLayout = new FrameLayout(context);
         container.addView(titleLayout, LayoutHelper.createLinearRelatively(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.START | Gravity.TOP, 22, 0, 0, 4));
         TextView titleView = new TextView(context);
-        titleView.setText(getString(R.string.PrivacyProfileSetTimerTitle));
+        titleView.setText(host.title());
         titleView.setTextColor(colors.textColor);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         titleView.setTypeface(AndroidUtilities.bold());
@@ -226,13 +291,13 @@ public final class PrivacyProfileDurationSheet {
             boolean enabled;
             if (untilTab) {
                 enabled = true;
-                buttonTextView.setText(LocaleController.formatString(R.string.PrivacyProfileActivateUntilButton,
+                buttonTextView.setText(host.untilButton(
                         LocaleController.formatDateTime(untilDeadline(now, dayPicker, untilHour, untilMinute) / 1000, true)));
             } else {
                 long durationMs = hours.getValue() * 3600000L + minutes.getValue() * 60000L;
                 enabled = durationMs > 0;
                 buttonTextView.setText(enabled
-                        ? LocaleController.formatString(R.string.PrivacyProfileActivateForButton, formatDuration(hours.getValue(), minutes.getValue()))
+                        ? host.forButton(formatDuration(hours.getValue(), minutes.getValue()))
                         : getString(R.string.PrivacyProfileChooseATime));
                 for (int i = 0; i < pills.length; i++) {
                     boolean selected = PRESET_MS[i] == durationMs;
@@ -289,16 +354,15 @@ public final class PrivacyProfileDurationSheet {
         untilMinute.setOnValueChangedListener(untilChanged);
 
         // Prefill. Which tab opens follows what the profile is actually doing right now.
-        PrivacyProfile active = PrivacyProfilesController.getActiveProfile();
-        Long deadline = active != null && active.id == profile.id ? PrivacyProfilesController.getActiveDeadline() : null;
-        boolean untilMode = deadline != null && PrivacyProfilesController.isActiveUntilMode();
+        Long deadline = host.deadline();
+        boolean untilMode = deadline != null && host.untilMode();
         long prefillMs;
         if (deadline != null && !untilMode) {
             // Time remaining, rounded to the nearest minute -- truncating would quietly shave up
             // to 59 seconds off a timer the user may only be re-confirming.
             prefillMs = Math.max(0, Math.round((deadline - now) / 60000.0) * 60000L);
         } else {
-            prefillMs = PrivacyProfilesController.getLastCustomDurationMillis(profile.id);
+            prefillMs = host.lastDurationMs();
             if (prefillMs < 0) prefillMs = 3600000L;
         }
         int initialHours = (int) Math.min(MAX_HOURS, prefillMs / 3600000L);
@@ -360,7 +424,7 @@ public final class PrivacyProfileDurationSheet {
                     refresh.run();
                     return;
                 }
-                ok = PrivacyProfilesController.activate(profile.id, PrivacyProfilesController.ActivationMode.UNTIL, deadlineMillis);
+                ok = host.pick(true, false, deadlineMillis);
             } else {
                 long durationMs = hours.getValue() * 3600000L + minutes.getValue() * 60000L;
                 if (durationMs <= 0) return;
@@ -373,9 +437,7 @@ public final class PrivacyProfileDurationSheet {
                         break;
                     }
                 }
-                ok = PrivacyProfilesController.activate(profile.id,
-                        preset ? PrivacyProfilesController.ActivationMode.FOR : PrivacyProfilesController.ActivationMode.FOR_CUSTOM,
-                        durationMs);
+                ok = host.pick(false, preset, durationMs);
             }
             if (!ok) {
                 // The profile was deleted from another surface while this sheet was open. Say so
@@ -386,7 +448,6 @@ public final class PrivacyProfileDurationSheet {
                 }
                 return;
             }
-            if (onActivated != null) onActivated.run();
             builder.getDismissRunnable().run();
         });
 
@@ -394,6 +455,7 @@ public final class PrivacyProfileDurationSheet {
         sheet[0] = builder.show();
         sheet[0].setBackgroundColor(colors.backgroundColor);
         sheet[0].fixNavigationBar(colors.backgroundColor);
+        return sheet[0];
     }
 
     /**

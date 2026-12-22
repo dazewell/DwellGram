@@ -28,13 +28,14 @@ import xyz.nextalone.nagram.NaConfig;
  * auto-send isn't invisible when they're not looking at the chat. Uses the app's existing
  * "Other" notification channel and opens the chat on tap, the same way message notifications do.
  */
-final class EventScheduleNotifier {
+public final class EventScheduleNotifier {
 
     // Separate bases keep "sent early" and "stalled run" notifications from replacing each other.
     private static final int SENT_ID_BASE = 0x6E780000;
     private static final int STALLED_ID_BASE = 0x6E7A0000;
     private static final int CANCELLED_ID_BASE = 0x6E7C0000;
     private static final int CANCEL_FAILED_ID_BASE = 0x6E7E0000;
+    private static final int SELF_DESTRUCT_FAILED_ID_BASE = 0x6E760000;
 
     private EventScheduleNotifier() {}
 
@@ -52,6 +53,10 @@ final class EventScheduleNotifier {
 
     static void notifyCancelFailed(int account, long dialogId) {
         notify(account, dialogId, CANCEL_FAILED_ID_BASE, R.string.FollowUpCancelFailedNotification);
+    }
+
+    public static void notifySelfDestructFailed(int account, long dialogId) {
+        notify(account, dialogId, SELF_DESTRUCT_FAILED_ID_BASE, R.string.SelfDestructFailedNotification);
     }
 
     private static void notify(int account, long dialogId, int idBase, int bodyRes) {
