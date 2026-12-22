@@ -3550,3 +3550,17 @@ A `Handler` delay still stops in deep sleep with the service running, so
 anything timed also needs a wake lock (`EventScheduleBackground`).
 
 *(Established 2026-12-22, `#eventschedule`; read from the code.)*
+
+## The emoji suggestion callout already lifts itself by the field's bottom margin
+
+Since 13.4.4 `SuggestEmojiView` subtracts `getEditFieldBottomOffset()` when it
+places its callout (`SuggestEmojiView.java:845`), and
+`ChatActivityEnterView.getEditFieldBottomOffset()` reads the field's bottom
+margin (`ChatActivityEnterView.java:13617-13621`). The composer's tools row and
+its gap live in that margin, so `ChatActivity.updatePagedownButtonsPosition()`
+must not add them to the panel's translation as well: doing both left a gap as
+tall as the row. The sticker, mention and command list is a different view,
+placed from the measured island height (`ChatActivity.checkUi_botMenuPosition`),
+and was not affected.
+
+*(Established 2026-12-22, `#suggestion-gap-fix`; read from the code.)*

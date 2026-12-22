@@ -13616,7 +13616,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     @Override
     public float getEditFieldBottomOffset() {
         if (messageEditText == null) return 0;
-        return ((FrameLayout.LayoutParams) messageEditText.getLayoutParams()).bottomMargin - dp(1.5f);
+        // NagramX (#suggestion-gap-fix): a field taller than its text (a big Send beside it) starts the text lower, and the callout follows the text.
+        return ((FrameLayout.LayoutParams) messageEditText.getLayoutParams()).bottomMargin - dp(1.5f) - com.dazewell.gram.composer.ComposerGeometry.textTopSlackPx(messageEditText);
     }
 
     public void setDialogId(long id, int account) {
