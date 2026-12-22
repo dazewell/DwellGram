@@ -2,14 +2,19 @@ package com.dazewell.gram.videonote;
 
 import android.text.TextUtils;
 
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.DispatchQueue2;
 import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.Components.AlertsCreator;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 
 /**
  * A tap on a video message that is still uploading stops the upload and keeps the message, as a failed one with a
@@ -21,6 +26,10 @@ public final class VideoMessageRetry {
 
     // the recorder writes until it closes the file, well under a second after the send
     private static final long STILL_WRITING_MS = 1500;
+    private static final long CONVERSION_POLL_MS = 50;
+
+    // "account_id" of the messages whose upload was told to stop and hasn't finished stopping
+    private static final HashSet<String> stopping = new HashSet<>();
 
     private VideoMessageRetry() {
     }
@@ -35,6 +44,9 @@ public final class VideoMessageRetry {
         if (!isUnsentVideoMessage(message)) {
             return false;
         }
+        if (stopping.contains(key(message))) {
+            return true;
+        }
         if (message.isSendError()) {
             retry(message, onRetried);
             return true;
@@ -45,6 +57,36 @@ public final class VideoMessageRetry {
             helper.cancelSendingMessage(new ArrayList<>(Collections.singletonList(message)), true);
         }
         return true;
+    }
+
+    // Runs onStopped once nothing of a cancelled upload can still report a failure. Those reports carry only the file's
+    // path (or the message itself, for a conversion), so one that came after a retry would fail the retry too.
+    public static void whenStopped(MessageObject message, Runnable onStopped) {
+        final String key = key(message);
+        if (stopping.add(key)) {
+            awaitConversion(message, () -> {
+                stopping.remove(key);
+                if (!message.deleted) {
+                    onStopped.run();
+                }
+            });
+        }
+    }
+
+    private static void awaitConversion(MessageObject message, Runnable onStopped) {
+        if (MediaController.getInstance().isVideoConverting(message)) {
+            AndroidUtilities.runOnUIThread(() -> awaitConversion(message, onStopped), CONVERSION_POLL_MS);
+            return;
+        }
+        // The same hops as the failure takes: FileLoader.cancelFileUpload, didFailedUploadingFile, then
+        // ImageLoader.fileDidFailedUpload. Each queue runs in order, so this arrives right behind it.
+        final DispatchQueue2 loaderQueue = FileLoader.getInstance(message.currentAccount).getFileLoaderQueue();
+        loaderQueue.postRunnable(() -> loaderQueue.postRunnable(() ->
+                Utilities.stageQueue.postRunnable(() -> AndroidUtilities.runOnUIThread(onStopped))));
+    }
+
+    private static String key(MessageObject message) {
+        return message.currentAccount + "_" + message.getId();
     }
 
     private static void retry(MessageObject message, Runnable onRetried) {

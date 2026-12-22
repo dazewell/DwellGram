@@ -2002,15 +2002,20 @@ Every tap on an uploading photo, video or round, on its X or (for a round)
 anywhere on the circle, goes through `ChatMessageCell.didPressButton` to
 `ChatActivity.didPressCancelSendButton` (`org/telegram/ui/ChatActivity.java:46635`).
 Stock then calls `SendMessagesHelper.cancelSendingMessage`, which **deletes the
-message** (`org/telegram/messenger/SendMessagesHelper.java:1762`). Video messages
+message** (`org/telegram/messenger/SendMessagesHelper.java:1763`). Video messages
 leave before that through `VideoMessageRetry.onPress`.
 
 A retry rebuilds its request from `SendMessageParams.of(MessageObject)`
-(`SendMessagesHelper.java:12745`), so anything that lives only in the first send's
+(`SendMessagesHelper.java:12746`), so anything that lives only in the first send's
 params is lost unless it is copied there, as the spoiler, effect, repeat and channel
 direct-messages recipient are. A story reply still is not.
 
 `videoEditedInfo.notReadyYet` is set on a round sent live and never cleared on
 the sent `MessageObject`; it does not mean the file is still open.
+
+A cancelled upload still posts `fileUploadFailed`, a few queue hops later and with
+only the file's path, and a cancelled conversion posts `filePreparingFailed` when its
+thread ends. Either one also fails a new upload of the same file, so
+`VideoMessageRetry.whenStopped` waits for both before it offers a retry.
 
 *(Established 2026-12-22, `#video-retry`.)*

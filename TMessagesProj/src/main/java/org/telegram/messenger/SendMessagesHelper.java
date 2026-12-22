@@ -1745,7 +1745,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 DelayedMessage failed = new DelayedMessage(dialogId);
                 failed.obj = objects.get(i);
                 failed.scheduled = failed.obj.scheduled;
-                failed.markAsError();
+                // not at once: the stopped upload reports its own failure later, by path, and would fail a quick retry with it
+                com.dazewell.gram.videonote.VideoMessageRetry.whenStopped(failed.obj, failed::markAsError);
             }
         } else {
             int mode = 0;
