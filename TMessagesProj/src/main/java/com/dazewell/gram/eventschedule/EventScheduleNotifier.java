@@ -9,15 +9,19 @@ import androidx.core.app.NotificationManagerCompat;
 
 import com.dazewell.gram.chatprivacy.NotificationCoverController;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.LaunchActivity;
+
+import xyz.nextalone.nagram.NaConfig;
 
 /**
  * Posts a local heads-up to the sender when a trigger sends a scheduled message early, so the
@@ -57,7 +61,11 @@ final class EventScheduleNotifier {
             // Disguised chats must not leak activity via the shade either, so skip the heads-up entirely.
             if (NotificationCoverController.isCovered(account, dialogId)) return;
 
-            String name = resolveName(account, dialogId);
+            // the same rule as message notifications: NotificationsController.shouldHideNotificationContentForPasscode
+            boolean hidden = (AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter)
+                    && !NaConfig.INSTANCE.getShowNotificationPreviewWhenLocked().Bool();
+            String name = !hidden ? resolveName(account, dialogId) : LocaleController.getString(
+                    DialogObject.isChatDialog(dialogId) ? R.string.NotificationHiddenChatName : R.string.NotificationHiddenName);
             int id = idBase + (account << 24) + (int) (dialogId ^ (dialogId >>> 32));
 
             Intent intent = new Intent(context, LaunchActivity.class);

@@ -1141,8 +1141,8 @@ public final class EventScheduleController {
      * off the surviving PENDING entries, so a cancelled fire for this slot never resurrects it.
      *
      * <p>Deliberately leaves the per-account observer registration (OBSERVED/{@code ensureObserver})
-     * alone: it is idempotent and self-guarding (onIdRemap needs a live PENDING hit), and tearing it down here would risk a double-registration if the slot is reused, for no
-     * correctness gain now that the state it observes is cleared.
+     * alone: it is idempotent and self-guarding (onIdRemap needs a live PENDING hit),
+     * and tearing it down here would risk a double-registration if the slot is reused, for no correctness gain now that the state it observes is cleared.
      */
     public static void onAccountLoggedOut(int account) {
         long accountBit = 1L << account;

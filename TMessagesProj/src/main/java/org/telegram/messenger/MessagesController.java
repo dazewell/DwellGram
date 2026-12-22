@@ -7675,6 +7675,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             if (scheduled) {
                 getMessagesStorage().markMessagesAsDeleted(dialogId, messages, true, false, ChatActivity.MODE_SCHEDULED, 0);
+                com.dazewell.gram.eventschedule.EventScheduleStore.purgeIds(currentAccount, dialogId, messages); // NagramX: #eventschedule offline the server's update comes later, and the trigger must not outlive its message
             } else if (quickReplies) {
                 if (mode == ChatActivity.MODE_QUICK_REPLIES) {
                     QuickRepliesController.getInstance(currentAccount).deleteLocalMessages(messages);

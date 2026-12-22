@@ -125,9 +125,9 @@ public final class EventScheduleFollowUp {
             AyuState.permitDeleteMessage(account, dialogId, ids.get(i), true);
         }
         MessagesController controller = MessagesController.getInstance(account);
-        // channel-only, like the send path's own post (EventScheduleController.sendHeadRequest)
+        // channel-only, like MessagesController's own scheduled posts
         long channelId = DialogObject.isChatDialog(dialogId) && ChatObject.isChannel(controller.getChat(-dialogId)) ? -dialogId : 0L;
-        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.messagesDeleted, ids, channelId, true, true);
+        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.messagesDeleted, ids, channelId, true, false);
         Utilities.stageQueue.postRunnable(() -> controller.processUpdates(updates, false));
         if (cancelled) EventScheduleNotifier.notifyCancelled(account, dialogId);
     }
