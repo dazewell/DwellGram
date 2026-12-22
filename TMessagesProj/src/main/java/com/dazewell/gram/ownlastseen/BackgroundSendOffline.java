@@ -28,7 +28,9 @@ public final class BackgroundSendOffline {
         // A null delegate stays null: the caller then falls through to onCompleteTimestamp or processUpdates
         if (onComplete == null || !(request instanceof TLRPC.TL_messages_sendMessage
                 || request instanceof TLRPC.TL_messages_sendMedia
-                || request instanceof TLRPC.TL_messages_sendMultiMedia)) {
+                || request instanceof TLRPC.TL_messages_sendMultiMedia
+                // an #eventschedule trigger firing in the background
+                || request instanceof TLRPC.TL_messages_sendScheduledMessages)) {
             return onComplete;
         }
         return (response, error) -> {
@@ -51,7 +53,7 @@ public final class BackgroundSendOffline {
                 && ConnectionsManager.getInstance(account).getPauseTime() == 0
                 && ApplicationLoader.isScreenOn
                 && !ApplicationLoader.mainInterfacePausedStageQueue
-                // #status-track's background hold keeps an unselected account awake; that is not on screen
-                && !com.dazewell.gram.statustrack.StatusTrackController.holdsUnselected(account);
+                // a background connection hold keeps an unselected account awake; that is not on screen
+                && !com.dazewell.gram.background.BackgroundConnection.holdsUnselected(account);
     }
 }

@@ -47,7 +47,14 @@ public final class EventScheduleStore {
         return "eventschedule_" + account;
     }
 
+    // Long arithmetic: a "when online" date is 0x7ffffffe, which overflows an int and reads as long past.
+    private static boolean isPast(EventScheduleEntry entry, long nowSeconds) {
+        return entry.fallbackDate + 300L < nowSeconds;
+    }
+
     private static void markAccount(int account, boolean any) {
+        // only on a real change: every cache() read lands here
+        if (any != hasAny(account)) EventScheduleBackground.requestSync(account);
         if (any) {
             nonEmptyAccounts |= (1L << account);
         } else {
@@ -85,7 +92,7 @@ public final class EventScheduleStore {
                     // hasInvalidIds() migrates entries orphaned by an older build that bound an in-flight
                     // local id into serverIds -- they read as live armed triggers but can never fire, so
                     // drop the whole entry here rather than let it surface as a phantom armed row.
-                    if (entry == null || entry.fallbackDate + 300 < now
+                    if (entry == null || isPast(entry, now)
                             || entry.hasInvalidIds()
                             || (entry.types == 0 && !entry.hasAnyPattern())
                             || (entry.serverIds.isEmpty() && entry.localIds.isEmpty()
@@ -113,6 +120,15 @@ public final class EventScheduleStore {
         return out;
     }
 
+    /** Whether any trigger can still fire. */
+    static synchronized boolean hasLive(int account) {
+        long now = System.currentTimeMillis() / 1000L;
+        for (EventScheduleEntry e : cache(account).values()) {
+            if (!isPast(e, now)) return true;
+        }
+        return false;
+    }
+
     public static synchronized ArrayList<EventScheduleEntry> forAccount(int account) {
         return new ArrayList<>(cache(account).values());
     }
@@ -135,6 +151,8 @@ public final class EventScheduleStore {
         } catch (Throwable ignore) {
         }
         markAccount(account, !m.isEmpty());
+        // the account bit may already be set by an entry whose time has passed
+        EventScheduleBackground.requestSync(account);
     }
 
     public static synchronized void remove(int account, EventScheduleEntry entry) {

@@ -8876,9 +8876,11 @@ public class MessagesController extends BaseController implements NotificationCe
         SimBindController.getInstance(currentAccount).onTimerTick();
         // NagramX: #status-track reconciles tracked people and the observed window from the ticks; they stop while the network sleeps
         com.dazewell.gram.statustrack.StatusTrackController.getInstance(currentAccount).onTimerTick();
+        com.dazewell.gram.eventschedule.EventScheduleBackground.onTimerTick(currentAccount); // NagramX: #eventschedule holds the connection only while a trigger is armed
 
         if (getUserConfig().isClientActivated() && !getUserConfig().getCurrentUser().bot) {
-            if (!ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
+            // NagramX: a background hold keeps an unselected account unpaused; it is not on screen, so it must go offline like a paused one
+            if (!ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue && !com.dazewell.gram.background.BackgroundConnection.holdsUnselected(currentAccount)) {
                 if (ApplicationLoader.mainInterfacePausedStageQueueTime != 0 && Math.abs(ApplicationLoader.mainInterfacePausedStageQueueTime - System.currentTimeMillis()) > 1000) {
                     if (statusSettingState != 1 && (lastStatusUpdateTime == 0 || Math.abs(System.currentTimeMillis() - lastStatusUpdateTime) >= 55000 || offlineSent)) {
                         statusSettingState = 1;

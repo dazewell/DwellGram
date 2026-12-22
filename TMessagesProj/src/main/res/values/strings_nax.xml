@@ -765,7 +765,10 @@
     <string name="EventScheduleNeedCondition">Select a message type or enter a pattern</string>
     <string name="EventScheduleInvalidRegex">That regular expression isn\'t valid. Fix it, or turn off Regular expression.</string>
     <string name="EventScheduleRegexNeedsPattern">Enter a pattern first</string>
-    <string name="EventScheduleArmed">Will be sent early if a matching message arrives while the app is running, otherwise at the scheduled time</string>
+    <string name="EventScheduleArmed">Will be sent early if a matching message arrives, otherwise at the scheduled time</string>
+    <string name="EventScheduleBackgroundChannel">Background triggers</string>
+    <string name="EventScheduleBackgroundTitle">Waiting for a message trigger</string>
+    <string name="EventScheduleBackgroundText">Tap to hide. Triggers keep working.</string>
     <string name="EventScheduleSentNotification">Scheduled message sent early by a trigger</string>
     <string name="EventScheduleBatchStalled">Trigger stopped partway. The rest will send when the trigger matches again.</string>
     <string name="EventScheduleBulkOverwrite_one">%1$d selected message already has a trigger — turning this on replaces it</string>
