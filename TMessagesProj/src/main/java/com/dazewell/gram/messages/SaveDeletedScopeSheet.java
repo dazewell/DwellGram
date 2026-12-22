@@ -5,11 +5,12 @@ import static org.telegram.messenger.LocaleController.getString;
 import android.content.Context;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import com.dazewell.gram.ui.CollapsibleFrame;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
@@ -88,6 +89,7 @@ public final class SaveDeletedScopeSheet {
         linearLayout.addView(headerCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         final CheckBoxCell[] bucketCells = new CheckBoxCell[buckets];
+        final CollapsibleFrame[] typeFrames = new CollapsibleFrame[buckets];
         final CheckBoxCell[][] typeCells = new CheckBoxCell[buckets][SaveScope.TYPE_COUNT];
         final Runnable[] refresh = new Runnable[1];
 
@@ -106,25 +108,16 @@ public final class SaveDeletedScopeSheet {
             bucketCell.setCollapseButton(true, "", v -> {
                 expanded[0] = expanded[0] == bucket ? -1 : bucket;
                 refresh[0].run();
-                if (expanded[0] == bucket) {
-                    // bring the opened types into view, keeping the chat-type row on screen
-                    scrollView.post(() -> {
-                        View last = typeCells[bucket][SaveScope.TYPE_COUNT - 1];
-                        int target = Math.min(bucketCells[bucket].getTop(), last.getBottom() - scrollView.getHeight());
-                        if (target > scrollView.getScrollY()) {
-                            scrollView.smoothScrollTo(0, target);
-                        }
-                    });
-                }
             });
             linearLayout.addView(bucketCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
 
+            LinearLayout typesLayout = new LinearLayout(context);
+            typesLayout.setOrientation(LinearLayout.VERTICAL);
             for (int t = 0; t < SaveScope.TYPE_COUNT; t++) {
                 final int bit = 1 << t;
                 CheckBoxCell typeCell = typeCells[b][t] = newCell(context, CheckBoxCell.TYPE_CHECK_BOX_ROUND);
                 typeCell.setPad(1);
                 typeCell.setText(getString(TYPE_LABELS[t]), "", (excluded[b] & bit) == 0, false, false);
-                typeCell.setVisibility(View.GONE);
                 typeCell.setOnClickListener(v -> {
                     if (!on[bucket]) {
                         return;
@@ -136,8 +129,19 @@ public final class SaveDeletedScopeSheet {
                     }
                     refresh[0].run();
                 });
-                linearLayout.addView(typeCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
+                typesLayout.addView(typeCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
             }
+            CollapsibleFrame typeFrame = typeFrames[b] = new CollapsibleFrame(context, typesLayout);
+            linearLayout.addView(typeFrame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            typeFrame.addOnLayoutChangeListener((v, l, top, r, bottom, ol, oldTop, or, oldBottom) -> {
+                // keep the types in view as they unfold, and the chat-type row on screen; only on a
+                // height change, so it never fights a scroll by hand afterwards
+                if (expanded[0] != bucket || bottom - top == oldBottom - oldTop) {
+                    return;
+                }
+                int target = Math.max(scrollView.getScrollY(), bottom - scrollView.getHeight());
+                scrollView.scrollTo(0, Math.min(bucketCells[bucket].getTop(), target));
+            });
         }
 
         refresh[0] = () -> {
@@ -146,9 +150,9 @@ public final class SaveDeletedScopeSheet {
                 int kept = SaveScope.TYPE_COUNT - Integer.bitCount(excluded[b]);
                 CharSequence count = on[b] && kept < SaveScope.TYPE_COUNT ? String.format(Locale.US, "%d/%d", kept, SaveScope.TYPE_COUNT) : "";
                 bucketCells[b].setCollapseButton(expanded[0] != b, count, null);
+                typeFrames[b].setExpanded(expanded[0] == b, true);
                 for (int t = 0; t < SaveScope.TYPE_COUNT; t++) {
                     CheckBoxCell typeCell = typeCells[b][t];
-                    typeCell.setVisibility(expanded[0] == b ? View.VISIBLE : View.GONE);
                     typeCell.setChecked((excluded[b] & (1 << t)) == 0, true);
                     typeCell.setEnabled(on[b]);
                 }
