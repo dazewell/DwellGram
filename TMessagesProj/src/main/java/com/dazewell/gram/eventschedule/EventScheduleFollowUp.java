@@ -62,9 +62,7 @@ public final class EventScheduleFollowUp {
         // offline: an automatic away or greeting message
         if (m instanceof TLRPC.TL_messageService || m.offline) return false;
         // from the date on it answers the message that went out
-        if (m.date < entry.since || m.date >= entry.fallbackDate) return false;
-        // a busy group would cancel at once; the server sets mentioned for replies to the user as well
-        return !DialogObject.isChatDialog(entry.dialogId) || m.mentioned;
+        return m.date >= entry.since && m.date < entry.fallbackDate;
     }
 
     // --- cancelling ---

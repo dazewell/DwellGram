@@ -772,7 +772,7 @@
     <string name="FollowUpAnyReply">any reply</string>
     <string name="FollowUpArmed">Cancelled if they reply first, otherwise sent at the scheduled time</string>
     <string name="FollowUpInfo">Leave everything empty and any reply cancels it. Reactions, calls and automatic replies don\'t count. A cancelled message stays in Scheduled Messages, moved a year ahead, until you reschedule or delete it. If your phone doesn\'t see the reply in time, the message is still sent.</string>
-    <string name="FollowUpInfoGroup">In groups, only replies to you and mentions count.</string>
+    <string name="FollowUpInfoGroup">In groups, a message from anyone counts. To cancel only when you\'re mentioned, add your @username as a pattern.</string>
     <string name="FollowUpMatchInfo">A message type or any one pattern is enough.</string>
     <string name="FollowUpCancelOn">Cancel on: %1$s</string>
     <string name="FollowUpRemoveConfirm">Remove this trigger? The message will be sent at its scheduled time, even if they reply.</string>
