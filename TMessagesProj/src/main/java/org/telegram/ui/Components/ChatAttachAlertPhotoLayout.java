@@ -3676,6 +3676,11 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         if (viewer.isVisibleOrAnimating()) pendingRoundEntry = null;
     }
 
+    // NagramX: reopening the picker deletes discarded captures. Only the sent clip leaves that list.
+    public void retainRoundSource(String path) {
+        cameraPhotos.removeIf(item -> item instanceof MediaController.PhotoEntry capture && path.equals(capture.path));
+    }
+
     public void openRoundEditor() {
         roundEditor = com.dazewell.gram.videonote.GalleryRoundEditor.open(parentAlert, null);
     }

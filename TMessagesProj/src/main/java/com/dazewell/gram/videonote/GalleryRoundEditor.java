@@ -470,6 +470,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
         MediaController.PhotoEntry clip = new MediaController.PhotoEntry(0, 0, 0, path,
                 (int) (info.estimatedDuration / 1000), true, SIDE, SIDE, info.estimatedSize);
         clip.ttl = once ? Integer.MAX_VALUE : 0;
+        sheet.getPhotoLayout().retainRoundSource(path);
         dismiss();
         sheet.dismiss(true);
         chat.sendMedia(clip, info, !NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, false, 0);
