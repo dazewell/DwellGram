@@ -9,6 +9,7 @@ import com.dazewell.gram.hidelastmessage.HideLastMessageController;
 import com.dazewell.gram.hidename.HideNameController;
 import com.dazewell.gram.notifprofiles.NotificationProfiles;
 
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 
@@ -50,6 +51,8 @@ final class SpecialChats {
         if (profile != null) parts.add(profile);
         TimeZone zone = ChatTimeZoneController.getForDialog(account, dialogId);
         if (zone != null) parts.add(offset(zone));
+        // told apart from the ordinary chat with the same person, but only next to a setting: on its own it isn't one
+        if (!parts.isEmpty() && DialogObject.isEncryptedDialog(dialogId)) parts.add(0, LocaleController.getString(R.string.AccDescrSecretChat));
         return TextUtils.join(" · ", parts);
     }
 

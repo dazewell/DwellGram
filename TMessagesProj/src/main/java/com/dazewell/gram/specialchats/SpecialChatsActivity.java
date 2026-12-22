@@ -16,6 +16,7 @@ import com.dazewell.gram.hidename.HideNameHeader;
 import com.dazewell.gram.notifprofiles.NotificationProfilePicker;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessagesStorage;
@@ -28,6 +29,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.UserCell;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.AvatarDrawable;
+import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.PasscodeView;
@@ -38,6 +40,7 @@ import org.telegram.ui.Components.UniversalFragment;
 import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.ProfileActivity;
+import org.telegram.ui.TopicsFragment;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -71,6 +74,7 @@ public class SpecialChatsActivity extends UniversalFragment {
     private final Set<Long> requested = new HashSet<>();
     private boolean loading;
     private PasscodeView passcodeView;
+    private ItemOptions menu;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -112,7 +116,14 @@ public class SpecialChatsActivity extends UniversalFragment {
     @Override
     public void onPause() {
         super.onPause();
-        if (passcodeView != null) passcodeView.onPause();
+        // a popup window of its own, which would otherwise stay usable on top of the cover
+        if (menu != null) menu.dismiss();
+        menu = null;
+        if (passcodeView == null) return;
+        passcodeView.onPause();
+        // The cover is on the window, so it must not outlive the page's turn on screen: a cancelled swipe back, or a chat
+        // opened from a notification. Kept on any other pause, or a fingerprint prompt that pauses the app would lose its view.
+        if (getParentLayout() == null || getParentLayout().getLastFragment() != this) removePasscode();
     }
 
     @Override
@@ -157,7 +168,6 @@ public class SpecialChatsActivity extends UniversalFragment {
 
     private void reload() {
         rows.clear();
-        loading = false;
         // left empty while locked, so nothing shows behind the cover or while the page slides in
         if (!isLocked()) {
             ArrayList<Long> missing = new ArrayList<>();
@@ -169,7 +179,6 @@ public class SpecialChatsActivity extends UniversalFragment {
             }
             if (!missing.isEmpty()) {
                 loading = true;
-                rows.clear();
                 loadPeers(missing);
             }
             rows.sort((a, b) -> a.title.compareToIgnoreCase(b.title));
@@ -214,9 +223,18 @@ public class SpecialChatsActivity extends UniversalFragment {
             ArrayList<TLRPC.User> users = new ArrayList<>();
             ArrayList<TLRPC.Chat> chats = new ArrayList<>();
             ArrayList<TLRPC.EncryptedChat> secrets = new ArrayList<>();
+            // apart, so one failed lookup doesn't lose the others
             try {
                 if (!secretIds.isEmpty()) storage.getEncryptedChatsInternal(TextUtils.join(",", secretIds), secrets, userIds);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            try {
                 if (!userIds.isEmpty()) storage.getUsersInternal(userIds, users);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            try {
                 if (!chatIds.isEmpty()) storage.getChatsInternal(TextUtils.join(",", chatIds), chats);
             } catch (Exception e) {
                 FileLog.e(e);
@@ -225,6 +243,7 @@ public class SpecialChatsActivity extends UniversalFragment {
                 getMessagesController().putUsers(users, true);
                 getMessagesController().putChats(chats, true);
                 getMessagesController().putEncryptedChats(secrets, true);
+                loading = false;
                 reload();
             });
         });
@@ -243,17 +262,27 @@ public class SpecialChatsActivity extends UniversalFragment {
         Row row = (Row) item.object;
         ItemOptions options = ItemOptions.makeOptions(this, view);
         options.setScrimViewBackground(listView.getClipBackground(view));
-        if (row.peer != null) options.add(R.drawable.msg_discussion, getString(R.string.SpecialChatsOpen), () -> openChat(row));
-        options.add(R.drawable.outline_header_lock_24, getString(R.string.ChatPrivacy), () -> ChatPrivacySheet.show(this, row.dialogId));
-        options.add(R.drawable.msg_notifications, getString(R.string.NaxNotifProfile), () -> {
+        if (row.peer != null) options.add(R.drawable.msg_discussion, getString(R.string.SpecialChatsOpen), whileUnlocked(() -> openChat(row)));
+        options.add(R.drawable.outline_header_lock_24, getString(R.string.ChatPrivacy), whileUnlocked(() -> ChatPrivacySheet.show(this, row.dialogId)));
+        options.add(R.drawable.msg_notifications, getString(R.string.NaxNotifProfile), whileUnlocked(() -> {
             if (getParentActivity() == null) return;
             showDialog(NotificationProfilePicker.create(getParentActivity(), currentAccount, row.dialogId, getResourceProvider(), this::reload));
-        });
-        // the time zone is set on the profile, which saves it to the contact's note
+        }));
+        // the time zone is set on the profile, which saves it to the contact's note; channels can't have one
+        boolean channel = row.peer instanceof TLRPC.Chat && ChatObject.isChannelAndNotMegaGroup((TLRPC.Chat) row.peer);
         if (row.peer != null && !DialogObject.isEncryptedDialog(row.dialogId)) {
-            options.add(R.drawable.msg_openprofile, getString(R.string.SpecialChatsProfile), () -> presentFragment(ProfileActivity.of(row.dialogId)));
+            options.add(R.drawable.msg_openprofile, getString(channel ? R.string.SpecialChatsProfileOnly : R.string.SpecialChatsProfile),
+                    whileUnlocked(() -> presentFragment(ProfileActivity.of(row.dialogId))));
         }
+        menu = options;
         options.show();
+    }
+
+    /** The menu fades out after a pause rather than vanishing, so a tap can still land once the page has locked. */
+    private Runnable whileUnlocked(Runnable action) {
+        return () -> {
+            if (!isLocked()) action.run();
+        };
     }
 
     private void openChat(Row row) {
@@ -261,7 +290,23 @@ public class SpecialChatsActivity extends UniversalFragment {
         if (DialogObject.isEncryptedDialog(row.dialogId)) args.putInt("enc_id", DialogObject.getEncryptedChatId(row.dialogId));
         else if (DialogObject.isUserDialog(row.dialogId)) args.putLong("user_id", row.dialogId);
         else args.putLong("chat_id", -row.dialogId);
-        if (getMessagesController().checkCanOpenChat(args, this)) presentFragment(new ChatActivity(args));
+        if (!getMessagesController().checkCanOpenChat(args, this)) return;
+        TLRPC.Chat chat = row.peer instanceof TLRPC.Chat ? (TLRPC.Chat) row.peer : null;
+        // the same screens the chat list opens for these (DialogsActivity's row click)
+        if (chat != null && chat.monoforum) {
+            args.putInt("chatMode", ChatActivity.MODE_SUGGESTIONS);
+            args.putBoolean("isSubscriberSuggestions", !ChatObject.canManageMonoForum(currentAccount, chat));
+        } else if (chat != null && chat.forum) {
+            if (!ChatObject.areTabsEnabled(chat)) {
+                presentFragment(new TopicsFragment(args));
+                return;
+            }
+            ChatActivity activity = new ChatActivity(args);
+            ForumUtilities.applyTopic(activity, MessagesStorage.TopicKey.of(-chat.id, getMessagesController().getForumLastTopicId(chat.id)));
+            presentFragment(activity);
+            return;
+        }
+        presentFragment(new ChatActivity(args));
     }
 
     @Override

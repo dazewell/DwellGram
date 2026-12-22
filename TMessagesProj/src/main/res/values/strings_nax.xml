@@ -111,6 +111,7 @@
     <string name="SpecialChatsUnavailable">Unavailable chat</string>
     <string name="SpecialChatsOpen">Open chat</string>
     <string name="SpecialChatsProfile">Profile and time zone</string>
+    <string name="SpecialChatsProfileOnly">Profile</string>
     <string name="ChatLockEnabledHint">This chat will now ask for your passcode before it opens.</string>
     <string name="EnableSaveDeletedMessages">Save Deleted Messages</string>
     <string name="DeletedMessage">deleted</string>
