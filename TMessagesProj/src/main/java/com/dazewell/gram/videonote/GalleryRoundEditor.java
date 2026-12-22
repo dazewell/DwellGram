@@ -107,6 +107,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
         if (!sheet.isShowing() || sheet.isDismissed()) return null;
         MediaController.PhotoEntry entry = selection(sheet, current);
         if (entry == null) {
+            android.util.Log.w("RoundEditor", "NAX_SMOKE_gallery-round-video END ineligible");
             Toast.makeText(sheet.getContext(), getString(R.string.GalleryRoundUnavailable), Toast.LENGTH_SHORT).show();
             return null;
         }
@@ -211,6 +212,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
         time.setGravity(Gravity.CENTER);
         controls.addView(time, LayoutHelper.createFrame(-2, -2, Gravity.CENTER));
         if (chat.getChatActivityEnterView().canToggleVideoOnce()) {
+            android.util.Log.i("RoundEditor", "NAX_SMOKE_gallery-round-video once available");
             addPlayOnce(controls);
         }
 
@@ -372,6 +374,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
 
     @Override public void onRenderedFirstFrame() {
         if (closed) return;
+        if (!ready) android.util.Log.i("RoundEditor", "NAX_SMOKE_gallery-round-video END preview ready");
         ready = true;
         send.setEnabled(true);
         send.setAlpha(1);
