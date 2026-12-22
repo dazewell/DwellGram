@@ -289,6 +289,8 @@ Schedule a message with *Cancel on reply* on, and it is not sent if they answer 
 
 ### Self-destruct on interaction <!-- #self-destruct -->
 
+*Self-destruct*, in the menu of your own message in private chats and groups, deletes it for everyone once someone reacts, replies directly to it, or a time runs out. The time is off by default. It can replace the text instead, or a photo with a broken image. A line on the message shows it is armed; tap it to change or disarm. Your phone must be running and connected.
+
 ### Upcoming scheduled message banner <!-- #scheduled-message-banner -->
 
 ### Send in their morning <!-- #send-in-morning -->
