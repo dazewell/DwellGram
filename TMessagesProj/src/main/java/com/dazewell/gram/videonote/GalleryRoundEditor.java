@@ -17,7 +17,9 @@ import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.TextureView;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -36,6 +38,7 @@ import org.telegram.ui.Components.ChatActivityEnterView;
 import org.telegram.ui.Components.Crop.CropAreaView;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Stories.recorder.PlayPauseButton;
+import org.telegram.ui.Stories.recorder.CaptionContainerView;
 import org.telegram.ui.Components.ChatAttachAlert;
 import org.telegram.ui.Components.VideoPlayer;
 import org.telegram.ui.Components.VideoTimelinePlayView;
@@ -50,6 +53,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
     private final ChatAttachAlert sheet;
     private final ChatActivity chat;
     private final String path;
+    private final MediaController.PhotoEntry viewerEntry;
     private final VideoPlayer player = new VideoPlayer();
     private final VideoTimelinePlayView timeline;
     private final TextureView preview;
@@ -62,10 +66,12 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
     private RoundFrame frame;
     private long duration;
     private float lastX, lastY;
+    private float downX, downY;
+    private boolean tap, once;
     private boolean closed, dragging, resume, ready;
 
-    private static MediaController.PhotoEntry selection(ChatAttachAlert sheet) {
-        if (sheet.getPhotoLayout() == null || sheet.isPhotoPicker || sheet.isStickerMode || sheet.storyMediaPicker
+    private static MediaController.PhotoEntry selection(ChatAttachAlert sheet, MediaController.PhotoEntry current) {
+        if (sheet.getPhotoLayout() == null || sheet.isPhotoPicker || sheet.isStickerMode || sheet.storyMediaPicker || sheet.isPollAttach
                 || sheet.getEditingMessageObject() != null || !(sheet.getBaseFragment() instanceof ChatActivity chat)
                 || chat.isInScheduleMode() || chat.getChatActivityEnterView() == null
                 || chat.getChatActivityEnterView().isEditingMessage()
@@ -74,9 +80,15 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
             return null;
         }
         var selected = sheet.getPhotoLayout().getSelectedPhotos();
-        if (selected.size() != 1 || !(selected.values().iterator().next() instanceof MediaController.PhotoEntry entry)
-                || !entry.isVideo || TextUtils.isEmpty(entry.path) || entry.ttl != 0 || entry.starsAmount > 0
-                || entry.hasSpoiler || entry.editedInfo != null || !TextUtils.isEmpty(entry.caption)
+        // A full-screen video need not be checked. Never substitute another checked item.
+        MediaController.PhotoEntry entry = current;
+        if (!selected.isEmpty()) {
+            if (selected.size() != 1 || !(selected.values().iterator().next() instanceof MediaController.PhotoEntry checked)
+                    || current != null && !TextUtils.equals(checked.path, current.path)) return null;
+            entry = checked;
+        }
+        if (entry == null || !entry.isVideo || TextUtils.isEmpty(entry.path) || entry.ttl != 0 || entry.starsAmount > 0
+                || entry.hasSpoiler || entry.hasVideoEditsLostAsDocument() || !TextUtils.isEmpty(entry.caption)
                 || sheet.getCommentTextView() != null && !TextUtils.isEmpty(sheet.getCommentTextView().getText())) {
             return null;
         }
@@ -84,25 +96,31 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
     }
 
     public static boolean available(ChatAttachAlert sheet) {
-        return selection(sheet) != null;
+        return selection(sheet, null) != null;
     }
 
-    public static GalleryRoundEditor open(ChatAttachAlert sheet) {
-        MediaController.PhotoEntry entry = selection(sheet);
+    public static boolean available(ChatAttachAlert sheet, MediaController.PhotoEntry current) {
+        return selection(sheet, current) != null;
+    }
+
+    public static GalleryRoundEditor open(ChatAttachAlert sheet, MediaController.PhotoEntry current) {
+        if (!sheet.isShowing() || sheet.isDismissed()) return null;
+        MediaController.PhotoEntry entry = selection(sheet, current);
         if (entry == null) {
             Toast.makeText(sheet.getContext(), getString(R.string.GalleryRoundUnavailable), Toast.LENGTH_SHORT).show();
             return null;
         }
-        GalleryRoundEditor editor = new GalleryRoundEditor(sheet, entry.path);
+        GalleryRoundEditor editor = new GalleryRoundEditor(sheet, entry.path, current);
         editor.show();
         editor.prepare();
         return editor;
     }
 
-    private GalleryRoundEditor(ChatAttachAlert sheet, String path) {
+    private GalleryRoundEditor(ChatAttachAlert sheet, String path, MediaController.PhotoEntry current) {
         super(sheet.getContext(), android.R.style.Theme_Material_NoActionBar);
         this.sheet = sheet;
         this.path = path;
+        viewerEntry = current;
         chat = (ChatActivity) sheet.getBaseFragment();
         getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));
         LinearLayout root = new LinearLayout(getContext());
@@ -151,12 +169,25 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
                 return true;
             }
         });
+        int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        preview.setOnClickListener(v -> togglePlayback());
         preview.setOnTouchListener((v, event) -> {
             if (frame == null) return false;
             pinch.onTouchEvent(event);
             int index = event.getActionMasked() == MotionEvent.ACTION_POINTER_UP && event.getActionIndex() == 0 ? 1 : 0;
             float x = event.getX(index), y = event.getY(index);
-            if (event.getActionMasked() == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                tap = true;
+                downX = x;
+                downY = y;
+            } else if (event.getPointerCount() > 1 || action == MotionEvent.ACTION_CANCEL
+                    || Math.hypot(x - downX, y - downY) > slop) {
+                tap = false;
+            }
+            if (action == MotionEvent.ACTION_UP && tap && event.getEventTime() - event.getDownTime() < ViewConfiguration.getLongPressTimeout()) {
+                v.performClick();
+            } else if (!tap && action == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1) {
                 frame.move((x - lastX) / v.getWidth(), (y - lastY) / v.getHeight(), 1);
                 transform();
             }
@@ -172,16 +203,16 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
         play = new PlayPauseButton(getContext());
         play.setBackground(Theme.createSelectorDrawable(0x20ffffff));
         play.setContentDescription(getString(R.string.AccActionPlay));
-        play.setOnClickListener(v -> {
-            if (player.isPlaying()) player.pause();
-            else player.play();
-        });
+        play.setOnClickListener(v -> togglePlayback());
         controls.addView(play, LayoutHelper.createFrame(56, 56, Gravity.LEFT | Gravity.CENTER_VERTICAL, 4, 0, 0, 0));
         time = new TextView(getContext());
         time.setTextColor(Color.WHITE);
         time.setTextSize(14);
         time.setGravity(Gravity.CENTER);
         controls.addView(time, LayoutHelper.createFrame(-2, -2, Gravity.CENTER));
+        if (chat.getChatActivityEnterView().canToggleVideoOnce()) {
+            addPlayOnce(controls);
+        }
 
         send = new ChatActivityEnterView.SendButton(getContext(), R.drawable.send_plane_24, chat.getResourceProvider()) {
             @Override public boolean isOpen() { return true; }
@@ -199,6 +230,32 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
         send.setAlpha(.4f);
         play.setEnabled(false);
         setContentView(root);
+    }
+
+    private void togglePlayback() {
+        if (!ready || closed || dragging) return;
+        if (player.isPlaying()) player.pause();
+        else player.play();
+    }
+
+    private void addPlayOnce(FrameLayout controls) {
+        ImageView button = new ImageView(getContext());
+        CaptionContainerView.PeriodDrawable icon = new CaptionContainerView.PeriodDrawable();
+        icon.onceMorph = true;
+        icon.setValue(1, false, false);
+        com.dazewell.gram.helpers.PeriodGlyphCentering.centerInk(icon, "1");
+        button.setImageDrawable(icon);
+        button.setScaleType(ImageView.ScaleType.CENTER);
+        button.setBackground(Theme.createSelectorDrawable(0x20ffffff));
+        button.setContentDescription(getString(R.string.AccActionOnceActivate));
+        button.setOnClickListener(v -> {
+            once = !once;
+            button.setSelected(once);
+            icon.setValue(1, once, true);
+            button.setContentDescription(getString(once ? R.string.AccActionOnceDeactivate : R.string.AccActionOnceActivate));
+            if (once) Toast.makeText(getContext(), getString(R.string.VideoSetOnceHintEnabled), Toast.LENGTH_SHORT).show();
+        });
+        controls.addView(button, LayoutHelper.createFrame(48, 48, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 72, 0));
     }
 
     private void prepare() {
@@ -343,8 +400,9 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
 
     private void sendClip() {
         if (closed || !ready || dragging || end() <= start()) return;
-        MediaController.PhotoEntry entry = selection(sheet);
-        if (!sheet.isShowing() || sheet.getBaseFragment() != chat || entry == null || !path.equals(entry.path)) {
+        MediaController.PhotoEntry entry = selection(sheet, viewerEntry);
+        if (!sheet.isShowing() || sheet.isDismissed() || sheet.getBaseFragment() != chat || entry == null || !path.equals(entry.path)
+                || once && !chat.getChatActivityEnterView().canToggleVideoOnce()) {
             dismiss();
             return;
         }
@@ -378,6 +436,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
 
         MediaController.PhotoEntry clip = new MediaController.PhotoEntry(0, 0, 0, path,
                 (int) (info.estimatedDuration / 1000), true, SIDE, SIDE, info.estimatedSize);
+        clip.ttl = once ? Integer.MAX_VALUE : 0;
         dismiss();
         sheet.dismiss(true);
         chat.sendMedia(clip, info, !NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, false, 0);

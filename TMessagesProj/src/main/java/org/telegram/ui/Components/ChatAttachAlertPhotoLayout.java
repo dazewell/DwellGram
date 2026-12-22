@@ -277,6 +277,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     // NagramX: the gallery owns the editor so it cannot outlive the sheet.
     private static final int roundVideo = 31;
     private com.dazewell.gram.videonote.GalleryRoundEditor roundEditor;
+    private MediaController.PhotoEntry pendingRoundEntry; // NagramX: wait for the viewer to release its player.
     private ActionBarMenuSubItem qualityItem;
     private ActionBarMenuSubItem starsItem;
     protected ActionBarMenuSubItem previewItem;
@@ -437,6 +438,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     public PhotoViewer.PhotoViewerProvider photoViewerProvider = new BasePhotoProvider() {
         @Override
         public void onOpen() {
+            pendingRoundEntry = null;
             pauseCameraPreview();
             setCurrentSpoilerVisible(-1, true);
         }
@@ -452,6 +454,12 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             resumeCameraPreview();
             AndroidUtilities.runOnUIThread(()-> setCurrentSpoilerVisible(-1, true), 150);
             onSelectedItemsCountChanged(getSelectedCount());
+            // NagramX: only the gallery viewer can hand off an unchecked video.
+            MediaController.PhotoEntry entry = pendingRoundEntry;
+            pendingRoundEntry = null;
+            if (entry != null && parentAlert.getCurrentAttachLayout() == ChatAttachAlertPhotoLayout.this) {
+                roundEditor = com.dazewell.gram.videonote.GalleryRoundEditor.open(parentAlert, entry);
+            }
         }
 
         @Override
@@ -3661,11 +3669,22 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         return 1;
     }
 
+    // NagramX: the viewer closes asynchronously. Its provider owns the handoff.
+    public void openRoundFromViewer(PhotoViewer viewer, MediaController.PhotoEntry entry) {
+        pendingRoundEntry = entry;
+        viewer.closePhoto(true, true);
+        if (viewer.isVisibleOrAnimating()) pendingRoundEntry = null;
+    }
+
+    public void openRoundEditor() {
+        roundEditor = com.dazewell.gram.videonote.GalleryRoundEditor.open(parentAlert, null);
+    }
+
     @Override
     public void onMenuItemClick(int id) {
         if (id == roundVideo) { // NagramX: leave the selection intact on cancel.
             parentAlert.closeHeaderMenu();
-            roundEditor = com.dazewell.gram.videonote.GalleryRoundEditor.open(parentAlert);
+            openRoundEditor();
             return;
         }
         if (id == caption) {
@@ -4067,6 +4086,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     }
 
     private void closeRoundEditor() {
+        pendingRoundEntry = null;
         if (roundEditor != null) {
             roundEditor.dismiss();
             roundEditor = null;
