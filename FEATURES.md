@@ -546,6 +546,8 @@ Another bulletin that appears while the Stash bar or the scheduling countdown is
 
 Long-press most settings in N-Settings and choose *Pin to Settings* to put a shortcut to one on the main Settings screen, under N-Settings. Tap it to jump to the setting, long-press to unpin; tap the *Pinned settings* header to fold the list. Up to eight pins, and nothing shows until you pin one.
 
+### Settings backup <!-- #settings-backup -->
+
 ### Search all N-Settings <!-- #settings-search -->
 
 The search on the Settings tab and the one inside N-Settings find the settings of every N-Settings screen, including switches in folded groups. Tap a result to go to that setting; a folded group opens by itself. Capital letters don't matter. Switches inside popup menus aren't listed, but the menus themselves are. Always on.

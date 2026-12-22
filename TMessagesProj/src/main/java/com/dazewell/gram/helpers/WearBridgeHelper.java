@@ -18,6 +18,23 @@ public final class WearBridgeHelper {
     private WearBridgeHelper() {
     }
 
+    /** Every chat with Show on Watch switched off, for the settings export (#settings-backup). */
+    public static java.util.Set<Long> watchDisabled(int account) {
+        java.util.HashSet<Long> ids = new java.util.HashSet<>();
+        for (java.util.Map.Entry<String, ?> stored : MessagesController.getNotificationsSettings(account).getAll().entrySet()) {
+            if (!stored.getKey().startsWith("nax_wear_") || !Boolean.FALSE.equals(stored.getValue())) continue;
+            try {
+                ids.add(Long.parseLong(stored.getKey().substring("nax_wear_".length())));
+            } catch (NumberFormatException ignore) {
+            }
+        }
+        return ids;
+    }
+
+    public static void disableWatch(int account, long dialogId) {
+        MessagesController.getNotificationsSettings(account).edit().putBoolean("nax_wear_" + dialogId, false).apply();
+    }
+
     public static boolean isWatchEnabled(int account, long dialogId) {
         SharedPreferences preferences = MessagesController.getNotificationsSettings(account);
         return preferences.getBoolean("nax_wear_" + dialogId, true);

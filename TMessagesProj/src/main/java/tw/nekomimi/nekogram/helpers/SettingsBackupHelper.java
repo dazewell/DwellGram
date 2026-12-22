@@ -51,10 +51,10 @@ import xyz.nextalone.nagram.helper.LocalPremiumStatusHelper;
 
 public final class SettingsBackupHelper {
     public static String backupSettingsJson(boolean isCloud, int indentSpaces) throws JSONException {
-        return backupSettingsJson(isCloud, indentSpaces, true);
+        return backupSettingsJson(isCloud, indentSpaces, true, false);
     }
 
-    public static String backupSettingsJson(boolean isCloud, int indentSpaces, boolean includeApiKeys) throws JSONException {
+    public static String backupSettingsJson(boolean isCloud, int indentSpaces, boolean includeApiKeys, boolean includeChats) throws JSONException {
 
         JSONObject configJson = new JSONObject();
 
@@ -131,6 +131,9 @@ public final class SettingsBackupHelper {
         if (!isCloud) spToJSON("themeconfig", configJson, null);
         spToJSON("nkmrcfg", configJson, null, includeApiKeys);
 
+        // NagramX: asked for by the file export only. These settings are promised to stay off Telegram's servers, so never in the cloud copy.
+        if (includeChats && !isCloud) com.dazewell.gram.settingsbackup.ChatSettingsBackup.addTo(configJson);
+
         return configJson.toString(indentSpaces);
     }
 
@@ -174,11 +177,13 @@ public final class SettingsBackupHelper {
     public static void importSettingsConfirmed(Context context, File settingsFile) {
         try {
             JsonObject configJson = GsonUtil.toJsonObject(FileUtil.readUtf8String(settingsFile));
+            // NagramX: first, as it also takes its section out, and importSettings reads every section as a preferences file
+            String chatsNote = com.dazewell.gram.settingsbackup.ChatSettingsBackup.restore(configJson);
             importSettings(configJson);
 
             AlertDialog restart = new AlertDialog(context, 0);
             restart.setTitle(getString(R.string.NagramX));
-            restart.setMessage(getString(R.string.RestartAppToTakeEffect));
+            restart.setMessage(getString(R.string.RestartAppToTakeEffect) + chatsNote);
             restart.setPositiveButton(getString(R.string.OK), (__, ___) -> AppRestartHelper.triggerRebirth(context, new Intent(context, LaunchActivity.class)));
             restart.show();
         } catch (Exception e) {
@@ -319,13 +324,14 @@ public final class SettingsBackupHelper {
             cell.setChecked(!cell.isChecked(), true);
         });
         linearLayout.addView(checkBoxCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        CheckBoxCell chatsCell = com.dazewell.gram.settingsbackup.ChatSettingsBackup.addCheckBox(linearLayout, resourceProvider);
 
         builder.setView(linearLayout);
         builder.setPositiveButton(getString(R.string.ExportTheme), (dialog, which) -> {
             boolean includeApiKeys = checkBoxCell.isChecked();
             try {
                 File cacheFile = new File(AndroidUtilities.getCacheDir(), new Date() + ".nekox-settings.json");
-                FileUtil.writeUtf8String(SettingsBackupHelper.backupSettingsJson(false, 4, includeApiKeys), cacheFile);
+                FileUtil.writeUtf8String(SettingsBackupHelper.backupSettingsJson(false, 4, includeApiKeys, chatsCell.isChecked()), cacheFile);
                 ShareUtil.shareFile(context, cacheFile);
             } catch (Exception e) {
                 AlertUtil.showSimpleAlert(context, e);

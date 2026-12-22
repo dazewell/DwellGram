@@ -169,6 +169,24 @@ public final class HeaderBgSettings {
         return ApplicationLoader.applicationContext.getSharedPreferences("headerbg_" + account, 0);
     }
 
+    /** Every stored look as written, for the settings export (#settings-backup). */
+    public static java.util.Map<Long, String> exportAll(int account) {
+        java.util.HashMap<Long, String> looks = new java.util.HashMap<>();
+        for (java.util.Map.Entry<String, ?> stored : prefs(account).getAll().entrySet()) {
+            if (!(stored.getValue() instanceof String)) continue;
+            try {
+                looks.put(Long.parseLong(stored.getKey()), (String) stored.getValue());
+            } catch (NumberFormatException ignore) {
+            }
+        }
+        return looks;
+    }
+
+    /** Takes one value from {@link #exportAll}. Not checked here, as {@link #load} clamps every field it reads. */
+    public static void importLook(int account, long dialogId, String look) {
+        prefs(account).edit().putString(String.valueOf(dialogId), look).apply();
+    }
+
     public static boolean isEnabled(int account, long dialogId) {
         String raw = prefs(account).getString(String.valueOf(dialogId), null);
         return raw != null && raw.startsWith("1|");

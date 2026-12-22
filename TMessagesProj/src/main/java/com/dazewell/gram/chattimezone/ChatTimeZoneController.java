@@ -88,6 +88,18 @@ public final class ChatTimeZoneController {
         return new java.util.HashSet<>(cache(account).keySet());
     }
 
+    /**
+     * The groups' stored payloads, for the settings export (#settings-backup). People are left out: theirs live in the
+     * contact's note, which Telegram syncs. Told apart by id alone, as a group that isn't loaded yet still counts.
+     */
+    public static synchronized java.util.Map<Long, String> exportGroups(int account) {
+        HashMap<Long, String> groups = new HashMap<>();
+        for (java.util.Map.Entry<Long, String> e : cache(account).entrySet()) {
+            if (org.telegram.messenger.DialogObject.isChatDialog(e.getKey()) && parsePayload(e.getValue()) != null) groups.put(e.getKey(), e.getValue());
+        }
+        return groups;
+    }
+
     private static synchronized void putCache(int account, long dialogId, @Nullable String payload) {
         HashMap<Long, String> m = cache(account);
         SharedPreferences.Editor ed;
