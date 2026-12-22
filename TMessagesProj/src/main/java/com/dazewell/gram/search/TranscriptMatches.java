@@ -39,7 +39,8 @@ public final class TranscriptMatches {
         private boolean shown;
 
         private Match(int account, TLRPC.Message message, boolean saved) {
-            super(account, message, null, null, null, null, null, true, true, 0, false, false, saved);
+            // no media check: it touches the disk for every row and a results row never asks
+            super(account, message, null, null, null, null, null, true, false, 0, false, false, saved);
         }
     }
 
@@ -240,7 +241,7 @@ public final class TranscriptMatches {
                 ? "SELECT did FROM dialogs WHERE folder_id = " + request.folderId
                 : request.dialogId + (request.mergeDialogId != 0 ? "," + request.mergeDialogId : "");
         // Voice and round rows come from the media indexes; a topic's history is only listed in media_topics.
-        // The unary plus keeps the planner on the (uid, type) index instead of walking all media of a chat.
+        // The unary plus keeps the planner on media_v4's (uid, type) index instead of walking all media of a chat.
         final String media = " WHERE uid IN (" + dialogs + ") AND type = " + MediaDataController.MEDIA_AUDIO + " AND +mid > 0";
         final String sql = "SELECT m.data, m.mid, m.uid, m.date, m.read_state, m.custom_params FROM ("
                 + "SELECT mid, uid FROM media_v4" + media + " UNION SELECT mid, uid FROM media_topics" + media
@@ -255,9 +256,16 @@ public final class TranscriptMatches {
                 if (TextUtils.isEmpty(transcript) || !matches(transcript, request.words)) continue;
                 final NativeByteBuffer data = cursor.byteBufferValue(0);
                 if (data == null) continue;
-                final TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
-                if (message != null) message.readAttachPath(data, UserConfig.getInstance(account).getClientUserId());
-                data.reuse();
+                TLRPC.Message message = null;
+                try {
+                    message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                    if (message != null) message.readAttachPath(data, UserConfig.getInstance(account).getClientUserId());
+                } catch (Exception e) {
+                    FileLog.e(e); // one unreadable row must not cost the others
+                    message = null;
+                } finally {
+                    data.reuse();
+                }
                 if (message == null) continue;
                 message.id = cursor.intValue(1);
                 message.dialog_id = cursor.longValue(2);

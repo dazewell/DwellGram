@@ -3079,9 +3079,9 @@ The date-component picker at `AlertsCreator.java:4072` accepts a caller-owned ti
 Telethon disables `from_id` for private peers and filters senders locally; it also
 documents failures when sender and type filters are combined
 ([source](https://github.com/LonamiWebs/Telethon/blob/v1/telethon/client/messages.py#L97-L128)).
-The DM pager therefore omits the server sender filter (`DmSearchPager.java:176`),
-advances from raw message IDs before filtering (`:162`), and checks the sender
-locally (`:179`). Using the last displayed match as the cursor stalls on pages
+The DM pager therefore omits the server sender filter (`DmSearchPager.java:180`),
+advances from raw message IDs before filtering (`:196`), and checks the sender
+locally (`:213`). Using the last displayed match as the cursor stalls on pages
 with no matches. These compatibility findings do not prove any particular
 device's empty-result response; observe the response before assigning its cause.
 
@@ -3096,8 +3096,8 @@ therefore needs midnight minus one second and the next local midnight, computed
 from the earliest valid start of each civil date (`DmSearchDates.java:26-31`). Checking only a
 day's duration misses the excluded first and last seconds.
 
-The pager sends only the upper bound (`DmSearchPager.java:172-173`) and checks
-both bounds locally (`:205-206`). This broadens retrieval without shifting the
+The pager sends only the upper bound (`DmSearchPager.java:176-177`) and checks
+both bounds locally (`:209-210`). This broadens retrieval without shifting the
 selected days, at the cost of scanning older pages. Compare raw response counts
 with local rejection counts before attributing an empty result to conversion.
 
@@ -3128,9 +3128,9 @@ Resolve each civil day's earliest valid start with `LocalDate.atStartOfDay`
 excluding selected-day messages and including next-day messages.
 
 Cached result navigation changes position, not the collection
-(`DmSearchPager.java:111`, `:116`). The controller rebuilds lists only when
-matches change (`MediaDataController.java:3903`): `updateSearchResults` searches
-the previous list for each match (`:3788`, `:3808`), so calling it on every arrow
+(`DmSearchPager.java:115`, `:120`). The controller rebuilds lists only when
+matches change (`MediaDataController.java:3908`): `updateSearchResults` searches
+the previous list for each match (`:3791`, `:3814`), so calling it on every arrow
 would add quadratic work to navigation.
 
 Deletion must also update the pager, including IDs still in flight. The chat's
@@ -3138,7 +3138,7 @@ deletion chokepoint runs after the channel guard (`ChatActivity.java:29259-29262
 and passes the search owner and dialog through the account's controller
 (`MediaDataController.java:3734-3736`). The pager retains deleted IDs for the
 search generation and reconciles cached and pending positions
-(`DmSearchPager.java:125-149`), preventing an out-of-range navigation or a stale
+(`DmSearchPager.java:129-153`), preventing an out-of-range navigation or a stale
 response restoring a removed hit. A batch publishes one collection update,
 avoiding a full rebuild for each deleted message.
 
@@ -3572,7 +3572,7 @@ media goes to `media_topics` only (`MessagesStorage.java:17663`, `:17682`). A
 lookup of cached voice, round or photo messages through `media_v4` alone skips
 them, so read both tables and dedupe by chat and message id.
 
-Such a query also needs `+mid > 0`, as upstream writes it: a plain `mid > 0`
+Such a `media_v4` query also needs `+mid > 0`, as upstream writes it: a plain `mid > 0`
 moves the planner off the `(uid, type, date, mid)` index and it walks every
 media row of the chat.
 
