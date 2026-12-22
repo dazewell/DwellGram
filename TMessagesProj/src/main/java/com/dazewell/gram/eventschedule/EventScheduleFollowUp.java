@@ -41,6 +41,8 @@ public final class EventScheduleFollowUp {
     private static final int PAGE = 100;
     private static final int MAX_PAGES = 5;
     private static final int ATTEMPTS = 3;
+    /** already sent, or deleted elsewhere */
+    private static final String GONE = "MESSAGE_ID_INVALID";
     private static final int RETRY_S = 5;
     private static final int MAX_FLOOD_WAIT_S = 60;
 
@@ -70,6 +72,7 @@ public final class EventScheduleFollowUp {
     /** The reply came: move the scheduled message out of the way. The entry must be ARMED. */
     static void cancel(int account, EventScheduleEntry entry) {
         entry.state = EventScheduleEntry.STATE_SENDING;
+        entry.moved = false;
         entry.movingTo = (now(account) + EventScheduleCancelled.MOVE_AHEAD_S) / 60 * 60; // a full minute, like the picker's dates
         move(account, entry, entry.revision, EventScheduleStore.currentGeneration(account), ATTEMPTS);
     }
@@ -77,6 +80,11 @@ public final class EventScheduleFollowUp {
     private static boolean owns(int account, EventScheduleEntry entry, long revision, int generation) {
         return EventScheduleStore.currentGeneration(account) == generation && entry.revision == revision
                 && entry.state == EventScheduleEntry.STATE_SENDING && EventScheduleStore.contains(account, entry.key());
+    }
+
+    private static void finish(int account, EventScheduleEntry entry) {
+        EventScheduleStore.remove(account, entry);
+        EventScheduleNotifier.notifyCancelled(account, entry.dialogId);
     }
 
     private static void move(int account, EventScheduleEntry entry, long revision, int generation, int attemptsLeft) {
@@ -100,6 +108,7 @@ public final class EventScheduleFollowUp {
                 entry.moveRequests.add(ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                     if (EventScheduleStore.currentGeneration(account) != generation) return;
                     if (error == null || "MESSAGE_NOT_MODIFIED".equals(error.text)) {
+                        entry.moved = true;
                         // Before the update, which redraws the messages and is checked against the marks. All of them:
                         // one update can bring the whole album, and a mark on one that did not move matches nothing.
                         for (int j = 0; j < ids.size(); j++) {
@@ -108,7 +117,7 @@ public final class EventScheduleFollowUp {
                         if (response instanceof TLRPC.Updates) {
                             Utilities.stageQueue.postRunnable(() -> MessagesController.getInstance(account).processUpdates((TLRPC.Updates) response, false));
                         }
-                    } else {
+                    } else if (failed[0] == null || !GONE.equals(error.text)) { // one deleted elsewhere says nothing about the rest
                         failed[0] = error.text != null ? error.text : "";
                     }
                     if (--left[0] > 0) return;
@@ -116,8 +125,7 @@ public final class EventScheduleFollowUp {
                     if (failed[0] != null) {
                         onMoveError(account, entry, revision, generation, attemptsLeft - 1, failed[0]);
                     } else if (owns(account, entry, revision, generation)) {
-                        EventScheduleStore.remove(account, entry);
-                        EventScheduleNotifier.notifyCancelled(account, entry.dialogId);
+                        finish(account, entry);
                     }
                 }), ConnectionsManager.RequestFlagFailOnServerErrors)); // or a flood wait is retried out of sight, maybe too late
             }
@@ -143,9 +151,12 @@ public final class EventScheduleFollowUp {
 
     private static void onMoveError(int account, EventScheduleEntry entry, long revision, int generation, int attemptsLeft, String error) {
         if (!owns(account, entry, revision, generation)) return;
-        if ("MESSAGE_ID_INVALID".equals(error)) {
-            // already sent or deleted elsewhere
-            EventScheduleStore.remove(account, entry);
+        if (GONE.equals(error)) {
+            if (entry.moved) {
+                finish(account, entry);
+            } else {
+                EventScheduleStore.remove(account, entry);
+            }
             return;
         }
         int wait = RETRY_S;
@@ -155,6 +166,11 @@ public final class EventScheduleFollowUp {
             AndroidUtilities.runOnUIThread(() -> {
                 if (owns(account, entry, revision, generation)) move(account, entry, revision, generation, attemptsLeft);
             }, wait * 1000L);
+            return;
+        }
+        if (entry.moved) {
+            // the server moves an album as a whole, so the ones that kept failing are out of the way too
+            finish(account, entry);
             return;
         }
         entry.state = EventScheduleEntry.STATE_ARMED;

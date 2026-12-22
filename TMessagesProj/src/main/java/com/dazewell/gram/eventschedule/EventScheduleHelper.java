@@ -299,7 +299,7 @@ public final class EventScheduleHelper {
             Row row = followUp.enabled ? followUp : send;
             row.userTouchedTrigger = send.userTouchedTrigger || followUp.userTouchedTrigger;
             if (followUp.enabled && (repeatPeriod != 0 || scheduleDate == EventScheduleFollowUp.WHEN_ONLINE)) {
-                // also on an edit that only changed the time: left armed, a reply would delete the repeating message
+                // also on an edit that only changed the time: left armed, a reply would move the repeating message away
                 followUp.enabled = false;
                 followUp.userTouchedTrigger = true;
                 followUp.updateChip();
@@ -311,7 +311,7 @@ public final class EventScheduleHelper {
 
         @Override
         public void onSendWhenOnline() {
-            // left armed with its old date, a follow-up would delete the message on their next reply
+            // left armed with its old date, a follow-up would move the message away on their next reply
             if (followUp.enabled || wasFollowUp) commit(EventScheduleFollowUp.WHEN_ONLINE, 0);
         }
     }

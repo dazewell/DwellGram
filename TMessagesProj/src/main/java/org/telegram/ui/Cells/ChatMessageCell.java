@@ -16082,7 +16082,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         // dialog id and timestamp.
         timeString = com.dazewell.gram.chattimezone.ChatTimeZoneRenderer.augmentMessageTime(
                 timeString, currentAccount, messageObject.getDialogId(),
-                messageObject.messageOwner != null ? messageObject.messageOwner.date : 0);
+                messageObject.messageOwner != null ? com.dazewell.gram.eventschedule.EventScheduleCancelled.shownDate(messageObject) : 0);
         currentTimeString = new SpannableStringBuilder(timeString);
         if (signString != null) {
             if (messageObject.messageOwner.via_business_bot_id != 0) {
@@ -16140,7 +16140,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (edited && NaConfig.INSTANCE.getUseEditedIcon().Bool() && TimeStringHelper.editedDrawable != null) {
                 timeTextWidth = timeWidth += TimeStringHelper.editedDrawable.getIntrinsicWidth();
             }
-            if (ayuDeleted && NaConfig.INSTANCE.getUseDeletedIcon().Bool() && TimeStringHelper.deletedDrawable != null) {
+            if (showAyuDeletedMark && NaConfig.INSTANCE.getUseDeletedIcon().Bool() && TimeStringHelper.deletedDrawable != null) {
                 timeTextWidth = timeWidth += TimeStringHelper.deletedDrawable.getIntrinsicWidth();
             }
             if (translated && TimeStringHelper.translatedDrawable != null) {

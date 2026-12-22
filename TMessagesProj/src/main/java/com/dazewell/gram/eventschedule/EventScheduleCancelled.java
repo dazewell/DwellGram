@@ -110,10 +110,13 @@ public final class EventScheduleCancelled {
         return new ArrayList<>(marks(account).values());
     }
 
-    private static synchronized Mark find(int account, long dialogId, int messageId, int date) {
+    private static synchronized Mark byId(int account, long dialogId, int messageId) {
         HashMap<String, Mark> marks = marks(account);
-        if (marks.isEmpty()) return null;
-        Mark mark = marks.get(key(dialogId, messageId));
+        return marks.isEmpty() ? null : marks.get(key(dialogId, messageId));
+    }
+
+    private static Mark find(int account, long dialogId, int messageId, int date) {
+        Mark mark = byId(account, dialogId, messageId);
         return mark != null && mark.date == date ? mark : null;
     }
 
@@ -140,6 +143,24 @@ public final class EventScheduleCancelled {
     public static String dayText(MessageObject message, String text) {
         if (find(message) == null) return text;
         return formatString(R.string.FollowUpCancelledDay, LocaleController.formatDateChat(message.messageOwner.date, true));
+    }
+
+    /** The date an edit of the text sends: an editor opened before the reply still holds the old one, which would undo the move. */
+    public static int editDate(MessageObject message) {
+        Mark mark = byId(message.currentAccount, message.getDialogId(), message.getId());
+        return mark != null && mark.was == message.messageOwner.date ? mark.date : message.messageOwner.date;
+    }
+
+    /** The date the bubble shows. */
+    public static int shownDate(MessageObject message) {
+        Mark mark = find(message);
+        return mark == null ? message.messageOwner.date : mark.was;
+    }
+
+    /** Whether a message with a mark has another date by now, so the mark no longer holds. */
+    static boolean isOutdated(int account, long dialogId, int messageId, int date) {
+        Mark mark = byId(account, dialogId, messageId);
+        return mark != null && mark.date != date;
     }
 
     /** Where a schedule sheet opens for this message: the time it had, or the default once that has passed. */

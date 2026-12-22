@@ -17,7 +17,7 @@ public final class EventScheduleConfig {
     public final List<String> patterns;
     public final boolean regex;
     public final int delaySeconds;
-    /** "Cancel on reply": a match deletes the message instead of sending it. */
+    /** "Cancel on reply": a match moves the message far ahead instead of sending it. */
     public final boolean cancel;
 
     public EventScheduleConfig(int types, List<String> patterns, boolean regex, int delaySeconds, boolean cancel) {

@@ -663,6 +663,8 @@ public class MessageTriggersActivity extends BaseFragment {
                 message.id = cursor.intValue(1);
                 message.date = cursor.intValue(2);
                 message.dialog_id = cursor.longValue(3);
+                // rescheduled elsewhere: without a preview it is not listed as cancelled
+                if (EventScheduleCancelled.isOutdated(account, message.dialog_id, message.id, message.date)) continue;
                 // generateLayout=false: this is a lightweight lookup for a one-line preview, not a
                 // chat row -- updateMessageText() runs unconditionally either way (MessageObject.
                 // java:1952), so the brief text (and Telegram's own localized voice/round/video/

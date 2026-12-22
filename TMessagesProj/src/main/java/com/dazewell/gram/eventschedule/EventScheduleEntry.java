@@ -92,6 +92,8 @@ public final class EventScheduleEntry {
     // Process-local: the far date a reply is moving this message to, 0 for none. Kept across retries, or an album
     // could end up split.
     public int movingTo;
+    // Process-local: the server has moved at least one of its messages.
+    public boolean moved;
     // Process-local: the requests in flight for that.
     public final ArrayList<Integer> moveRequests = new ArrayList<>();
     public long createdAt;
