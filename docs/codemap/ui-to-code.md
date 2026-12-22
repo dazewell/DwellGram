@@ -1228,7 +1228,7 @@ Header: `ChatActivity.updateTitle` (`org/telegram/ui/ChatActivity.java:22988`),
 `ChatAvatarContainer.checkAndUpdateAvatar` (`org/telegram/ui/Components/ChatAvatarContainer.java:1819`),
 the forum's topic list (`TopicsFragment.java:2547`), the topics side panel, whose
 header upstream fills once in its constructor
-(`org/telegram/ui/Components/TopicsSidePanel.java:258`, `:795`), and the header background
+(`org/telegram/ui/Components/TopicsSidePanel.java:258`, `:805`), and the header background
 photo (`com/dazewell/gram/headerbg/HeaderBgDrawer.java:205`). List: `DialogCell`'s
 name, badges, photo and spoken text all ask `nkNameHidden()`
 (`org/telegram/ui/Cells/DialogCell.java:1326`), and the Archived Chats and

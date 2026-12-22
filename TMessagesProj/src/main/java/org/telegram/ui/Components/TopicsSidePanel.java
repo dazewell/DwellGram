@@ -792,7 +792,6 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
         if (id == NotificationCenter.topicsDidLoaded) {
             if ((Long) args[0] == -dialogId) update();
         } else if (id == NotificationCenter.updateInterfaces) {
-            nkBindHeader.run(); // NagramX: #hide-name
             update();
         } else if (id == NotificationCenter.savedMessagesDialogsUpdate) {
             if (saved) update();
@@ -803,6 +802,7 @@ public class TopicsSidePanel extends FrameLayout implements NotificationCenter.N
     }
 
     private void update() {
+        nkBindHeader.run(); // NagramX: #hide-name, here and not on the notification: a detached panel misses that and only gets this on its return
         if (getVisibility() != VISIBLE && progress <= 0 && adapter.getItemCount() > 0) return;
         adapter.update();
         listView.post(this::checkLoadMore);
