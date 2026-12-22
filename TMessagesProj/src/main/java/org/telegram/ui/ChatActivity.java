@@ -40843,7 +40843,7 @@ public class ChatActivity extends BaseFragment implements
         peerNightChip = null;
         if (chatMode != MODE_DEFAULT || UserObject.isUserSelf(currentUser) || UserObject.isBot(currentUser)) return;
         peerNightChip = new com.dazewell.gram.chattimezone.PeerNightChip(currentAccount, dialog_id, contentView, mentionContainer,
-                glassBackgroundDrawableFactory, blurredBackgroundButtonsColorProvider, themeDelegate, new com.dazewell.gram.chattimezone.PeerNightChip.Host() {
+                themeDelegate, new com.dazewell.gram.chattimezone.PeerNightChip.Host() {
             @Override
             public boolean canScheduleDraft() {
                 // selection, search and adding a poll option leave the draft in the hidden field, so ask which bar is up

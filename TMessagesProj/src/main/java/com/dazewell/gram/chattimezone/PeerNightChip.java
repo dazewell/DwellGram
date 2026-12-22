@@ -3,7 +3,10 @@ package com.dazewell.gram.chattimezone;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
-import android.graphics.Canvas;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -21,9 +24,6 @@ import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
-import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
-import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -61,8 +61,6 @@ public final class PeerNightChip {
     private final long dialogId;
     private final ViewGroup parent;
     private final View above;
-    private final BlurredBackgroundDrawableViewFactory glassFactory;
-    private final BlurredBackgroundColorProvider colorProvider;
     private final Theme.ResourcesProvider resourcesProvider;
     private final Host host;
 
@@ -76,14 +74,11 @@ public final class PeerNightChip {
 
     /** @param above the sibling the pill is drawn under, so the mention list can cover it */
     public PeerNightChip(int account, long dialogId, ViewGroup parent, View above,
-                         BlurredBackgroundDrawableViewFactory glassFactory, BlurredBackgroundColorProvider colorProvider,
                          Theme.ResourcesProvider resourcesProvider, Host host) {
         this.account = account;
         this.dialogId = dialogId;
         this.parent = parent;
         this.above = above;
-        this.glassFactory = glassFactory;
-        this.colorProvider = colorProvider;
         this.resourcesProvider = resourcesProvider;
         this.host = host;
         visibility = new BoolAnimator(0, (id, factor, fraction, callee) -> applyVisibility(factor),
@@ -220,41 +215,33 @@ public final class PeerNightChip {
 
     private final class ChipView extends TextView {
 
-        private final BlurredBackgroundDrawable glass;
-
         ChipView(Context context) {
             super(context);
-            glass = glassFactory.create(this, colorProvider);
-            glass.setPadding(dp(TOUCH_INSET));
-            glass.setRadius(dp(RADIUS));
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            setTypeface(AndroidUtilities.bold());
             setSingleLine(true);
             setEllipsize(TextUtils.TruncateAt.END);
             setGravity(Gravity.CENTER);
             setMinHeight(dp(2 * (RADIUS + TOUCH_INSET)));
-            setPadding(dp(TOUCH_INSET + 14), dp(TOUCH_INSET), dp(TOUCH_INSET + 14), dp(TOUCH_INSET));
             setOnClickListener(v -> onClick());
             updateColors();
         }
 
+        /**
+         * Solid accent, not glass: the chat's glass takes the bubble's own colour in many themes and vanishes over a
+         * message. The Monet themes give one's own bubbles that same accent, so the text colour outlines the pill.
+         */
         void updateColors() {
-            final int color = Theme.getColor(Theme.key_glass_defaultText, resourcesProvider);
-            glass.updateColors();
-            setTextColor(color);
-            setBackground(Theme.createInsetRoundRectDrawable(Theme.multAlpha(color, .15f), dp(RADIUS), dp(TOUCH_INSET)));
-            invalidate();
-        }
-
-        @Override
-        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-            super.onSizeChanged(w, h, oldw, oldh);
-            glass.setBounds(0, 0, w, h);
-        }
-
-        @Override
-        public void draw(Canvas canvas) {
-            glass.draw(canvas);
-            super.draw(canvas);
+            final int textColor = Theme.getColor(Theme.key_featuredStickers_buttonText, resourcesProvider);
+            final GradientDrawable shape = new GradientDrawable();
+            shape.setCornerRadius(dp(RADIUS));
+            shape.setColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
+            shape.setStroke(dp(1.5f), textColor);
+            setTextColor(textColor);
+            setBackground(new InsetDrawable(new RippleDrawable(
+                    ColorStateList.valueOf(Theme.multAlpha(textColor, .15f)), shape, null), dp(TOUCH_INSET)));
+            // after the background, whose inset replaces the view's padding
+            setPadding(dp(TOUCH_INSET + 14), dp(TOUCH_INSET), dp(TOUCH_INSET + 14), dp(TOUCH_INSET));
         }
 
         @Override

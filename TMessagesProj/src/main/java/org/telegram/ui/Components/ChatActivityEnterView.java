@@ -9090,6 +9090,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             holdRow.setOnClickListener(v -> {
                 boolean held = com.dazewell.gram.ghosthold.GhostHoldController.toggleHoldMessages();
                 holdSwitch.setChecked(held, true);
+                checkSendButton(true); // NagramX (#send-in-morning): the morning pill hides while messages are held
                 if (!held && messageSendPreview != null) {
                     messageSendPreview.dismissInstant();
                     messageSendPreview = null;
