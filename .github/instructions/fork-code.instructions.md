@@ -31,8 +31,9 @@ constrains `org.telegram.**` does not apply. This is where new logic belongs.
   off it. State written from more than one thread needs a stated
   interleaving story before it is written, not after review finds it.
 - **Rules and calculations ship with tests.** Put time, text and matching logic in
-  a class with no Android or Telegram imports (`seenat/SeenAge` is the shape), add
-  it to `appClasses` in `tests/build.gradle` and test it under `tests/src/test`.
+  a class where nothing it uses needs Android or Telegram code (`seenat/SeenAge` is
+  the shape), add it and the app classes it uses to `appClasses` in
+  `tests/build.gradle`, and test it under `tests/src/test`.
   `.\gradlew.bat -p tests test` takes seconds and needs no Android SDK.
 
 Full rules: `AGENTS.md` and the `repo-workflow` skill.
