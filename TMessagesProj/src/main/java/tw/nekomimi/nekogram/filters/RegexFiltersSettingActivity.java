@@ -96,6 +96,12 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         chatFiltersStartRow = rowCount;
         rowCount += chatEntries.size();
         chatFiltersEndRow = rowCount;
+
+        nameRow(R.string.RegexFiltersEnableInChats, regexFiltersEnableInChatsRow);
+        nameRow(R.string.IgnoreBlocked, ignoreBlockedRow);
+        nameRow(R.string.RegexFiltersSharedHeader, sharedFiltersPageRow);
+        nameRow(R.string.ShadowBan, userFiltersPageRow);
+        nameRow(R.string.RegexFiltersAdd, addChatFilterBtnRow);
     }
 
     @SuppressLint("NotifyDataSetChanged")

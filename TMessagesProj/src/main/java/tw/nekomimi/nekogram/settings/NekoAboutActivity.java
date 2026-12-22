@@ -29,6 +29,11 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
         translationRow = addRow();
         datacenterStatusRow = addRow();
         acknowledgmentsRow = addRow();
+
+        nameRow(R.string.SourceCode, sourceCodeRow);
+        nameRow(R.string.TransSite, translationRow);
+        nameRow(R.string.DatacenterStatus, datacenterStatusRow);
+        nameRow(R.string.Acknowledgments, acknowledgmentsRow);
     }
 
     @Override

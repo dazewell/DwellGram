@@ -254,6 +254,9 @@ public class NekoEmojiSettingsActivity extends BaseNekoSettingsActivity implemen
             placeHolderRow = -1;
         }
         emojiPack2Row = addRow();
+
+        nameRow(R.string.EmojiUseDefault, useSystemEmojiRow);
+        nameRow(R.string.AddEmojiSet, customEmojiAddRow);
     }
 
     public void updatePacks() {

@@ -130,6 +130,16 @@ public class RememberedSendActionSettingsActivity extends BaseNekoXSettingsActiv
     }
 
     @Override
+    public int getBaseGuid() {
+        return 19000;
+    }
+
+    @Override
+    public int getDrawable() {
+        return R.drawable.msg_send;
+    }
+
+    @Override
     public String getTitle() {
         return getString(R.string.RememberedSendAction);
     }

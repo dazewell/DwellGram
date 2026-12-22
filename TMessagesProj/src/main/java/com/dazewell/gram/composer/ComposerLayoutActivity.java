@@ -113,6 +113,19 @@ public class ComposerLayoutActivity extends BaseFragment {
     private static final int GROUP_SEND_SIZE = -9;
     private static final int TAB_HEIGHT = 44;
     private boolean panelTab;
+    /** 0 once scrolled to, so a view rebuilt by a theme change doesn't jump back. */
+    private int focusTitle;
+
+    public ComposerLayoutActivity() {
+        this(0);
+    }
+
+    /** Opens on the tab that has the setting with this title, scrolled to it. */
+    public ComposerLayoutActivity(int focusTitle) {
+        super();
+        this.focusTitle = focusTitle;
+        panelTab = focusTitle != 0 && focusType() != TYPE_CURSOR_STEP && focusType() != TYPE_SENSITIVITY;
+    }
 
     /** The clamp ChatActivityEnterView.getInputTextSizeDp() applies, and NaConfig.inputTextSize's default. */
     private static final int TEXT_SIZE_MIN = 14;
@@ -315,8 +328,42 @@ public class ComposerLayoutActivity extends BaseFragment {
         frameLayout.addView(tabs, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, TAB_HEIGHT, Gravity.TOP | Gravity.LEFT, 0, previewHeight(), 0, 0));
         tabStrip = tabs;
         updatePreview();
+        if (focusTitle != 0) scrollToFocus();
 
         return fragmentView;
+    }
+
+    private int focusType() {
+        if (focusTitle == R.string.ComposerStyle) return TYPE_STYLE;
+        if (focusTitle == R.string.ComposerSendPlacement) return TYPE_SEND_PLACEMENT;
+        if (focusTitle == R.string.ComposerSendSize) return TYPE_SEND_SIZE;
+        if (focusTitle == R.string.InputTextSize) return TYPE_TEXT_SIZE;
+        if (focusTitle == R.string.ComposerScale) return TYPE_SCALE;
+        if (focusTitle == R.string.ComposerRowGap) return TYPE_ROW_GAP;
+        if (focusTitle == R.string.ComposerSwipeExpand) return TYPE_SWIPE_EXPAND;
+        if (focusTitle == R.string.ComposerLists) return TYPE_LISTS;
+        if (focusTitle == R.string.ComposerCursorStep) return TYPE_CURSOR_STEP;
+        if (focusTitle == R.string.ComposerCursorSensitivity) return TYPE_SENSITIVITY;
+        return 0;
+    }
+
+    private void scrollToFocus() {
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).type != focusType()) continue;
+            final int position = i;
+            focusTitle = 0;
+            ((LinearLayoutManager) listView.getLayoutManager()).scrollToPositionWithOffset(position, dp(60));
+            // The row has no view before the first layout, and the highlight needs one.
+            listView.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                @Override
+                public boolean onPreDraw() {
+                    listView.getViewTreeObserver().removeOnPreDrawListener(this);
+                    listView.highlightRow(() -> position);
+                    return true;
+                }
+            });
+            return;
+        }
     }
 
     private void updatePreview() {
