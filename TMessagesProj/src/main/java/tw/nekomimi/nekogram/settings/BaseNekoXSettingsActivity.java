@@ -384,6 +384,13 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
         }
     }
 
+    // NagramX: by its place in the list now: a checkbox has no key in the row map, and a group above may be unfolded
+    public void scrollToCell(AbstractConfigCell cell) {
+        CellGroup cellGroup = getCellGroup();
+        int position = cellGroup == null ? -1 : cellGroup.rows.indexOf(cell);
+        if (position >= 0) scrollToRow(String.valueOf(position), null);
+    }
+
     // NagramX: the cell behind a row, for the settings search
     public AbstractConfigCell getCell(int position) {
         CellGroup cellGroup = getCellGroup();

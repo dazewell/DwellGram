@@ -164,7 +164,7 @@ public class SettingsHelper {
                         guid, title, n_title, f_title, drawable, open
                 );
                 items.add(result);
-                SettingsSearchIndex.addNested(items, cell, guid, f_title, drawable, open);
+                SettingsSearchIndex.addNested(items, cell, guid, f_title, drawable, callback, fragment);
             }
         }
         SettingsSearchIndex.addTo(items, callback);

@@ -344,7 +344,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             @Override
             public void onTextChanged(EditText editText) {
-                search.search(query = editText.getText().toString());
+                // NagramX: titles are matched in lower case, so without this a capital letter found nothing
+                search.search((query = editText.getText().toString()).toLowerCase());
             }
         });
         searchItem.setSearchFieldHint(getString(R.string.Search));

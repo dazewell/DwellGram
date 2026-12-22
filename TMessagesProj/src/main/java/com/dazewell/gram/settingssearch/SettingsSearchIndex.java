@@ -24,6 +24,7 @@ import tw.nekomimi.nekogram.helpers.PasscodeHelper;
 import tw.nekomimi.nekogram.helpers.SettingsHelper;
 import tw.nekomimi.nekogram.helpers.SettingsSearchResult;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
+import tw.nekomimi.nekogram.settings.BaseNekoXSettingsActivity;
 import tw.nekomimi.nekogram.settings.GhostModeActivity;
 import tw.nekomimi.nekogram.settings.NekoAboutActivity;
 import tw.nekomimi.nekogram.settings.NekoChatSettingsActivity;
@@ -127,12 +128,20 @@ public final class SettingsSearchIndex {
     }
 
     /** Entries for the checkboxes that unfold under a row, which are no rows of their own while it is folded. */
-    public static void addNested(ArrayList<SettingsSearchResult> items, AbstractConfigCell cell, int rowGuid, String screenTitle, int icon, Runnable openRow) {
+    public static void addNested(ArrayList<SettingsSearchResult> items, AbstractConfigCell cell, int rowGuid, String screenTitle, int icon, SettingsHelper.Callback callback, BaseNekoXSettingsActivity screen) {
         if (!(cell instanceof ConfigCellTextCheck2)) return;
         ConfigCellTextCheck2 group = (ConfigCellTextCheck2) cell;
         ArrayList<ConfigCellCheckBox> boxes = group.getCheckBox();
         for (int i = 0; i < boxes.size(); i++) {
-            items.add(new SettingsSearchResult(NESTED + rowGuid * 20 + i, boxes.get(i).getTitle(), screenTitle, group.getTitle(), icon, openRow));
+            ConfigCellCheckBox box = boxes.get(i);
+            items.add(new SettingsSearchResult(NESTED + rowGuid * 20 + i, box.getTitle(), screenTitle, group.getTitle(), icon, () -> {
+                callback.presentFragment(screen);
+                // posted for the same reason as in addRows
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (group.isCollapsed()) group.onClick();
+                    screen.scrollToCell(box);
+                });
+            }));
         }
     }
 
