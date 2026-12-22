@@ -287,6 +287,10 @@ Selected scheduled messages show pick numbers, which *Send Now* follows; *Resche
 
 Schedule a message with *Cancel on reply* on, and it is not sent if they answer first. You can limit it to message types or text; in groups, anyone's message counts. A cancelled message stays in Scheduled Messages, faded and moved about a year ahead, and a banner in the chat leads to it until you reschedule or delete it. If your phone is offline, the message is still sent.
 
+### Self-destruct on interaction <!-- #self-destruct -->
+
+*Self-destruct*, in the menu of your own message in private chats and groups, deletes it for everyone once someone reacts, replies directly to it, or a time runs out. The time is off by default. It can replace the text instead, or a photo with a broken image. A line on the message shows it is armed; tap it to change or disarm. Your phone must be running and connected.
+
 ### Upcoming scheduled message banner <!-- #scheduled-message-banner -->
 
 ### Send in their morning <!-- #send-in-morning -->

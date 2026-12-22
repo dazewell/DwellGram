@@ -3564,3 +3564,14 @@ placed from the measured island height (`ChatActivity.checkUi_botMenuPosition`),
 and was not affected.
 
 *(Established 2026-12-22, `#suggestion-gap-fix`; read from the code.)*
+
+## Deleting or editing in a supergroup that isn't loaded hits the wrong messages
+
+`MessagesController.deleteMessages` takes a chat for a supergroup only if `getChat` knows it
+(`MessagesController.java:7663`). After a cold start it may not, and the request then goes out as
+`messages.deleteMessages` with ids that private chats and basic groups share, so with revoke it deletes someone
+else's messages. `getInputPeer` falls back to a basic group the same way (`MessagesController.java:3972`). Anything
+that deletes or edits without an open chat must load the peer first and check its kind;
+`SelfDestructController.withPeer` does.
+
+*(Established 2026-12-22, `#self-destruct`; read from the code, not triggered on a device.)*

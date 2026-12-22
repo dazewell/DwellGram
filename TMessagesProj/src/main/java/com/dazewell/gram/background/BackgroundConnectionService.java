@@ -14,6 +14,7 @@ import android.os.IBinder;
 import androidx.core.app.NotificationCompat;
 
 import com.dazewell.gram.eventschedule.EventScheduleBackground;
+import com.dazewell.gram.selfdestruct.SelfDestructController;
 import com.dazewell.gram.statustrack.StatusTrackController;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -79,7 +80,7 @@ public class BackgroundConnectionService extends Service {
     private static String channel() {
         int all = BackgroundConnection.all();
         // nothing held yet is a sticky restart: only triggers can be told apart before contacts load
-        boolean triggers = all != 0 ? (all & BackgroundConnection.STATUS) == 0 : EventScheduleBackground.anyArmed();
+        boolean triggers = all != 0 ? (all & BackgroundConnection.STATUS) == 0 : EventScheduleBackground.anyArmed() || SelfDestructController.anyArmed();
         return triggers ? CHANNEL_TRIGGERS : CHANNEL_STATUS;
     }
 
@@ -139,6 +140,7 @@ public class BackgroundConnectionService extends Service {
             if (!UserConfig.getInstance(a).isClientActivated()) continue;
             StatusTrackController.getInstance(a).syncBackground();
             EventScheduleBackground.sync(a);
+            SelfDestructController.sync(a);
         }
         if ((BackgroundConnection.all() & BackgroundConnection.STATUS) == 0 && attempt < RESTORE_TRIES) {
             AndroidUtilities.runOnUIThread(() -> restore(attempt + 1), RESTORE_STEP_MS);

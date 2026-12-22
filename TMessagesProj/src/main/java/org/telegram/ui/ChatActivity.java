@@ -521,6 +521,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkbtn_bookmarks_remove = 2108; // NagramX: #bookmarks-chat selection item
     private final static int nkbtn_bookmark_selection = 2109; // NagramX: #bookmarks-selection selection item
     private final static int nkbtn_message_image = 2110; // NagramX: #message-image selection item
+    private final static int nkbtn_self_destruct = 2111; // NagramX: #self-destruct message menu item
 
     public int shareAlertDebugMode = DEBUG_SHARE_ALERT_MODE_NORMAL;
     public boolean shareAlertDebugTopicsSlowMotion;
@@ -45362,6 +45363,10 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void didPressTime(ChatMessageCell cell) {
+            if (com.dazewell.gram.selfdestruct.SelfDestructController.isArmed(cell.getMessageObject())) { // NagramX: #self-destruct
+                com.dazewell.gram.selfdestruct.SelfDestructSheet.show(ChatActivity.this, cell.getMessageObject(), cell.getCurrentMessagesGroup(), ChatActivity.this::updateVisibleRows);
+                return;
+            }
             if (!cell.getMessageObject().isImportedForward() && NaConfig.INSTANCE.getShowTimeHint().Bool()) {
                 showTimeHint(cell);
                 return;
@@ -50546,6 +50551,10 @@ public class ChatActivity extends BaseFragment implements
                 naxStashMessages(messages);
                 break;
             }
+            case nkbtn_self_destruct: { // NagramX: #self-destruct
+                com.dazewell.gram.selfdestruct.SelfDestructSheet.show(this, selectedObject, selectedObjectGroup, this::updateVisibleRows);
+                break;
+            }
             case nkbtn_message_image: { // NagramX: #message-image
                 ArrayList<MessageObject> messages = new ArrayList<>();
                 if (selectedObjectGroup != null) {
@@ -53640,6 +53649,11 @@ public class ChatActivity extends BaseFragment implements
                         items.add(getString(R.string.Stash));
                         options.add(nkbtn_stash);
                         icons.add(R.drawable.msg_archive);
+                    }
+                    if (chatMode == 0 && com.dazewell.gram.selfdestruct.SelfDestructSheet.canArm(selectedObject)) { // NagramX: #self-destruct
+                        items.add(getString(R.string.SelfDestruct));
+                        options.add(nkbtn_self_destruct);
+                        icons.add(R.drawable.msg_autodelete);
                     }
                     if (canForward && currentEncryptedChat == null && NaConfig.INSTANCE.getShowShareAsImage().Bool()) { // NagramX: #message-image, the selection bar's rule
                         items.add(getString(R.string.ShareAsImage));

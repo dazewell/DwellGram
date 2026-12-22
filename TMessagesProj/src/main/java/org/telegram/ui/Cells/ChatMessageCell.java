@@ -3369,7 +3369,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private boolean checkDateMotionEvent(MotionEvent event) {
-        if (!currentMessageObject.isImportedForward() && !NaConfig.INSTANCE.getShowTimeHint().Bool()) {
+        if (!currentMessageObject.isImportedForward() && !NaConfig.INSTANCE.getShowTimeHint().Bool() && !com.dazewell.gram.selfdestruct.SelfDestructController.isArmed(currentMessageObject)) { // NagramX: #self-destruct a tap on the mark opens its sheet
             return false;
         }
         int x = (int) getEventX(event);
@@ -11732,7 +11732,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 hasNewLineForTime = true;
             }
             backgroundWidth = Math.max(maxChildWidth, lastLineWidth) + dp(31);
-            backgroundWidth = Math.max(backgroundWidth, (currentMessageObject.isOutOwner() ? timeWidth + dp(17) : timeWidth) + dp(31));
+            backgroundWidth = Math.max(backgroundWidth, (currentMessageObject.isOutOwner() ? timeWidth + dp(17) : timeWidth) + dp(31) + com.dazewell.gram.selfdestruct.SelfDestructLabel.inset(currentMessageObject, getExtraTextX())); // NagramX: #self-destruct the mark starts where the text does
         } else {
             int diff = maxChildWidth - getExtraTextX() - lastLineWidth;
             if (diff >= 0 && diff <= timeMore) {
@@ -16083,6 +16083,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         timeString = com.dazewell.gram.chattimezone.ChatTimeZoneRenderer.augmentMessageTime(
                 timeString, currentAccount, messageObject.getDialogId(),
                 messageObject.messageOwner != null ? com.dazewell.gram.eventschedule.EventScheduleCancelled.shownDate(messageObject) : 0);
+        timeString = com.dazewell.gram.selfdestruct.SelfDestructLabel.decorate(messageObject, timeString); // NagramX: #self-destruct the mark on an armed message, last because it fits itself to the rest
         currentTimeString = new SpannableStringBuilder(timeString);
         if (signString != null) {
             if (messageObject.messageOwner.via_business_bot_id != 0) {

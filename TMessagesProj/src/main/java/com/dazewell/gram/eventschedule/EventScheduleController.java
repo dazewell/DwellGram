@@ -845,7 +845,11 @@ public final class EventScheduleController {
         }
         ensureWarm(account);
         if (messages == null || messages.isEmpty()) return;
-        if (scheduled) EventScheduleCancelled.onScheduled(account, dialogId, messages);
+        if (scheduled) {
+            EventScheduleCancelled.onScheduled(account, dialogId, messages);
+        } else {
+            com.dazewell.gram.selfdestruct.SelfDestructController.onNewMessages(account, dialogId, messages);
+        }
         if (!hasState(account)) return;
         if (scheduled) {
             claim(account, dialogId, messages);
