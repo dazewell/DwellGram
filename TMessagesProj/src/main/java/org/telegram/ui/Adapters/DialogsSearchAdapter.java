@@ -170,6 +170,8 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     private final Theme.ResourcesProvider resourcesProvider;
 
     private int currentAccount = UserConfig.selectedAccount;
+    // NagramX: the server can't search transcripts, so voice and round messages matched by them are added here.
+    private final com.dazewell.gram.search.TranscriptMatches transcriptMatches = new com.dazewell.gram.search.TranscriptMatches(currentAccount);
 
     private ArrayList<RecentSearchObject> recentSearchObjects = new ArrayList<>();
     private final ArrayList<RecentSearchObject> filteredRecentSearchObjects = new ArrayList<>();
@@ -572,6 +574,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             req.offset_rate = 0;
             req.offset_id = 0;
             req.offset_peer = new TLRPC.TL_inputPeerEmpty();
+            transcriptMatches.startGlobal(query, folderId, currentMessagesFilter.flags);
         }
         lastMessagesSearchString = query;
         lastMessagesSearchFilterFlags = currentMessagesFilter.flags;
@@ -611,7 +614,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                     }
                 }
             }
-            Runnable done = () -> {
+            Runnable done = transcriptMatches.gate(() -> {
                 if (currentReqId == lastReqId && (searchId <= 0 || searchId == lastSearchId)) {
                     waitingResponseCount--;
                     if (error == null) {
@@ -655,6 +658,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                         }
                         searchWas = true;
                         messagesSearchEndReached = res.messages.size() != 20;
+                        transcriptMatches.mergeIntoGlobal(searchResultMessages, messagesSearchEndReached);
                         if (searchId > 0) {
                             lastMessagesSearchId = searchId;
                             if (lastLocalSearchId != searchId) {
@@ -679,7 +683,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                     }
                 }
                 reqId = 0;
-            };
+            });
             if (dialogIdsToGetMaxRead.isEmpty()) {
                 AndroidUtilities.runOnUIThread(done);
             } else {
