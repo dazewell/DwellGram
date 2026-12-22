@@ -40,9 +40,11 @@ public final class DmSearchPager {
     private final ArrayList<MessageObject> matches = new ArrayList<>();
     private final HashSet<Integer> ids = new HashSet<>();
     private final HashSet<Integer> deletedIds = new HashSet<>();
+    private final TranscriptMatches transcripts;
 
     public DmSearchPager(int account) {
         this.account = account;
+        transcripts = new TranscriptMatches(account);
     }
 
     public boolean owns(int guid, long dialogId) {
@@ -73,6 +75,7 @@ public final class DmSearchPager {
         matches.clear();
         ids.clear();
         deletedIds.clear();
+        transcripts.clear();
         query = null;
         filter = null;
         dates = null;
@@ -101,6 +104,7 @@ public final class DmSearchPager {
         ids.clear();
         pendingPosition = 0;
         pendingJump = jump;
+        transcripts.startChat(query, dialogId, 0, 0, sender, dates.minDate, dates.maxDate, filter);
         demand();
     }
 
@@ -175,7 +179,7 @@ public final class DmSearchPager {
         req.limit = 100;
         // Private-chat sender filtering is local: from_id is unreliable in private chats.
         requestId = ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
-            AndroidUtilities.runOnUIThread(() -> {
+            AndroidUtilities.runOnUIThread(transcripts.gate(() -> {
                 if (!active || token != generation) return;
                 requestId = 0;
                 if (error != null || !(response instanceof TLRPC.messages_Messages)) {
@@ -215,6 +219,13 @@ public final class DmSearchPager {
                 }
                 offset = next;
                 complete = page.messages.isEmpty();
+                // Voice messages matched by transcript join once the raw cursor has passed them, so earlier rows never move.
+                for (MessageObject spoken : transcripts.takeFrom(complete ? 0 : next)) {
+                    if (deletedIds.contains(spoken.getId()) || !ids.add(spoken.getId())) continue;
+                    int index = matches.size();
+                    while (index > previousSize && matches.get(index - 1).getId() < spoken.getId()) index--;
+                    matches.add(index, spoken);
+                }
                 loading = !complete && matches.size() < target;
                 boolean jumpNow = pendingJump && pendingPosition < matches.size();
                 if (pendingPosition < matches.size()) position = pendingPosition;
@@ -224,7 +235,7 @@ public final class DmSearchPager {
                     // Yield between sequential raw pages; there is no scan cutoff or silent truncation.
                     AndroidUtilities.runOnUIThread(() -> fetch(token), 1000);
                 }
-            });
+            }));
         }, ConnectionsManager.RequestFlagFailOnServerErrors);
     }
 }

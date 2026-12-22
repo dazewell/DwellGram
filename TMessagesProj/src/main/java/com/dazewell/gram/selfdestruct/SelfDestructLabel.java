@@ -55,7 +55,7 @@ public final class SelfDestructLabel {
                 - ChatTimeZoneRenderer.peerTimeGlyphReserve(message.currentAccount, message.getDialogId());
         String full;
         if (!entry.onInteraction()) {
-            full = formatString(R.string.SelfDestructLabelTime, shortDate(entry.deadline));
+            full = formatString(R.string.SelfDestructLabelTime, shortDate(entry.dueAt()));
         } else if (entry.deadline > 0) {
             full = formatString(R.string.SelfDestructLabelInteractionOrTime, shortDate(entry.deadline));
             if (!fits(full, room)) full = getString(R.string.SelfDestructLabelInteraction);

@@ -289,7 +289,7 @@ Schedule a message with *Cancel on reply* on, and it is not sent if they answer 
 
 ### Self-destruct on interaction <!-- #self-destruct -->
 
-*Self-destruct*, in the menu of your own message in private chats and groups, deletes it for everyone once someone reacts, replies directly to it, or a time runs out. The time is off by default. It can replace the text instead, or a photo with a broken image. A line on the message shows it is armed; tap it to change or disarm. Your phone must be running and connected.
+*Self-destruct*, in the menu of your own message in private chats and groups, deletes it for everyone once someone reacts, replies directly to it, or a time runs out (off by default). It can wait up to 5 minutes after a reaction or reply, and replace the text, or a photo with a broken image, instead. Tap an armed message's line to change or disarm. Your phone must be connected.
 
 ### Upcoming scheduled message banner <!-- #scheduled-message-banner -->
 
@@ -488,6 +488,10 @@ A fast, free voice-to-text option that runs Whisper on Groq. Audio uploads have 
 ### On-device transcription provider <!-- #on-device-transcription -->
 
 Transcribe voice and round video messages offline with Telegram's speech models, free and private. Pick On-device under Voice-to-Text Conversion › Provider, or from Retry with…. Without Premium, Auto uses it when no cloud key is set, and a cloud provider you pick always wins over it. Secret chats always transcribe on the device.
+
+### Search voice messages by what was said <!-- #transcript-search -->
+
+Searching in a chat or from the chat list also finds voice and round video messages by the words in their transcripts, with the matching part highlighted. It covers messages already transcribed on this phone; searching never starts a transcription. Secret chats, a search across all of a forum's topics, and Saved Messages tag searches aren't covered.
 
 ### Retry or switch a transcription provider <!-- #transcribe-retry -->
 

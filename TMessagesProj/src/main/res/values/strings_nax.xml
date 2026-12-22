@@ -1238,6 +1238,7 @@
     <string name="SelfDestructSetFor">Set for %1$s from now</string>
     <string name="SelfDestructSetUntil">Set for %1$s</string>
     <string name="SelfDestructThen">Then</string>
+    <string name="SelfDestructDelay">Delay after a reaction or reply</string>
     <string name="SelfDestructAction">Action</string>
     <string name="SelfDestructDelete">Delete for everyone</string>
     <string name="SelfDestructDeleteInfo">The message disappears from the chat</string>
