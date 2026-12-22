@@ -283,6 +283,13 @@ android {
     sourceSets.main.res.srcDirs += APP_PACKAGE.endsWith('.beta') ? 'src/iconOfficial/res' : 'src/iconUnofficial/res'
 
     namespace = 'org.telegram.messenger'
+
+    // NagramX: tests that need the whole app loaded (tests/README.md). Nothing here reaches an APK.
+    sourceSets.test.java.srcDir '../tests/app/java'
+    testOptions.unitTests {
+        includeAndroidResources = true
+        all { maxHeapSize = '3g' }
+    }
 }
 
 androidComponents {
@@ -399,4 +406,8 @@ dependencies {
     implementation 'app.nekogram.translator:translator:1.6.1'
 
     compileOnly fileTree('libs')
+
+    // NagramX: see testOptions above
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16'
 }
