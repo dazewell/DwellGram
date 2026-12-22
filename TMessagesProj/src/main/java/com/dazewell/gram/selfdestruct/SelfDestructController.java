@@ -56,6 +56,7 @@ public final class SelfDestructController {
     private static final long BUSY_MEDIA_MS = 5 * 60_000;
     private static final long CONFIRM_AFTER_MS = 5000;
     private static final long WAKE_LOCK_MS = 60_000;
+    private static final long SETTLE_MS = 10_000;
     private static final int MAX_ATTEMPTS = 8;
     private static final long RETRY_ALARM_MS = 2 * 60_000;
     private static final long RETRY_ALARM_MAX_MS = 15 * 60_000;
@@ -107,6 +108,8 @@ public final class SelfDestructController {
             SelfDestructStore.remove(account, was);
         }
         SelfDestructStore.put(account, entry);
+        // the delay may be longer than the one that was running
+        if (entry.isMet()) stayAwake(entry.delay * 1000L + WAKE_LOCK_MS);
         polledAtMs[account] = 0;
         sync(account);
         return true;
@@ -617,6 +620,13 @@ public final class SelfDestructController {
         ArrayList<SelfDestructEntry> entries = SelfDestructStore.all(account);
         for (int i = 0; i < entries.size(); i++) {
             SelfDestructEntry entry = entries.get(i);
+            int time = now(account);
+            if (entry.metReaction > time || entry.metReply > time) {
+                // the phone's clock was ahead until the server corrected it
+                entry.metReaction = Math.min(entry.metReaction, time);
+                entry.metReply = Math.min(entry.metReply, time);
+                SelfDestructStore.put(account, entry);
+            }
             if (isDue(account, entry)) {
                 hold = true;
                 if (connected) fire(account, entry);
@@ -655,11 +665,13 @@ public final class SelfDestructController {
     private static void schedule() {
         long left = Long.MAX_VALUE;
         boolean unfinished = false;
+        boolean met = false;
         for (int a = 0; a < ACCOUNTS; a++) {
             if (!SelfDestructStore.hasAny(a) || !UserConfig.getInstance(a).isClientActivated()) continue;
             int now = now(a);
             for (SelfDestructEntry entry : SelfDestructStore.all(a)) {
                 int due = entry.dueAt();
+                met |= entry.isMet();
                 if (entry.fired || due > 0 && due <= now) {
                     unfinished = true;
                 } else if (due > 0) {
@@ -667,6 +679,7 @@ public final class SelfDestructController {
                 }
             }
         }
+        if (!unfinished && !met) settle();
         AndroidUtilities.cancelRunOnUIThread(RECHECK);
         if (unfinished) {
             AndroidUtilities.runOnUIThread(RECHECK, TICK_MS);
@@ -718,6 +731,13 @@ public final class SelfDestructController {
         for (int a = 0; a < ACCOUNTS; a++) {
             if (SelfDestructStore.hasAny(a)) sync(a);
         }
+    }
+
+    /** Nothing is under way any more. Stays up just long enough for the offline packet that follows a request. */
+    private static void settle() {
+        if (awakeUntilMs - SystemClock.elapsedRealtime() <= SETTLE_MS) return;
+        awakeUntilMs = 0;
+        stayAwake(SETTLE_MS);
     }
 
     private static void stayAwake(long ms) {

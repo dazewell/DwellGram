@@ -61,6 +61,11 @@ final class SelfDestructEntry {
         return onReaction || onReply;
     }
 
+    /** A condition was met and its delay runs. */
+    boolean isMet() {
+        return metReaction > 0 || metReply > 0;
+    }
+
     /** Server time to act at as things stand, 0 while nothing is set to happen. */
     int dueAt() {
         int due = deadline;
