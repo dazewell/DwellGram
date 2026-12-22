@@ -696,10 +696,11 @@ public final class EventScheduleStore {
     }
 
     /** Drops scheduled ids that just left the queue (send-now, delete, or the fallback firing). */
-    public static synchronized void purgeIds(int account, long channelId, ArrayList<Integer> ids) {
+    /** MessagesController, UI thread: the server says these scheduled messages of this chat were sent or deleted. */
+    public static synchronized void purgeIds(int account, long dialogId, ArrayList<Integer> ids) {
         boolean changed = false;
         for (EventScheduleEntry e : new ArrayList<>(cache(account).values())) {
-            if (channelId != 0 && e.dialogId != -channelId) continue;
+            if (e.dialogId != dialogId) continue;
             boolean hit = false;
             for (int id : ids) {
                 if (e.serverIds.contains(id)) {

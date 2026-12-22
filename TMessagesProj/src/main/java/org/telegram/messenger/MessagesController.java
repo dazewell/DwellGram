@@ -19837,6 +19837,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (arrayList == null) {
                         continue;
                     }
+                    com.dazewell.gram.eventschedule.EventScheduleStore.purgeIds(currentAccount, key, arrayList); // NagramX: #eventschedule the post below names no dialog for a DM or basic group, and ids repeat between chats
                     ArrayList<Integer> sentMessageIds = scheduledDeletedMessagesSentFinal != null ? scheduledDeletedMessagesSentFinal.get(key) : null;
                     getNotificationCenter().postNotificationName(NotificationCenter.messagesDeleted, arrayList, DialogObject.isChatDialog(key) && ChatObject.isChannel(getChat(-key)) ? -key : 0, true, false, false, 0, sentMessageIds);
                 }

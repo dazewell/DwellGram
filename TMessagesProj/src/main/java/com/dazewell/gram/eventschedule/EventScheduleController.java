@@ -256,7 +256,7 @@ public final class EventScheduleController {
     }
 
     // The observer serves every account (the callback carries the account), so one instance
-    // registered per account covers id remap and scheduled deletes for its whole lifetime.
+    // registered per account covers id remap for its whole lifetime.
     private static final NotificationCenter.NotificationCenterDelegate OBSERVER = (id, account, args) -> {
         if (id == NotificationCenter.messageReceivedByServer) {
             boolean scheduled = args.length > 6 && args[6] instanceof Boolean && (Boolean) args[6];
@@ -269,13 +269,6 @@ public final class EventScheduleController {
             if (message == null) return;
             long groupedId = args.length > 4 && args[4] instanceof Long ? (Long) args[4] : 0L;
             onIdRemap(account, oldId, newId, dialogId, groupedId);
-        } else if (id == NotificationCenter.messagesDeleted) {
-            boolean scheduled = args.length > 2 && args[2] instanceof Boolean && (Boolean) args[2];
-            if (!scheduled) return;
-            @SuppressWarnings("unchecked")
-            ArrayList<Integer> ids = (ArrayList<Integer>) args[0];
-            long channelId = args[1] instanceof Long ? (Long) args[1] : 0L;
-            EventScheduleStore.purgeIds(account, channelId, ids);
         }
     };
 
@@ -300,7 +293,6 @@ public final class EventScheduleController {
         AndroidUtilities.runOnUIThread(() -> {
             NotificationCenter nc = NotificationCenter.getInstance(account);
             nc.addObserver(OBSERVER, NotificationCenter.messageReceivedByServer);
-            nc.addObserver(OBSERVER, NotificationCenter.messagesDeleted);
         });
     }
 
@@ -1149,8 +1141,7 @@ public final class EventScheduleController {
      * off the surviving PENDING entries, so a cancelled fire for this slot never resurrects it.
      *
      * <p>Deliberately leaves the per-account observer registration (OBSERVED/{@code ensureObserver})
-     * alone: it is idempotent and self-guarding (onIdRemap needs a live PENDING hit, purgeIds only
-     * removes), and tearing it down here would risk a double-registration if the slot is reused, for no
+     * alone: it is idempotent and self-guarding (onIdRemap needs a live PENDING hit), and tearing it down here would risk a double-registration if the slot is reused, for no
      * correctness gain now that the state it observes is cleared.
      */
     public static void onAccountLoggedOut(int account) {
