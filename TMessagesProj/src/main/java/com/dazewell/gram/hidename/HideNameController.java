@@ -163,8 +163,13 @@ public final class HideNameController {
     }
 
     /** Folded into DialogCell's redraw key, which knows nothing of this setting. 0 when the row isn't hidden. */
-    public static int drawnHash(int account, long dialogId) {
-        return inList(account, dialogId) ? label(account, dialogId).hashCode() : 0;
+    public static long drawnHash(int account, long dialogId) {
+        if (!inList(account, dialogId)) return 0;
+        String label = label(account, dialogId);
+        // Not String.hashCode(): "FB" and "Ea" share one, and a rename between two such names would never be drawn.
+        long hash = 1;
+        for (int i = 0; i < label.length(); i++) hash = hash * 1_000_003L + label.charAt(i);
+        return hash;
     }
 
     public static int getScope(int account, long dialogId) {
@@ -249,6 +254,12 @@ public final class HideNameController {
         store(account, dialogId, entry);
     }
 
+    /** Called from MessagesController.performLogout, so the next login into this slot doesn't inherit the shown names. */
+    public static synchronized void clearAccountState(int account) {
+        CACHE.remove(account);
+        prefs(account).edit().clear().apply();
+    }
+
     private static void store(int account, long dialogId, @Nullable Entry entry) {
         synchronized (HideNameController.class) {
             SharedPreferences.Editor editor = prefs(account).edit();
@@ -312,15 +323,18 @@ public final class HideNameController {
         return names[start];
     }
 
-    /** A person's first name, or the first word of a group's or channel's title. */
+    /** The first word of a person's first name, or of a group's or channel's title. */
     @Nullable
     private static String firstName(int account, long dialogId) {
+        String name;
         if (DialogObject.isChatDialog(dialogId)) {
             TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
-            return chat == null || chat.title == null ? null : chat.title.trim().split("\\s+")[0];
+            name = chat == null ? null : chat.title;
+        } else {
+            TLRPC.User user = user(account, dialogId);
+            name = user == null ? null : user.first_name;
         }
-        TLRPC.User user = user(account, dialogId);
-        return user == null || user.first_name == null ? null : user.first_name.trim();
+        return name == null ? null : name.trim().split("\\s+")[0];
     }
 
     /** "A. K.", from the first two words that start with a letter or digit; null when there are none. */

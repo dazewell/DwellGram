@@ -23213,7 +23213,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public void checkAndUpdateAvatar() {
-        if (isTopic) {
+        if (isTopic && !UserObject.isBotForum(currentUser)) { // NagramX: #hide-name, a bot forum's topics show the bot's photo, not a topic icon
             return;
         }
         if (currentUser != null) {

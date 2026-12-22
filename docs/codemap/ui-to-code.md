@@ -1220,9 +1220,9 @@ placeholder, and shows the existing enabled bulletin (`ChatPrivacySheet.java:197
 ## Hide name and photo is applied at each place the header and list draw a name
 
 `HideNameController` stores scope, mode and custom name per dialog; a change is
-broadcast as a rename plus a photo change (`com/dazewell/gram/hidename/HideNameController.java:267`),
+broadcast as a rename plus a photo change (`com/dazewell/gram/hidename/HideNameController.java:278`),
 and again as exactly `UPDATE_MASK_CHAT`, the only mask the topic list's header
-listens for (`:270`; `org/telegram/ui/TopicsFragment.java:2835`).
+listens for (`:281`; `org/telegram/ui/TopicsFragment.java:2835`).
 
 Header: `ChatActivity.updateTitle` (`org/telegram/ui/ChatActivity.java:22988`),
 `ChatAvatarContainer.checkAndUpdateAvatar` (`org/telegram/ui/Components/ChatAvatarContainer.java:1819`),
