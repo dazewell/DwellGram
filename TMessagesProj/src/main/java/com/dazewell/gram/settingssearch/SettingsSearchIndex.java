@@ -6,6 +6,7 @@ import android.text.TextUtils;
 
 import com.dazewell.gram.composer.ComposerLayoutActivity;
 import com.dazewell.gram.privacyprofiles.PrivacyProfilesController;
+import com.dazewell.gram.specialchats.SpecialChatsActivity;
 import com.dazewell.gram.helpers.InterfaceStyleController;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -92,6 +93,7 @@ public final class SettingsSearchIndex {
         addScreen(items, callback, 2, R.string.Chat, R.drawable.msg_discussion, NekoChatSettingsActivity::new);
         addScreen(items, callback, 3, R.string.Experimental, R.drawable.msg_fave, NekoExperimentalSettingsActivity::new);
         addScreen(items, callback, 4, R.string.About, R.drawable.msg_info, NekoAboutActivity::new);
+        addScreen(items, callback, 5, R.string.SpecialChats, R.drawable.msg_customize, SpecialChatsActivity::new);
 
         addRows(items, callback, ROOT, ROOT_TITLES, 0, R.drawable.msg_settings, NekoSettingsActivity::new);
         addRows(items, callback, GHOST, GHOST_TITLES, R.string.GhostMode, R.drawable.ayu_ghost, GhostModeActivity::new);
