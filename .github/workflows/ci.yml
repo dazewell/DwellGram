@@ -1,8 +1,8 @@
 name: CI
 
 # The fast validation gate. Runs on every push to dev and every pull request
-# into dev, and only compiles Java/Kotlin — no native (NDK/CMake) build, no
-# signing, no packaging, no Telegram upload. It exists so intermediate pushes
+# into dev. It runs the tests in tests/ and compiles Java/Kotlin — no native
+# (NDK/CMake) build, no signing, no packaging, no Telegram upload. It exists so intermediate pushes
 # get a quick green/red signal without shipping an APK. The release-signed
 # dual-package build that actually lands in Telegram is staging.yml, requested
 # on demand (the build-apk label or a manual dispatch) and still automatic on a
@@ -113,6 +113,38 @@ jobs:
           echo "javac emitted $COUNT .class files"
           if [ "$COUNT" -eq 0 ]; then
             echo "::error::No .class files under TMessagesProj/build/intermediates/javac/debug — javac did not run"
+            exit 1
+          fi
+
+  # DwellGram's own rules and calculations, run on the plain JVM. tests/ is a
+  # Gradle build of its own, so this needs neither the Android SDK nor the media
+  # submodule, and NATIVE_TARGET=SKIP (which disables every task with "test" in
+  # its name in the app module) never reaches it.
+  tests:
+    name: Tests without a phone
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: false
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Run tests
+        run: ./gradlew -p tests test
+      - name: Assert tests ran
+        # Same reason as the class file check above: a skipped task still ends in a green build.
+        run: |
+          COUNT=$(cat tests/build/test-results/test/*.xml 2>/dev/null | grep -c '<testcase ' || true)
+          echo "$COUNT tests ran"
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::No test results under tests/build/test-results/test"
             exit 1
           fi
 

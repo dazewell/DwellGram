@@ -1,0 +1,9 @@
+// A build of its own, not part of the app's: it runs DwellGram's plain Java classes on a computer, without the
+// Android SDK. Run it from the repo root with: gradlew -p tests test
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'dwellgram-tests'

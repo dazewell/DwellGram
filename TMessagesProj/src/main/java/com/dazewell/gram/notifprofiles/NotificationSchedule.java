@@ -50,12 +50,12 @@ public final class NotificationSchedule {
                 int end = Integer.parseInt(f[2].trim());
                 int profile = Integer.parseInt(f[3].trim());
                 if (days <= 0 || days > ALL_DAYS || start < 0 || start > 1439 || end < 0 || end > 1439
-                        || profile < NotificationProfiles.LOUD || profile > NotificationProfiles.PASSIVE) {
+                        || profile < NotificationProfileIds.LOUD || profile > NotificationProfileIds.PASSIVE) {
                     continue;
                 }
                 // schedules only drive the profiles kept locally (Loud, Passive); a rule saved under an older numbering reads
                 // as whatever its number means now, or is dropped above when it is out of range
-                rules.add(new Rule(days, start, end, NotificationProfiles.clamp(profile)));
+                rules.add(new Rule(days, start, end, profile));
             } catch (NumberFormatException ignore) {
             }
             if (rules.size() >= MAX_RULES) break;
