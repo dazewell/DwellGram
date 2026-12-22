@@ -12474,10 +12474,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     if (videoEditedInfo != null && videoEditedInfo.notReadyYet) {
                         thumb = videoEditedInfo.thumb;
                     }
-                    if (thumb == null) {
+                    // NagramX: never use an uncropped or out-of-trim fallback for a gallery round.
+                    if (isRound && videoEditedInfo.cropState != null) {
+                        thumb = com.dazewell.gram.videonote.GalleryRoundEditor.thumbnail(videoEditedInfo);
+                    } else if (thumb == null) {
                         thumb = createVideoThumbnailAtTime(videoPath, startTime);
                     }
-                    if (thumb == null) {
+                    if (thumb == null && !(isRound && videoEditedInfo.cropState != null)) {
                         thumb = createVideoThumbnail(videoPath, MediaStore.Video.Thumbnails.MINI_KIND);
                     }
                     int side = isEncrypted || ttl != 0 ? 90 : 320;
@@ -12523,7 +12526,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
                     // na: Fix filename
                     TLRPC.TL_documentAttributeFilename fileName = new TLRPC.TL_documentAttributeFilename();
-                    fileName.file_name = new File(path).getName();
+                    // NagramX: the round is a new recording as far as the recipient is concerned.
+                    fileName.file_name = isRound && videoEditedInfo.cropState != null ? "video.mp4" : new File(path).getName();
                     document.attributes.add(fileName);
 
                     if (videoEditedInfo != null && videoEditedInfo.notReadyYet) {

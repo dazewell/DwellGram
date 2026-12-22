@@ -7824,6 +7824,19 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
             final ItemOptions options = ItemOptions.makeOptions(containerView, new DarkThemeResourceProvider(), view)
                 .setGravity(Gravity.RIGHT);
+            // NagramX: only the chat gallery can take the video back after the viewer closes.
+            final var gallery = parentChatActivity == null ? null : parentChatActivity.chatAttachAlert;
+            if (gallery != null && gallery.getPhotoLayout() != null && gallery.getPhotoLayout().photoViewerProvider == placeProvider
+                    && !onlyMediaOptions && !canEdit && isCurrentVideo && currentObject instanceof MediaController.PhotoEntry video
+                    && !captionEdit.hasTimer() && !showCaptionTranslate && !hasCurrentVideoEdits(video)
+                    && com.dazewell.gram.videonote.GalleryRoundEditor.available(gallery, video)) {
+                options.add(R.drawable.msg_video, getString(R.string.GalleryRoundSend), () -> {
+                    if (gallery.getPhotoLayout().photoViewerProvider == placeProvider && !checkAnimation()
+                            && currentIndex >= 0 && currentIndex < imagesArrLocals.size() && imagesArrLocals.get(currentIndex) == video) {
+                        gallery.getPhotoLayout().openRoundFromViewer(this, video);
+                    }
+                });
+            }
             if (showCaptionTranslate && LlmConfig.isLLMTranslatorAvailable() && !LlmConfig.llmIsDefaultProvider()) {
                 addTranslateCommentOption(options, R.drawable.magic_stick_solar, getString(R.string.TranslateMessageLLM) + ' ' + "(" + languageText + ")", Translator.providerLLMTranslator);
             }

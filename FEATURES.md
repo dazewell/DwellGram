@@ -405,6 +405,10 @@ A Spoiler button sits beside flash in the round video recorder, and in the Video
 
 Round video recordings warn you before they end. Configured via N-Settings → Chat → Camera → Video Messages, you get a light warning buzz 5 seconds before the cutoff, and a medium cutoff buzz when it actually lands.
 
+### Send a gallery video as a video message <!-- #gallery-round-video -->
+
+Select one video in the attachment gallery and choose *Send as video message* from ⋯, or hold Send in the gallery or full-screen viewer. Drag or pinch to frame the circle, trim up to 59 seconds and tap to pause. *Play Once* is available in the same chats as for recorded video messages.
+
 ### Video Messages settings <!-- #round-video-unify -->
 
 Chats and story replies use the same video message recorder. N-Settings → Chat → Camera → *Video Messages* groups camera, recording, vibration and quality settings. Turn on *Use Camera2* to choose the output resolution, camera resolution and bitrate. They default to 480p, High and 1.2 Mbps.

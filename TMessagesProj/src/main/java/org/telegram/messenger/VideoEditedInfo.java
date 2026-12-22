@@ -824,7 +824,7 @@ public class VideoEditedInfo {
     }
 
     public boolean canAutoPlaySourceVideo() {
-        return roundVideo;
+        return roundVideo && cropState == null; // NagramX: a gallery source can expose content outside the chosen frame.
     }
 
     public static class Part extends TLObject {

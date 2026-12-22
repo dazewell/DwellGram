@@ -3971,6 +3971,17 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             }
 
             ItemOptions options = ItemOptions.makeOptions(containerView, resourcesProvider, writeButton);
+            // NagramX: close the send preview without sending the original selection.
+            if ((currentAttachLayout == photoLayout || currentAttachLayout == photoPreviewLayout)
+                    && com.dazewell.gram.videonote.GalleryRoundEditor.available(this)) {
+                options.add(R.drawable.msg_video, getString(R.string.GalleryRoundSend), () -> {
+                    if (messageSendPreview != null) {
+                        messageSendPreview.dismiss(false);
+                        messageSendPreview = null;
+                    }
+                    photoLayout.openRoundEditor();
+                });
+            }
             if (messageWithCaption != null && (currentAttachLayout == photoLayout || currentAttachLayout == photoPreviewLayout)) {
                 MessagePreviewView.ToggleButton button = new MessagePreviewView.ToggleButton(
                     context,

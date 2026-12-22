@@ -1219,6 +1219,11 @@
     <string name="StatusTrackIsOnline">is online</string>
     <string name="StatusTrackWasOnline">was online %1$s – %2$s</string>
     <string name="StatusTrackHiddenText">Status update</string>
+    <string name="GalleryRoundSend">Send as video message</string>
+    <string name="GalleryRoundHint">Drag to frame · Pinch to zoom · Trim to 59 seconds</string>
+    <string name="GalleryRoundUnavailable">Choose one video without edits, a caption, or a spoiler.</string>
+    <string name="GalleryRoundError">Couldn’t open this video.</string>
+
     <!-- Delete or replace an own message on a reaction, a reply or a timeout #self-destruct -->
     <string name="SelfDestruct">Self-destruct</string>
     <string name="SelfDestructLabelInteraction">Self-destructs on interaction</string>

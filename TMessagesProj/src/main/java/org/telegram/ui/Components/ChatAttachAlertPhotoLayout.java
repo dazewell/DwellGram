@@ -274,6 +274,10 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     private ActionBarMenuSubItem spoilerItem;
     private ActionBarMenuSubItem compressItem;
+    // NagramX: the gallery owns the editor so it cannot outlive the sheet.
+    private static final int roundVideo = -772; // NagramX: albums occupy every ID from 10 upwards.
+    private com.dazewell.gram.videonote.GalleryRoundEditor roundEditor;
+    private MediaController.PhotoEntry pendingRoundEntry; // NagramX: wait for the viewer to release its player.
     private ActionBarMenuSubItem qualityItem;
     private ActionBarMenuSubItem starsItem;
     protected ActionBarMenuSubItem previewItem;
@@ -434,6 +438,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     public PhotoViewer.PhotoViewerProvider photoViewerProvider = new BasePhotoProvider() {
         @Override
         public void onOpen() {
+            pendingRoundEntry = null;
             pauseCameraPreview();
             setCurrentSpoilerVisible(-1, true);
         }
@@ -449,6 +454,12 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             resumeCameraPreview();
             AndroidUtilities.runOnUIThread(()-> setCurrentSpoilerVisible(-1, true), 150);
             onSelectedItemsCountChanged(getSelectedCount());
+            // NagramX: only the gallery viewer can hand off an unchecked video.
+            MediaController.PhotoEntry entry = pendingRoundEntry;
+            pendingRoundEntry = null;
+            if (entry != null && parentAlert.getCurrentAttachLayout() == ChatAttachAlertPhotoLayout.this) {
+                roundEditor = com.dazewell.gram.videonote.GalleryRoundEditor.open(parentAlert, entry);
+            }
         }
 
         @Override
@@ -830,6 +841,8 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         parentAlert.selectedMenuItem.addColoredGap(preview_gap);
         parentAlert.selectedMenuItem.addSubItem(open_in, R.drawable.msg_openin, LocaleController.getString(R.string.OpenInExternalApp));
         compressItem = parentAlert.selectedMenuItem.addSubItem(compress, R.drawable.msg_filehq, LocaleController.getString(R.string.SendWithoutCompression));
+        // NagramX: only a single video can become a round message.
+        parentAlert.selectedMenuItem.addSubItem(roundVideo, R.drawable.msg_video, getString(R.string.GalleryRoundSend)).setVisibility(GONE);
         parentAlert.selectedMenuItem.addSubItem(group, R.drawable.msg_ungroup, LocaleController.getString(R.string.SendWithoutGrouping));
         parentAlert.selectedMenuItem.addColoredGap(media_gap);
         spoilerItem = parentAlert.selectedMenuItem.addSubItem(spoiler, R.drawable.msg_spoiler, LocaleController.getString(R.string.EnablePhotoSpoiler));
@@ -3656,8 +3669,29 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         return 1;
     }
 
+    // NagramX: the viewer closes asynchronously. Its provider owns the handoff.
+    public void openRoundFromViewer(PhotoViewer viewer, MediaController.PhotoEntry entry) {
+        pendingRoundEntry = entry;
+        viewer.closePhoto(true, true);
+        if (viewer.isVisibleOrAnimating()) pendingRoundEntry = null;
+    }
+
+    // NagramX: reopening the picker deletes discarded captures. Only the sent clip leaves that list.
+    public void retainRoundSource(String path) {
+        cameraPhotos.removeIf(item -> item instanceof MediaController.PhotoEntry capture && path.equals(capture.path));
+    }
+
+    public void openRoundEditor() {
+        roundEditor = com.dazewell.gram.videonote.GalleryRoundEditor.open(parentAlert, null);
+    }
+
     @Override
     public void onMenuItemClick(int id) {
+        if (id == roundVideo) { // NagramX: leave the selection intact on cancel.
+            parentAlert.closeHeaderMenu();
+            openRoundEditor();
+            return;
+        }
         if (id == caption) {
             parentAlert.setCaptionAbove(!parentAlert.captionAbove);
             captionItem.setState(!parentAlert.captionAbove, true);
@@ -3893,6 +3927,12 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public void onSelectedItemsCountChanged(int count) {
+        // NagramX: the picker is shared with non-chat flows.
+        if (count == 1 && com.dazewell.gram.videonote.GalleryRoundEditor.available(parentAlert)) {
+            parentAlert.selectedMenuItem.showSubItem(roundVideo);
+        } else {
+            parentAlert.selectedMenuItem.hideSubItem(roundVideo);
+        }
         final boolean hasCompress;
         final boolean hasGroup;
         if (count <= 1 || parentAlert.editingMessageObject != null) {
@@ -4042,6 +4082,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public void onDestroy() {
+        closeRoundEditor(); // NagramX: release the preview even without a camera.
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.cameraInitied);
         GalleryStore.getInstance().removeListener(galleryListener);
         // a gallery waiting for the viewer to close must not reach the shared pool from a closed layout
@@ -4049,8 +4090,17 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         pendingGallery = null;
     }
 
+    private void closeRoundEditor() {
+        pendingRoundEntry = null;
+        if (roundEditor != null) {
+            roundEditor.dismiss();
+            roundEditor = null;
+        }
+    }
+
     @Override
     public void onPause() {
+        closeRoundEditor(); // NagramX: stop playback before the shutter guard.
         if (shutterButton == null) {
             return;
         }
@@ -4527,6 +4577,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public boolean onDismiss() {
+        closeRoundEditor(); // NagramX: host dismissal can bypass the editor buttons.
         if (cameraAnimationInProgress) {
             return true;
         }
