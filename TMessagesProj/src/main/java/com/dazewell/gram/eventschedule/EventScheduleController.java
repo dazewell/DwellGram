@@ -968,7 +968,6 @@ public final class EventScheduleController {
     private static void evaluate(int account, long dialogId, ArrayList<MessageObject> messages) {
         ArrayList<EventScheduleEntry> entries = EventScheduleStore.forDialog(account, dialogId);
         if (entries.isEmpty()) return;
-        EventScheduleBackground.awakeForMatch();
         for (MessageObject message : messages) {
             if (message.isOutOwner() || message.getId() <= 0 || message.messageOwner == null) continue;
             final String text = matchableText(message);
@@ -993,6 +992,7 @@ public final class EventScheduleController {
                 // (see EventScheduleEntry#capturePatternState / #matchPatternIndex).
                 final EventScheduleEntry.PatternState patternState = entry.capturePatternState();
                 // A user regex has no timeout: keep it off the main thread (fork precedent: replace-text).
+                EventScheduleBackground.awakeForMatch();
                 Utilities.globalQueue.postRunnable(() -> {
                     if (entry.matchPatternIndex(patternState, text) < 0) return;
                     AndroidUtilities.runOnUIThread(() -> armWaiting(account, entry, key, patternState.revision));

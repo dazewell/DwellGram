@@ -23,8 +23,6 @@ public final class EventScheduleBackground {
     private static final long SEND_MARGIN_MS = 60_000;
     /** from an incoming message to its match, which may cross to a background queue and back */
     private static final long MATCH_MS = 10_000;
-    /** after the last send, for the offline packet that follows it (BackgroundSendOffline) */
-    private static final long LINGER_MS = 5000;
 
     /** stage queue only */
     private static final long[] lastTickMs = new long[UserConfig.MAX_ACCOUNT_COUNT];
@@ -74,11 +72,14 @@ public final class EventScheduleBackground {
         extend(MATCH_MS);
     }
 
-    /** Main thread. No send is due any more, for any account. */
+    /**
+     * Main thread. No send is due any more, for any account. Stays up long enough for a match still being checked and
+     * for the offline packet that follows a send (BackgroundSendOffline).
+     */
     static void settle() {
         if (awakeUntilMs <= SystemClock.elapsedRealtime()) return;
         awakeUntilMs = 0;
-        extend(LINGER_MS);
+        extend(MATCH_MS);
     }
 
     private static void extend(long ms) {

@@ -120,11 +120,11 @@ public final class EventScheduleStore {
         return out;
     }
 
-    /** Whether any trigger can still fire. "When online" has no date to end on, so it counts for a week. */
+    /** Whether any trigger can still fire. */
     static synchronized boolean hasLive(int account) {
         long now = System.currentTimeMillis() / 1000L;
         for (EventScheduleEntry e : cache(account).values()) {
-            if (e.fallbackDate == 0x7ffffffe ? e.createdAt / 1000L + 7 * 86400L >= now : !isPast(e, now)) return true;
+            if (!isPast(e, now)) return true;
         }
         return false;
     }
