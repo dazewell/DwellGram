@@ -548,6 +548,8 @@ Long-press most settings in N-Settings and choose *Pin to Settings* to put a sho
 
 ### Search all N-Settings <!-- #settings-search -->
 
+The search on the Settings tab and the one inside N-Settings find the settings of every N-Settings screen, including switches in folded groups. Tap a result to go to that setting; a folded group opens by itself. Capital letters don't matter. Switches inside popup menus aren't listed, but the menus themselves are. Always on.
+
 ### News tab <!-- #news-tab -->
 
 Telegram's News feed of channel posts gets a tab right of Chats, in place of Contacts; while it shows, Settings stays where the Calls tab would go. Sponsored posts never appear. N-Settings → General → Interface Style → *Show News Tab*, off by default. It appears only on accounts Telegram offers News to, by default Premium ones.
