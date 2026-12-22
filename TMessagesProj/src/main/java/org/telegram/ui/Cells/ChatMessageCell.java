@@ -3529,7 +3529,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             }
             if (imagePressed) {
-                if (currentMessageObject.isSendError()) {
+                if (com.dazewell.gram.videonote.VideoMessageRetry.needsRetry(currentMessageObject)) {
+                    // NagramX (#video-retry): the whole picture retries, as it restarts a stopped download; stock opens the message menu
+                    imagePressed = false;
+                    buttonPressed = 1;
+                    invalidate();
+                } else if (currentMessageObject.isSendError()) {
                     imagePressed = false;
                     result = false;
                 } else if (currentMessageObject.type == MessageObject.TYPE_GIF && buttonState == -1 && SharedConfig.isAutoplayGifs() && !currentMessageObject.isRepostPreview && photoImage.getAnimation() == null) {
@@ -14760,7 +14765,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 radialProgress.setColorKeys(Theme.key_chat_mediaLoaderPhoto, Theme.key_chat_mediaLoaderPhotoSelected, Theme.key_chat_mediaLoaderPhotoIcon, Theme.key_chat_mediaLoaderPhotoIconSelected);
                 videoRadialProgress.setColorKeys(Theme.key_chat_mediaLoaderPhoto, Theme.key_chat_mediaLoaderPhotoSelected, Theme.key_chat_mediaLoaderPhotoIcon, Theme.key_chat_mediaLoaderPhotoIconSelected);
                 if (com.dazewell.gram.videonote.VideoMessageRetry.needsRetry(currentMessageObject)) {
-                    return MediaActionDrawable.ICON_UPDATE; // NagramX (#video-retry): the retry arrows
+                    return MediaActionDrawable.ICON_DOWNLOAD; // NagramX (#video-retry): the arrow of a stopped download
                 }
                 if (buttonState >= 0 && buttonState < 4) {
                     if (buttonState == 0) {
