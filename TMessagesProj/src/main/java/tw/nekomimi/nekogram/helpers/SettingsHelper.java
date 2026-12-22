@@ -7,8 +7,9 @@ import android.app.Activity;
 import android.net.Uri;
 import android.text.TextUtils;
 
+import com.dazewell.gram.settingssearch.SettingsSearchIndex;
+
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.BaseFragment;
 
@@ -135,6 +136,7 @@ public class SettingsHelper {
         fragments.add(new NekoExperimentalSettingsActivity());
         fragments.add(new NekoTranslatorSettingsActivity());
         fragments.add(new com.dazewell.gram.shortcuts.LauncherShortcutsActivity());
+        fragments.add(new com.dazewell.gram.ui.RememberedSendActionSettingsActivity());
 
         String n_title = getString(R.string.NekoSettings);
         for (BaseNekoXSettingsActivity fragment: fragments) {
@@ -148,8 +150,9 @@ public class SettingsHelper {
                     continue;
                 }
                 int guid = uid + i;
-                // NagramX: nullable() because a row key with no string of its own (Interface Style's "Style") resolves to a LOC_ERR title
-                String title = LocaleController.nullable(getString(key));
+                // NagramX: a row's own title first, its key can name no string at all (Interface Style's "Style" has neither)
+                var cell = fragment.getCell(i);
+                String title = SettingsSearchIndex.title(cell, key);
                 if (title == null || title.isEmpty()) {
                     continue;
                 }
@@ -161,14 +164,16 @@ public class SettingsHelper {
                         guid, title, n_title, f_title, drawable, open
                 );
                 items.add(result);
+                SettingsSearchIndex.addNested(items, cell, guid, f_title, drawable, open);
             }
         }
+        SettingsSearchIndex.addTo(items, callback);
         // NagramX (#input-text-size): this slider lives on the Composer Toolbar screen, which the row
         // walk above can't see, so it gets its own entry to stay findable. 14000 sits past the base
         // guids the settings screens use.
         items.add(new SettingsSearchResult(14000, getString(R.string.InputTextSize), n_title,
                 getString(R.string.ComposerLayoutTitle), R.drawable.msg_customize,
-                () -> callback.presentFragment(new com.dazewell.gram.composer.ComposerLayoutActivity())));
+                () -> callback.presentFragment(new com.dazewell.gram.composer.ComposerLayoutActivity(R.string.InputTextSize))));
         return items;
     }
 }

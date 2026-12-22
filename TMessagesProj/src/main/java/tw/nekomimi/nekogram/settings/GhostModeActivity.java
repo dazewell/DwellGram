@@ -84,6 +84,39 @@ public class GhostModeActivity extends BaseNekoSettingsActivity implements Notif
         showGhostInDrawerRow = addRow();
         showOwnLastSeenRow = addRow();
         showGhostModeStatusRow = addRow();
+
+        nameRow(R.string.DontSendReadMessagePackets, sendReadMessagePacketsRow);
+        nameRow(R.string.DontReadStoriesPackets, sendReadStoriesPacketsRow);
+        nameRow(R.string.DontSendOnlinePackets, sendOnlinePacketsRow);
+        nameRow(R.string.DontSendUploadProgress, sendUploadProgressRow);
+        nameRow(R.string.SendOfflinePacketAfterOnline, sendOfflinePacketAfterOnlineRow);
+        nameRow(R.string.MarkReadAfterSend, markReadAfterSendRow);
+        nameRow(R.string.GhostHoldSwitch, holdMessagesRow);
+        nameRow(R.string.SilentMessageByDefault, sendWithoutSoundRow);
+        nameRow(R.string.GhostModeInDrawer, showGhostInDrawerRow);
+        nameRow(R.string.GhostModeOwnLastSeen, showOwnLastSeenRow);
+        nameRow(R.string.GhostModeStatusIndicator, showGhostModeStatusRow);
+    }
+
+    // NagramX: the five signals are folded under the Ghost Mode row, so unfold it before looking for one
+    @Override
+    public void scrollToTitle(int titleRes) {
+        if (listAdapter != null && !ghostModeMenuExpanded && (titleRes == R.string.DontSendReadMessagePackets || titleRes == R.string.DontReadStoriesPackets
+                || titleRes == R.string.DontSendOnlinePackets || titleRes == R.string.DontSendUploadProgress || titleRes == R.string.SendOfflinePacketAfterOnline)) {
+            toggleGhostMenu();
+        }
+        super.scrollToTitle(titleRes);
+    }
+
+    private void toggleGhostMenu() {
+        ghostModeMenuExpanded ^= true;
+        updateRows();
+        listAdapter.notifyItemChanged(ghostModeToggleRow, PARTIAL);
+        if (ghostModeMenuExpanded) {
+            listAdapter.notifyItemRangeInserted(ghostModeToggleRow + 1, 6);
+        } else {
+            listAdapter.notifyItemRangeRemoved(ghostModeToggleRow + 1, 6);
+        }
     }
 
     @Override
@@ -169,14 +202,7 @@ public class GhostModeActivity extends BaseNekoSettingsActivity implements Notif
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
         if (position == ghostModeToggleRow) {
-            ghostModeMenuExpanded ^= true;
-            updateRows();
-            listAdapter.notifyItemChanged(ghostModeToggleRow, PARTIAL);
-            if (ghostModeMenuExpanded) {
-                listAdapter.notifyItemRangeInserted(ghostModeToggleRow + 1, 6);
-            } else {
-                listAdapter.notifyItemRangeRemoved(ghostModeToggleRow + 1, 6);
-            }
+            toggleGhostMenu();
         } else if (position == sendReadMessagePacketsRow) {
             if (!view.isEnabled()) return;
             NekoConfig.sendReadMessagePackets.toggleConfigBool();

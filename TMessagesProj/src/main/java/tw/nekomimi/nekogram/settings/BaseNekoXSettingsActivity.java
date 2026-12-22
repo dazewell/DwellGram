@@ -384,6 +384,12 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
         }
     }
 
+    // NagramX: the cell behind a row, for the settings search
+    public AbstractConfigCell getCell(int position) {
+        CellGroup cellGroup = getCellGroup();
+        return cellGroup != null && position >= 0 && position < cellGroup.rows.size() ? cellGroup.rows.get(position) : null;
+    }
+
     public HashMap<Integer, String> getRowMapReverse() {
         return rowMapReverse;
     }

@@ -304,6 +304,13 @@ public class NekoPasscodeSettingsActivity extends BaseNekoSettingsActivity imple
 
         showNotificationContentWhenLockedRow = rowCount++;
         showNotificationContentWhenLocked2Row = rowCount++;
+
+        nameRow(R.string.PrivacyProfiles, profilesAddRow);
+        nameRow(R.string.PrivacyProfileShowOnSettingsTab, profilesShowOnTabRow);
+        nameRow(R.string.PasscodeShowInSettings, showInSettingsRow);
+        nameRow(R.string.PasscodeSet, accountsStartRow + 1);
+        nameRow(R.string.PasscodePanicCodeSet, setPanicCodeRow);
+        nameRow(R.string.PasscodeShowMessagePreviewWhenLocked, showNotificationContentWhenLockedRow);
     }
 
     private class ListAdapter extends BaseListAdapter {

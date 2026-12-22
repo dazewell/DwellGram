@@ -64,6 +64,10 @@ public class ConfigCellSelectBox extends AbstractConfigCell implements WithBindC
         return this.bindConfig;
     }
 
+    public String getTitle() {
+        return title;
+    }
+
     public String getKey() {
         return this.key;
     }

@@ -16294,6 +16294,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
 
         private static boolean isSearchResultAvailable(int currentAccount, int guid) {
+            if (!com.dazewell.gram.settingssearch.SettingsSearchIndex.isAvailable(guid)) return false; // NagramX: the passcode screen can be hidden after this list was built
             if (guid >= 1000 && guid <= 1009) {
                 if (!DictationAsr.isLocalTranscriptionAvailable(currentAccount)) {
                     return false;
@@ -16527,6 +16528,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
 
         public void addRecent(Object object) {
+            if (object instanceof SearchResult && com.dazewell.gram.settingssearch.SettingsSearchIndex.isPasscode(((SearchResult) object).guid)) return; // NagramX: a recent would outlive hiding that screen
             int index = recentSearches.indexOf(object);
             if (index >= 0) {
                 recentSearches.remove(index);

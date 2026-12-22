@@ -31,6 +31,8 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.dazewell.gram.settingssearch.SettingsSearchIndex;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.R;
@@ -107,6 +109,11 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         nSettingsEndRow = addRow();
 
         aboutRow = addRow();
+
+        nameRow(R.string.BackupSettings, exportSettingsRow);
+        nameRow(R.string.ImportSettings, importSettingsRow);
+        nameRow(R.string.ResetSettings, resetSettingsRow);
+        nameRow(R.string.RestartApp, appRestartRow);
     }
 
     @Override
@@ -147,6 +154,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                 } catch (Exception ignore) {
                 }
             }));
+
+            results.removeIf(r -> !SettingsSearchIndex.isAvailable(r.guid));
 
             final ArrayList<SettingsSearchResult> filtered = new ArrayList<>(results);
             final String[] currentQuery = new String[]{""};
@@ -266,7 +275,12 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                 if (position < 0 || position >= filtered.size()) return;
                 SettingsSearchResult r = filtered.get(position);
                 try {
-                    if (r.openRunnable != null) r.openRunnable.run();
+                    int rootTitle = SettingsSearchIndex.rootTitle(r.guid);
+                    if (rootTitle != 0) {
+                        scrollToTitle(rootTitle);
+                    } else if (r.openRunnable != null) {
+                        r.openRunnable.run();
+                    }
                 } catch (Exception ignore) {
                 }
                 dialog.dismiss();

@@ -15,6 +15,11 @@ public abstract class AbstractConfigCell {
 
     public abstract int getType();
 
+    // the title the row shows, for the settings search; null when it is just the string named by the key
+    public CharSequence getTitle() {
+        return null;
+    }
+
     public abstract boolean isEnabled();
 
     public abstract void onBindViewHolder(RecyclerView.ViewHolder holder);

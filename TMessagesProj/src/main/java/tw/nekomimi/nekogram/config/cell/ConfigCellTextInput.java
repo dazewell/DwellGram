@@ -66,6 +66,10 @@ public class ConfigCellTextInput extends AbstractConfigCell implements WithBindC
         return bindConfig;
     }
 
+    public String getTitle() {
+        return title;
+    }
+
     public String getKey() {
         return bindConfig == null ? null : bindConfig.getKey();
     }
