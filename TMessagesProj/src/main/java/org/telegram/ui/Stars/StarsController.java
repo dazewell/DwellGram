@@ -4437,6 +4437,9 @@ public class StarsController {
 
     public void hidePaidMessageToast(MessageObject messageObject) {
         if (messageObject == null) return;
+        // NagramX (#video-retry): the closed toast never releases this id, so a retry of the message would wait for it forever
+        sendingPaidMessagesIds.remove(messageObject.getId());
+        postponedPaidMessages.remove(messageObject.getId());
         if (currentPaidMessagesToast != null && currentPaidMessagesToast.dialogId == messageObject.getDialogId()) {
             if (currentPaidMessagesToast.pop(messageObject.getId())) {
                 currentPaidMessagesToast = null;
