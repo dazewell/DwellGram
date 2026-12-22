@@ -235,14 +235,14 @@ public final class NotificationProfiles {
         return ids;
     }
 
-    // What this chat has of its own, else null. Telegram's mute is not ours, and a chat that is only muted has nothing here.
+    // What this chat has of its own, else null, in the words of the chat menu's Alerts item: a bare "Passive" says nothing. Telegram's mute is not ours, and a chat that is only muted has nothing here.
     public static String describeOwn(int account, long dialogId) {
         long[] timer = liveTimer(account, dialogId, System.currentTimeMillis());
         if (timer != null) {
-            return LocaleController.formatString(R.string.NaxNotifTimerActive, LocaleController.getString(labelRes((int) timer[0])), NotificationTimerDialog.untilText(timer[1]));
+            return LocaleController.formatString(R.string.NaxNotifProfileMenuUntil, LocaleController.getString(labelRes((int) timer[0])), NotificationTimerDialog.untilText(timer[1]));
         }
         if (!rules(account, dialogId).isEmpty()) return LocaleController.getString(R.string.SpecialChatsSchedule);
-        return get(account, dialogId) == PASSIVE ? LocaleController.getString(R.string.NaxNotifProfilePassive) : null;
+        return get(account, dialogId) == PASSIVE ? LocaleController.formatString(R.string.NaxNotifProfileMenu, LocaleController.getString(R.string.NaxNotifProfilePassive)) : null;
     }
 
     // The override's profile while it is still in force, else -1. In force until a boundary passes after it was set;
