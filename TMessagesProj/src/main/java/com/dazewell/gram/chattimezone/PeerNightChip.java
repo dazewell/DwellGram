@@ -28,7 +28,6 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorPro
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.TimeZone;
 
@@ -115,13 +114,12 @@ public final class PeerNightChip {
         AndroidUtilities.runOnUIThread(updateRunnable);
     }
 
-    /** Follows the composer's top edge. Selection and search swap the composer through here too. */
+    /** Follows the composer's top edge. Runs on every redraw of the chat, so it only moves the pill. */
     public void setTranslationY(float translationY) {
         this.translationY = translationY;
         if (chip != null) {
             chip.setTranslationY(translationY);
         }
-        requestUpdate();
     }
 
     public void updateColors() {
@@ -195,10 +193,9 @@ public final class PeerNightChip {
         return today.isAfter(now) ? today : ZonedDateTime.of(now.toLocalDate().plusDays(1).atTime(MORNING_HOUR, 0), zone);
     }
 
+    /** 24-hour like the header's clock pill, whose time this repeats. */
     private static String time(ZonedDateTime t) {
-        final Locale locale = LocaleController.getInstance().getCurrentLocale();
-        return t.format(DateTimeFormatter.ofPattern(LocaleController.is24HourFormat ? "HH:mm" : "h:mm a",
-                locale != null ? locale : Locale.getDefault()));
+        return String.format(Locale.US, "%02d:%02d", t.getHour(), t.getMinute());
     }
 
     private String shortName() {

@@ -34051,6 +34051,7 @@ public class ChatActivity extends BaseFragment implements
             scheduledBanner = new com.dazewell.gram.scheduledbanner.ScheduledBanner(getContext(), topPanelLayout, currentAccount, dialog_id, isTopic ? threadMessageId : 0, themeDelegate, this::openScheduledMessages);
             if (!isPaused) scheduledBanner.resume();
         }
+        if (peerNightChip != null) peerNightChip.requestUpdate(); // NagramX (#send-in-morning): a peek expanded into the chat
         nkUpdateChatMenu(); // NagramX: a peek expanded into the chat shows its header icons
         if (currentUser != null && audioCallIconItem != null) {
             TLRPC.UserFull userFull = getMessagesController().getUserFull(currentUser.id);
@@ -54246,6 +54247,7 @@ public class ChatActivity extends BaseFragment implements
         chatInputViewsContainer.setInputBubbleBottomInset(chatActivityEnterView != null ? chatActivityEnterView.getInputBubbleBottomInset() : 0);
         chatInputViewsContainer.setInputBubbleBottomLiftReduction(calculateInputIslandBottomLiftReduction());
         updatePagedownButtonsPosition();
+        if (peerNightChip != null) peerNightChip.requestUpdate(); // NagramX (#send-in-morning): selection, search and the fullscreen field swap the composer through here
         updateBotforumTabsBottomMargin();
         checkUi_botMenuPosition();
         checkUi_BlurHeight();
