@@ -45,7 +45,11 @@ public class BackgroundConnectionService extends Service {
     private static boolean restoring;
     private static final int RESTORE_TRIES = 15;
     private static final long RESTORE_STEP_MS = 2000;
+    /** the first start in this process has been through onStartCommand */
+    private static boolean started;
     private boolean destroyed;
+    /** startForeground went through, so the notification is the service's own and goes away with it */
+    private boolean foreground;
     private String shownChannel;
 
     /** Main thread. Starts the service when the first account needs it and stops it after the last. */
@@ -63,7 +67,7 @@ public class BackgroundConnectionService extends Service {
                 instance = null;
                 running = false;
                 ctx.stopService(new Intent(ctx, BackgroundConnectionService.class));
-            } else if (any && instance != null && !channel().equals(instance.shownChannel)) {
+            } else if (any && instance != null && instance.foreground && !channel().equals(instance.shownChannel)) {
                 NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
                 nm.notify(NOTIFICATION_ID, instance.buildNotification());
             }
@@ -117,6 +121,7 @@ public class BackgroundConnectionService extends Service {
             } else {
                 startForeground(NOTIFICATION_ID, n);
             }
+            foreground = true;
         } catch (Throwable e) {
             FileLog.e(e);
         }
@@ -145,8 +150,11 @@ public class BackgroundConnectionService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // no intent: Android restarted the sticky service after killing the process
-        if (intent == null && !restoring) {
+        // no intent: Android restarted the sticky service after killing the process. A trigger can also start it
+        // first in a process a push brought up, with contacts just as missing
+        boolean cold = intent == null || !started && ApplicationLoader.mainInterfacePaused;
+        started = true;
+        if (cold && !restoring && instance == this) {
             restoring = true;
             AndroidUtilities.runOnUIThread(() -> restore(0));
         }

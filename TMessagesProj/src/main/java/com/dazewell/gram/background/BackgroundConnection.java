@@ -28,10 +28,12 @@ public final class BackgroundConnection {
     public static void set(int account, int reason, boolean want) {
         int was = reasons.get(account);
         int now = want ? was | reason : was & ~reason;
-        reasons.set(account, now);
+        // on release, only once paused: until then holdsUnselected must keep the account from reading as on screen
+        if (now != 0) reasons.set(account, now);
         ConnectionsManager cm = ConnectionsManager.getInstance(account);
         if ((was != 0) != (now != 0)) {
             cm.setAppPaused(now == 0, false);
+            reasons.set(account, now);
             // the counter is shared, so a ref someone else took too few of may have been ours: give a visible
             // account its foreground ref back rather than pause the screen the user is looking at
             if (now == 0 && account == UserConfig.selectedAccount && !ApplicationLoader.mainInterfacePaused && cm.getPauseTime() != 0) {
