@@ -1,5 +1,7 @@
 package com.dazewell.gram.selfdestruct;
 
+import com.dazewell.gram.ui.DelaySliderView;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.FileLog;
@@ -23,6 +25,10 @@ final class SelfDestructEntry {
     int deadline;
     /** server time each condition was turned on at: what happened before doesn't count */
     int sinceReaction, sinceReply;
+    /** seconds between a reaction or a reply and the action. A deadline is exact */
+    int delay;
+    /** server time each condition was met at while the delay runs, 0 for not yet */
+    int metReaction, metReply;
     /** others' reactions by message id when armed, as the server had them; none until it was asked */
     final Map<Integer, Integer> baselines = new ConcurrentHashMap<>();
 
@@ -55,6 +61,14 @@ final class SelfDestructEntry {
         return onReaction || onReply;
     }
 
+    /** Server time to act at as things stand, 0 while nothing is set to happen. */
+    int dueAt() {
+        int due = deadline;
+        if (metReaction > 0) due = due > 0 ? Math.min(due, metReaction + delay) : metReaction + delay;
+        if (metReply > 0) due = due > 0 ? Math.min(due, metReply + delay) : metReply + delay;
+        return due;
+    }
+
     boolean hasMedia() {
         return width > 0 && height > 0;
     }
@@ -72,6 +86,9 @@ final class SelfDestructEntry {
             o.put("deadline", deadline);
             o.put("since_reaction", sinceReaction);
             o.put("since_reply", sinceReply);
+            o.put("delay", delay);
+            o.put("met_reaction", metReaction);
+            o.put("met_reply", metReply);
             JSONObject b = new JSONObject();
             for (Map.Entry<Integer, Integer> e : baselines.entrySet()) b.put(String.valueOf(e.getKey()), e.getValue().intValue());
             o.put("baselines", b);
@@ -104,6 +121,9 @@ final class SelfDestructEntry {
             e.deadline = o.optInt("deadline");
             e.sinceReaction = o.getInt("since_reaction");
             e.sinceReply = o.getInt("since_reply");
+            e.delay = Math.max(0, Math.min(o.optInt("delay"), DelaySliderView.MAX_SECONDS));
+            e.metReaction = o.optInt("met_reaction");
+            e.metReply = o.optInt("met_reply");
             JSONObject b = o.optJSONObject("baselines");
             for (Integer id : e.ids) {
                 if (b != null && b.has(String.valueOf(id))) e.baselines.put(id, b.getInt(String.valueOf(id)));
@@ -114,7 +134,7 @@ final class SelfDestructEntry {
             e.height = o.optInt("h");
             e.fired = o.optBoolean("fired");
             e.deleteSent = o.optBoolean("delete_sent");
-            if (e.dialogId == 0 || e.ids.isEmpty() || !e.fired && !e.onInteraction() && e.deadline <= 0) return null;
+            if (e.dialogId == 0 || e.ids.isEmpty() || !e.fired && !e.onInteraction() && e.dueAt() <= 0) return null;
             return e;
         } catch (Exception ignore) {
             return null;
