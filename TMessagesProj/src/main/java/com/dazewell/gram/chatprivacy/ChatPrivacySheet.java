@@ -8,6 +8,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.dazewell.gram.chatlock.ChatLockController;
+import com.dazewell.gram.chatlock.LockedChatDialogs;
 import com.dazewell.gram.hidelastmessage.HideLastMessageController;
 import com.dazewell.gram.hidelastmessage.HideLastMessageDialog;
 import com.dazewell.gram.hidelastmessage.HideLastMessagePreview;
@@ -357,7 +358,7 @@ public final class ChatPrivacySheet {
             titles.add(LocaleController.getString(labels[i]));
             descriptions.add(LocaleController.getString(infos[i]));
         }
-        PopupHelper.show(LocaleController.getString(title), titles, descriptions, checked, fragment.getParentActivity(), listener, fragment.getResourceProvider());
+        LockedChatDialogs.track(PopupHelper.show(LocaleController.getString(title), titles, descriptions, checked, fragment.getParentActivity(), listener, fragment.getResourceProvider()));
     }
 
     private static void showCoverPicker(BaseFragment fragment, int account, long dialogId, Runnable refresh) {
@@ -374,7 +375,7 @@ public final class ChatPrivacySheet {
                 checked = i;
             }
         }
-        PopupHelper.show(
+        LockedChatDialogs.track(PopupHelper.show(
                 entries,
                 LocaleController.getString(R.string.NaxCoverSheetTitle),
                 checked,
@@ -385,7 +386,7 @@ public final class ChatPrivacySheet {
                     refresh.run();
                 },
                 fragment.getResourceProvider()
-        );
+        ));
     }
 
 }

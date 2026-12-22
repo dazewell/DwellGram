@@ -7,6 +7,8 @@ import android.view.Gravity;
 import android.view.inputmethod.EditorInfo;
 import android.widget.LinearLayout;
 
+import com.dazewell.gram.chatlock.LockedChatDialogs;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
@@ -96,5 +98,6 @@ public final class HideLastMessageDialog {
             AndroidUtilities.showKeyboard(editText);
         }));
         alertDialog.show();
+        LockedChatDialogs.track(alertDialog);
     }
 }
