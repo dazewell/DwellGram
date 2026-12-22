@@ -3130,7 +3130,7 @@ excluding selected-day messages and including next-day messages.
 Cached result navigation changes position, not the collection
 (`DmSearchPager.java:115`, `:120`). The controller rebuilds lists only when
 matches change (`MediaDataController.java:3908`): `updateSearchResults` searches
-the previous list for each match (`:3791`, `:3814`), so calling it on every arrow
+the previous list for each match (`:3791`, `:3811`), so calling it on every arrow
 would add quadratic work to navigation.
 
 Deletion must also update the pager, including IDs still in flight. The chat's
