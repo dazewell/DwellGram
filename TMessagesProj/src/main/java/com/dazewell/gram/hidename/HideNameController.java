@@ -136,6 +136,11 @@ public final class HideNameController {
         return dialogId == 0 ? null : cache(account).get(dialogId);
     }
 
+    /** Every dialog with a stored setting, as a copy (#special-chats). */
+    public static synchronized java.util.Set<Long> dialogs(int account) {
+        return new HashSet<>(cache(account).keySet());
+    }
+
     public static boolean isHidden(int account, long dialogId) {
         return entry(account, dialogId) != null;
     }

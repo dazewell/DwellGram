@@ -98,6 +98,8 @@ Clear Message Database now removes only the media this install has database rows
 
 Each chat's Notifications screen (open a chat → its name → Notifications) has a **Show on Watch** switch under Message Preview, on by default. Turn it off and that chat's message notifications stop reaching a paired Wear OS watch, while the phone notification is unaffected. It isn't available on secret chats — set it on a forum's main chat to cover every topic.
 
+### Chats with special settings <!-- #special-chats -->
+
 ### Notification profile per chat <!-- #notification-profiles --> <!-- #notif-profile-muted -->
 
 Each chat has a **Notification profile**: **Loud** (Telegram's usual alerts, the default), **Passive** (shade only: no status-bar icon, lock screen, sound, vibration, popup or watch) or **Muted** (Telegram's own mute, on every device). Set it on the chat's Notifications screen or with the header bell, which replaces the title's mute icon: tap to cycle, long-press to pick. Not on forum topics.

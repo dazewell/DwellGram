@@ -99,6 +99,11 @@ public final class HideLastMessageController {
         return m;
     }
 
+    /** Every dialog with a stored setting, as a copy (#special-chats). */
+    public static synchronized java.util.Set<Long> dialogs(int account) {
+        return new java.util.HashSet<>(cache(account).keySet());
+    }
+
     /** True when this dialog's last-message preview should be obfuscated in the chat list. */
     public static synchronized boolean isHidden(int account, long dialogId) {
         if (dialogId == 0) return false;
