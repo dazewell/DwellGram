@@ -15485,6 +15485,7 @@ public class ChatActivity extends BaseFragment implements
                 ChatActivity.this.openHashtagSearch(text);
             }
         };
+        if (scheduledBanner != null) scheduledBanner.focus(fragment); // NagramX: a tap on the banner opens the list on its message
         presentFragment(fragment, false);
     }
 

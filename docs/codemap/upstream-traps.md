@@ -2692,8 +2692,8 @@ a scheduled chat at an exact message, wait for that fragment's own `messagesDidL
 (match its `classGuid`), then for its open animation (`openAnimationEnded`) and an
 idle list, and only then call `scrollToMessageId(id, 0, true, 0, true, 0)`, which
 looks the id up exactly and highlights it. Called straight after the first load, the
-list stayed at the bottom on a device. The Message Triggers page does this
-(`MessageTriggersActivity.java:186`, `:231`).
+list stayed at the bottom on a device. `ScheduledFocus.scrollWhenLoaded`
+does this (`ScheduledFocus.java:28`, `:73`).
 
 *(Established 2026-10-12, `#eventschedule`.)*
 
