@@ -6972,6 +6972,17 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         }
     }
 
+    // NagramX (#video-retry): a cancelled conversion stays queued until its thread ends and reports the failure. UI thread only
+    public boolean isVideoConverting(MessageObject messageObject) {
+        for (int a = 0; a < videoConvertQueue.size(); a++) {
+            MessageObject object = videoConvertQueue.get(a).messageObject;
+            if (object.equals(messageObject) && object.currentAccount == messageObject.currentAccount) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void checkForegroundConvertMessage(boolean cancelled) {
         if (!foregroundConvertingMessages.isEmpty()) {
             currentForegroundConvertingVideo = foregroundConvertingMessages.get(0);

@@ -29,6 +29,10 @@ public class AutoDeleteMediaTask {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("checkKeepMedia start task");
             }
+            // NagramX (#video-retry): the recording of an unsent message may exist nowhere else; if that can't be checked, delete nothing
+            if (!com.dazewell.gram.helpers.UnsentMediaGuard.lockFiles()) {
+                return;
+            }
             boolean hasExceptions = false;
             ArrayList<CacheByChatsController> cacheByChatsControllers = new ArrayList<>();
             for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
