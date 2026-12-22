@@ -2000,13 +2000,13 @@ The app passcode never travels. The export asks for `passcodeHash`
 
 Every tap on an uploading photo, video or round, on its X or (for a round)
 anywhere on the circle, goes through `ChatMessageCell.didPressButton` to
-`ChatActivity.didPressCancelSendButton` (`org/telegram/ui/ChatActivity.java:46630`).
+`ChatActivity.didPressCancelSendButton` (`org/telegram/ui/ChatActivity.java:46635`).
 Stock then calls `SendMessagesHelper.cancelSendingMessage`, which **deletes the
 message** (`org/telegram/messenger/SendMessagesHelper.java:1762`). Video messages
 leave before that through `VideoMessageRetry.onPress`.
 
 A retry rebuilds its request from `SendMessageParams.of(MessageObject)`
-(`SendMessagesHelper.java:12741`), so anything that lives only in the first send's
+(`SendMessagesHelper.java:12745`), so anything that lives only in the first send's
 params is lost unless it is copied there, as the spoiler, effect, repeat and channel
 direct-messages recipient are. A story reply still is not.
 
