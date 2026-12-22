@@ -4,6 +4,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
 import android.content.Context;
+import android.media.MediaMetadataRetriever;
 import android.view.MotionEvent;
 
 import org.telegram.ui.Components.VideoTimelinePlayView;
@@ -20,8 +21,8 @@ final class RoundTimeline extends VideoTimelinePlayView {
         this.editor = editor;
     }
 
-    void setClip(String path) {
-        setVideoPath(path, 0, 0, 1, -1);
+    void setClip(MediaMetadataRetriever reader, long duration, int w, int h, int rotation) {
+        attachVideo(reader, duration, w, h, rotation);
         minSpan = Math.min(1, 1000f / getLength());
         maxSpan = Math.min(1, RoundFrame.LIMIT_MS / (float) getLength());
         setLeftRightProgress(0, maxSpan);
@@ -29,6 +30,7 @@ final class RoundTimeline extends VideoTimelinePlayView {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
+        if (!isEnabled()) return false;
         // Same track as VideoTimelinePlayView.onDraw, excluding both white grips.
         float inset = dpf2(12) + dp(10);
         float width = getWidth() - 2 * dpf2(12) - dp(20);

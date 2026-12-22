@@ -44,6 +44,15 @@ public class VideoTimelinePlayView extends View {
     public int getSourceRotation() { return sourceRotation; }
     public int getDisplayWidth() { return videoWidth; }
     public int getDisplayHeight() { return videoHeight; }
+    // NagramX: a fresh round timeline takes ownership after the worker has opened the file.
+    protected void attachVideo(MediaMetadataRetriever reader, long length, int w, int h, int rotation) {
+        mediaMetadataRetriever = reader;
+        videoLength = length;
+        sourceRotation = rotation;
+        boolean swap = rotation == 90 || rotation == 270;
+        videoWidth = swap ? h : w;
+        videoHeight = swap ? w : h;
+    }
     private float progressLeft;
     private float progressRight = 1;
     private float progressPreview;

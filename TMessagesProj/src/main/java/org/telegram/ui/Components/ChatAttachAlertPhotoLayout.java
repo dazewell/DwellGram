@@ -275,7 +275,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     private ActionBarMenuSubItem spoilerItem;
     private ActionBarMenuSubItem compressItem;
     // NagramX: the gallery owns the editor so it cannot outlive the sheet.
-    private static final int roundVideo = 31;
+    private static final int roundVideo = -772; // NagramX: albums occupy every ID from 10 upwards.
     private com.dazewell.gram.videonote.GalleryRoundEditor roundEditor;
     private MediaController.PhotoEntry pendingRoundEntry; // NagramX: wait for the viewer to release its player.
     private ActionBarMenuSubItem qualityItem;

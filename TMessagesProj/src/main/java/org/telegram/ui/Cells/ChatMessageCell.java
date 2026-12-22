@@ -9425,7 +9425,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
 
                     if (currentPhotoObject != null && currentPhotoObject == currentPhotoObjectThumb) {
-                        if (messageObject.type == MessageObject.TYPE_PHOTO || messageObject.hasVideoCover() && !messageObject.isLivePhoto() || messageObject.type == MessageObject.TYPE_EXTENDED_MEDIA_PREVIEW) {
+                        // NagramX: the gallery round's only image is already cropped. Keep it out of the blurred thumb slot.
+                        boolean galleryRound = messageObject.videoEditedInfo != null && messageObject.videoEditedInfo.roundVideo
+                                && messageObject.videoEditedInfo.cropState != null && !messageObject.needDrawBluredPreview()
+                                && !messageObject.isRoundOnce() && !messageObject.isSecretMedia() && !DialogObject.isEncryptedDialog(messageObject.getDialogId());
+                        if (galleryRound || messageObject.type == MessageObject.TYPE_PHOTO || messageObject.hasVideoCover() && !messageObject.isLivePhoto() || messageObject.type == MessageObject.TYPE_EXTENDED_MEDIA_PREVIEW) {
                             currentPhotoObjectThumb = null;
                             currentPhotoObjectThumbStripped = null;
                         } else {

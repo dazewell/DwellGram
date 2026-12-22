@@ -9,6 +9,7 @@ import android.graphics.Matrix;
 import android.graphics.Color;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
+import android.media.MediaExtractor;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.text.TextUtils;
@@ -89,7 +90,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
         }
         if (entry == null || !entry.isVideo || TextUtils.isEmpty(entry.path) || entry.ttl != 0 || entry.starsAmount > 0
                 || entry.hasSpoiler || entry.hasVideoEditsLostAsDocument() || !TextUtils.isEmpty(entry.caption)
-                || sheet.getCommentTextView() != null && !TextUtils.isEmpty(sheet.getCommentTextView().getText())) {
+                || sheet.getCommentView() != null && !TextUtils.isEmpty(sheet.getCommentView().getText())) {
             return null;
         }
         return entry;
@@ -169,6 +170,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
                 return true;
             }
         });
+        pinch.setQuickScaleEnabled(false);
         int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
         preview.setOnClickListener(v -> togglePlayback());
         preview.setOnTouchListener((v, event) -> {
@@ -261,7 +263,39 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
     }
 
     private void prepare() {
-        timeline.setClip(path);
+        timeline.setEnabled(false);
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            MediaMetadataRetriever reader = new MediaMetadataRetriever();
+            try {
+                reader.setDataSource(path);
+                long length = Long.parseLong(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+                int w = Integer.parseInt(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
+                int h = Integer.parseInt(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
+                String value = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
+                int rotation = value == null ? 0 : Integer.parseInt(value);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (closed) {
+                        release(reader);
+                        return;
+                    }
+                    timeline.setClip(reader, length, w, h, rotation);
+                    timeline.setEnabled(true);
+                    startPreview();
+                });
+            } catch (Exception ignored) {
+                release(reader);
+                AndroidUtilities.runOnUIThread(this::fail);
+            }
+        });
+    }
+
+    private static void release(MediaMetadataRetriever reader) {
+        try {
+            reader.release();
+        } catch (Exception ignored) {}
+    }
+
+    private void startPreview() {
         duration = timeline.getLength();
         int width = timeline.getDisplayWidth(), height = timeline.getDisplayHeight();
         if (duration <= 0 || width <= 0 || height <= 0) {
@@ -443,9 +477,27 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
 
     // Runs on the preparation thread. The retriever returns an upright frame.
     public static Bitmap thumbnail(VideoEditedInfo info) {
-        try (MediaMetadataRetriever reader = new MediaMetadataRetriever()) {
+        MediaMetadataRetriever reader = new MediaMetadataRetriever();
+        MediaExtractor samples = new MediaExtractor();
+        try {
+            samples.setDataSource(info.originalPath);
+            int track = MediaController.findTrack(samples, false);
+            if (track < 0) return null;
+            samples.selectTrack(track);
+            samples.seekTo(info.startTime, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
             reader.setDataSource(info.originalPath);
-            Bitmap source = reader.getFrameAtTime(info.startTime, MediaMetadataRetriever.OPTION_CLOSEST);
+            // A time between frames can round backwards. Request actual retained samples only.
+            Bitmap source = null;
+            int attempts = 0;
+            do {
+                long pts = samples.getSampleTime();
+                if (pts < 0 || pts >= info.endTime) break;
+                if (pts < info.startTime) continue;
+                attempts++;
+                try {
+                    source = reader.getFrameAtTime(pts, MediaMetadataRetriever.OPTION_CLOSEST);
+                } catch (RuntimeException ignored) {}
+            } while (source == null && attempts < 2 && samples.advance());
             if (source == null) return null;
             MediaController.CropState crop = info.cropState;
             int w = source.getWidth(), h = source.getHeight();
@@ -457,6 +509,9 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
             return Bitmap.createScaledBitmap(square, 320, 320, true);
         } catch (Exception ignored) {
             return null;
+        } finally {
+            release(reader);
+            samples.release();
         }
     }
 }
