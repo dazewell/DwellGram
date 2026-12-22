@@ -458,7 +458,6 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             MediaController.PhotoEntry entry = pendingRoundEntry;
             pendingRoundEntry = null;
             if (entry != null && parentAlert.getCurrentAttachLayout() == ChatAttachAlertPhotoLayout.this) {
-                android.util.Log.i("RoundEditor", "NAX_SMOKE_gallery-round-video viewer closed");
                 roundEditor = com.dazewell.gram.videonote.GalleryRoundEditor.open(parentAlert, entry);
             }
         }
@@ -3672,14 +3671,12 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     // NagramX: the viewer closes asynchronously. Its provider owns the handoff.
     public void openRoundFromViewer(PhotoViewer viewer, MediaController.PhotoEntry entry) {
-        android.util.Log.i("RoundEditor", "NAX_SMOKE_gallery-round-video BEGIN viewer menu");
         pendingRoundEntry = entry;
         viewer.closePhoto(true, true);
         if (viewer.isVisibleOrAnimating()) pendingRoundEntry = null;
     }
 
     public void openRoundEditor() {
-        android.util.Log.i("RoundEditor", "NAX_SMOKE_gallery-round-video BEGIN selection menu");
         roundEditor = com.dazewell.gram.videonote.GalleryRoundEditor.open(parentAlert, null);
     }
 
