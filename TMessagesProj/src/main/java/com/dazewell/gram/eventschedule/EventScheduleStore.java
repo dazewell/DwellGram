@@ -205,6 +205,7 @@ public final class EventScheduleStore {
             ApplicationLoader.applicationContext.getSharedPreferences(prefsName(account), 0)
                     .edit().clear().apply();
             EventScheduleCancelled.clear(account);
+            com.dazewell.gram.selfdestruct.SelfDestructController.clearAccountState(account);
         } catch (Throwable ignore) {
         }
     }

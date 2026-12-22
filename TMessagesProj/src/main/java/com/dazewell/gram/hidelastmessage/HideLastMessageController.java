@@ -41,6 +41,7 @@ public final class HideLastMessageController {
     private static final Map<Integer, HashMap<Long, Integer>> MODES = new HashMap<>();
     private static final Map<Integer, Boolean> LOADED = new HashMap<>();
 
+    // The numbers are written into settings backups (ChatSettingsBackup), so add new modes at the end.
     public static final int MODE_TEXT = 0;
     public static final int MODE_STATUS = 1;
     public static final int MODE_UNREAD = 2;

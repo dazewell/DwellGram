@@ -274,10 +274,40 @@ public final class HideNameController {
                 editor.remove(key);
             } else {
                 cache(account).put(dialogId, entry);
-                editor.putString(key, SCOPE_NAMES[entry.scope] + "," + PHOTO_NAMES[entry.photo] + "," + entry.everyday + "|" + MODE_NAMES[entry.mode] + "|" + entry.custom);
+                editor.putString(key, serialize(entry));
             }
             editor.apply();
         }
+        notifyChanged(account);
+    }
+
+    private static String serialize(Entry entry) {
+        return SCOPE_NAMES[entry.scope] + "," + PHOTO_NAMES[entry.photo] + "," + entry.everyday + "|" + MODE_NAMES[entry.mode] + "|" + entry.custom;
+    }
+
+    /** Every hidden dialog with its stored value, for the settings export (#settings-backup). */
+    public static synchronized Map<Long, String> exportAll(int account) {
+        Map<Long, String> values = new HashMap<>();
+        for (Map.Entry<Long, Entry> stored : cache(account).entrySet()) values.put(stored.getKey(), serialize(stored.getValue()));
+        return values;
+    }
+
+    /** Takes values from {@link #exportAll}; dialogs that aren't in it keep what they have. */
+    public static void importAll(int account, Map<Long, String> values) {
+        if (values.isEmpty()) return;
+        synchronized (HideNameController.class) {
+            SharedPreferences.Editor editor = prefs(account).edit();
+            for (Map.Entry<Long, String> value : values.entrySet()) {
+                Entry entry = parse(value.getValue());
+                cache(account).put(value.getKey(), entry);
+                editor.putString(Long.toString(value.getKey()), serialize(entry));
+            }
+            editor.apply();
+        }
+        notifyChanged(account);
+    }
+
+    private static void notifyChanged(int account) {
         // The same signals a real rename and photo change send, so every header and row on screen rebinds itself.
         NotificationCenter center = NotificationCenter.getInstance(account);
         center.postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_NAME | MessagesController.UPDATE_MASK_CHAT_NAME
