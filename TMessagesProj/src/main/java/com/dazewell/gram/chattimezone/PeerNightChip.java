@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
 import com.dazewell.gram.ghosthold.GhostHoldController;
+import com.dazewell.gram.hidename.HideNameController;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -201,7 +202,7 @@ public final class PeerNightChip {
     }
 
     private String shortName() {
-        final String name = ChatTimeZoneController.getDialogName(account, dialogId);
+        final String name = HideNameController.chatName(account, dialogId, ChatTimeZoneController.getDialogName(account, dialogId));
         if (name.length() <= MAX_NAME_LENGTH) {
             return name;
         }
