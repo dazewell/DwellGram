@@ -303,7 +303,7 @@ public final class TranscriptMatches {
                 for (String word : request.words) {
                     if (word.length() > longest.length()) longest = word;
                 }
-                match.setQuery(longest);
+                match.setQuery(asWritten(message.message, longest));
             }
             found.add(match);
         }
@@ -357,6 +357,13 @@ public final class TranscriptMatches {
         return text.toLowerCase(Locale.ROOT).replace('ё', 'е');
     }
 
+    /** The word as the transcript spells it, so a row found as "елка" still highlights "ёлка". */
+    private static String asWritten(String transcript, String word) {
+        final String text = normalize(transcript);
+        final int at = find(text, word);
+        return at < 0 || text.length() != transcript.length() ? word : transcript.substring(at, at + word.length());
+    }
+
     private static String[] words(String query) {
         // hashtags and usernames are looked up as such, nobody says them out loud
         if (query.isEmpty() || "#$@".indexOf(query.charAt(0)) >= 0) return new String[0];
@@ -371,12 +378,16 @@ public final class TranscriptMatches {
     private static boolean matches(String transcript, String[] words) {
         final String text = normalize(transcript);
         for (String word : words) {
-            final boolean anywhere = !separatesWords(word.codePointAt(0));
-            int at = text.indexOf(word);
-            while (at > 0 && !anywhere && isWordPart(text.codePointBefore(at))) at = text.indexOf(word, at + 1);
-            if (at < 0) return false;
+            if (find(text, word) < 0) return false;
         }
         return true;
+    }
+
+    private static int find(String text, String word) {
+        final boolean anywhere = !separatesWords(word.codePointAt(0));
+        int at = text.indexOf(word);
+        while (at > 0 && !anywhere && isWordPart(text.codePointBefore(at))) at = text.indexOf(word, at + 1);
+        return at;
     }
 
     private static boolean isWordPart(int codePoint) {
