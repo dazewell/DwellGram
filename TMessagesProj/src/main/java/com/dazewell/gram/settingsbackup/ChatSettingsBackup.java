@@ -12,6 +12,7 @@ import com.dazewell.gram.chatlock.ChatLockController;
 import com.dazewell.gram.chatprivacy.NotificationCoverController;
 import com.dazewell.gram.chattimezone.ChatTimeZoneController;
 import com.dazewell.gram.chattimezone.ChatTimeZoneTemplate;
+import com.dazewell.gram.eventschedule.EventScheduleEntry;
 import com.dazewell.gram.eventschedule.EventSchedulePresetStore;
 import com.dazewell.gram.headerbg.HeaderBgSettings;
 import com.dazewell.gram.helpers.WearBridgeHelper;
@@ -297,9 +298,10 @@ public final class ChatSettingsBackup {
                 int delay = preset.get("delay").getAsInt();
                 ArrayList<String> patterns = new ArrayList<>();
                 for (JsonElement pattern : preset.getAsJsonArray("patterns")) patterns.add(pattern.getAsString());
-                // add refuses a name that is taken, replace one that isn't
+                // add refuses a name that is taken, replace one that isn't; both refuse a preset with nothing to match
                 if (!EventSchedulePresetStore.add(account, generation, name, types, patterns, regex, delay)
-                        && !EventSchedulePresetStore.replace(account, generation, name, types, patterns, regex, delay)) {
+                        && !EventSchedulePresetStore.replace(account, generation, name, types, patterns, regex, delay)
+                        && EventSchedulePresetStore.getAll(account).size() >= EventScheduleEntry.MAX_PRESET_COUNT) {
                     full = true;
                 }
             } catch (RuntimeException e) {

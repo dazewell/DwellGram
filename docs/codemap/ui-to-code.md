@@ -1972,7 +1972,7 @@ N-Settings → Export Settings writes four preference files (`mainconfig`,
 `userconfing`, `themeconfig`, `nkmrcfg`) plus one `dwellgram` section with the
 fork's own per-chat and per-account stores, built by `ChatSettingsBackup`
 (`tw/nekomimi/nekogram/helpers/SettingsBackupHelper.java:135`,
-`com/dazewell/gram/settingsbackup/ChatSettingsBackup.java:116`, `:228`). A new
+`com/dazewell/gram/settingsbackup/ChatSettingsBackup.java:117`, `:229`). A new
 `<feature>_<account>` store is not picked up by itself: add it to both methods.
 A new dynamic key in `nkmrcfg` is exported but dropped on import unless its
 prefix is listed (`SettingsBackupHelper.java:202`).
