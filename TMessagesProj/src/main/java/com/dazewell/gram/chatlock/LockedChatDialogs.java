@@ -3,13 +3,14 @@ package com.dazewell.gram.chatlock;
 import android.app.Dialog;
 
 import org.telegram.messenger.FileLog;
+import org.telegram.ui.ActionBar.BottomSheet;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Iterator;
 
 /**
- * The per-chat editors that show themselves instead of going through the fragment's showDialog(), so nothing closes them
+ * Per-chat editors that show themselves instead of going through the fragment's showDialog(), so nothing closes them
  * when the app leaves the screen. Each is a window of its own, above the passcode cover, and would stay usable once the
  * chat behind it has locked again. {@link ChatLockController#clearUnlocked} closes them. Main thread only.
  */
@@ -50,6 +51,8 @@ public final class LockedChatDialogs {
         for (int i = open.size() - 1; i >= 0; i--) {
             Dialog dialog = open.get(i).dialog.get();
             if (dialog == null || !dialog.isShowing()) continue;
+            // still showing while it animates out: the user has already closed it, so what they picked counts
+            if (dialog instanceof BottomSheet && ((BottomSheet) dialog).isDismissed()) continue;
             if (open.get(i).beforeClose != null) open.get(i).beforeClose.run();
             try {
                 dialog.dismiss();

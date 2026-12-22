@@ -63,9 +63,10 @@ public class AutoDeletePopupWrapper {
         item = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_customize, customTitle, false, resourcesProvider);
         item.setOnClickListener(view -> {
             dismiss();
-            AlertsCreator.createAutoDeleteDatePickerDialog(context, type, resourcesProvider, (notify, timeInMinutes, scheduleRepeatPeriod) -> {
+            // NagramX: shows itself, so nothing else closes it when a locked chat locks again
+            com.dazewell.gram.chatlock.LockedChatDialogs.track(AlertsCreator.createAutoDeleteDatePickerDialog(context, type, resourcesProvider, (notify, timeInMinutes, scheduleRepeatPeriod) -> {
                 callback.setAutoDeleteHistory(timeInMinutes * 60, timeInMinutes == 0 ? UndoView.ACTION_AUTO_DELETE_OFF : UndoView.ACTION_AUTO_DELETE_ON);
-            });
+            }).create());
         });
         disableItem = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_disable, LocaleController.getString(R.string.AutoDeleteDisable), false, resourcesProvider);
         disableItem.setOnClickListener(view -> {
