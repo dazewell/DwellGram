@@ -986,7 +986,7 @@ public final class EventScheduleController {
         // OR: a matching type is enough on its own; otherwise the pattern can still match.
         // A follow-up with neither is cancelled by any reply.
         if (typeSet ? entry.matchesType(message, text) : entry.cancel && !patternSet) {
-            armWaiting(account, entry, key, entry.revision);
+            armWaiting(account, entry, key, entry.revision, message.getId());
             return;
         }
         if (!patternSet || text == null) return;
@@ -999,7 +999,7 @@ public final class EventScheduleController {
         EventScheduleBackground.awakeForMatch();
         Utilities.globalQueue.postRunnable(() -> {
             if (entry.matchPatternIndex(patternState, text) < 0) return;
-            AndroidUtilities.runOnUIThread(() -> armWaiting(account, entry, key, patternState.revision));
+            AndroidUtilities.runOnUIThread(() -> armWaiting(account, entry, key, patternState.revision, message.getId()));
         });
     }
 
@@ -1018,12 +1018,12 @@ public final class EventScheduleController {
         return message.messageText.toString();
     }
 
-    private static void armWaiting(int account, EventScheduleEntry entry, String key, long revision) {
+    private static void armWaiting(int account, EventScheduleEntry entry, String key, long revision, int messageId) {
         if (entry.state != EventScheduleEntry.STATE_ARMED || entry.revision != revision
                 || isSuppressed(account, key)
                 || !EventScheduleStore.contains(account, key)) return;
         if (entry.cancel) {
-            EventScheduleFollowUp.cancel(account, entry);
+            EventScheduleFollowUp.cancel(account, entry, messageId);
             return;
         }
         entry.state = EventScheduleEntry.STATE_WAITING;

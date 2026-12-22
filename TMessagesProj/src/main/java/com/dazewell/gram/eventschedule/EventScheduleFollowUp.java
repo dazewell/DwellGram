@@ -26,7 +26,7 @@ import org.telegram.tgnet.TLRPC;
 import java.util.ArrayList;
 
 /**
- * "Follow up if no reply": the reverse of Send on event. The matcher is shared; a hit deletes the scheduled message
+ * "Cancel on reply": the reverse of Send on event. The matcher is shared; a hit deletes the scheduled message
  * instead of sending it. Telegram's server sends it at its date whatever this phone does, so a reply the phone missed
  * is looked for once more in the last minute. That check is best effort: a phone that is off, offline or kept asleep
  * still lets the message go out.
@@ -72,7 +72,8 @@ public final class EventScheduleFollowUp {
     // --- cancelling ---
 
     /** The reply came: delete the scheduled message. The entry must be ARMED. */
-    static void cancel(int account, EventScheduleEntry entry) {
+    static void cancel(int account, EventScheduleEntry entry, int replyId) {
+        entry.replyId = replyId;
         entry.state = EventScheduleEntry.STATE_SENDING;
         delete(account, entry, entry.revision, EventScheduleStore.currentGeneration(account), ATTEMPTS);
     }
@@ -120,6 +121,7 @@ public final class EventScheduleFollowUp {
         // The server also accepts a delete that came too late. The message going out removes the entry, but that
         // update can lag, so past the date nothing is claimed.
         boolean cancelled = EventScheduleStore.contains(account, entry.key()) && now(account) < entry.fallbackDate;
+        if (cancelled) EventScheduleCancelled.save(account, entry);
         EventScheduleStore.remove(account, entry);
         for (int i = 0; i < ids.size(); i++) {
             AyuState.permitDeleteMessage(account, dialogId, ids.get(i), true);

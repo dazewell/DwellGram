@@ -322,7 +322,7 @@ public final class EventScheduleHelper {
         final int[] editIds;
         final int[] editLocalIds;
         final Runnable onChanged;
-        /** the "Follow up if no reply" chip rather than "Send on event" */
+        /** the "Cancel on reply" chip rather than "Send on event" */
         final boolean cancel;
         Row other;
         // Logout generation tokens for this slot, captured when the Row is constructed -- before the

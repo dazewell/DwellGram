@@ -202,6 +202,7 @@ public final class EventScheduleStore {
         try {
             ApplicationLoader.applicationContext.getSharedPreferences(prefsName(account), 0)
                     .edit().clear().apply();
+            EventScheduleCancelled.clear(account);
         } catch (Throwable ignore) {
         }
     }
