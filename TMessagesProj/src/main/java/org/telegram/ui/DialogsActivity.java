@@ -703,6 +703,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean searching;
     private boolean searchWas;
     private boolean onlySelect;
+    public boolean nkIsPicker() { return onlySelect; } // NagramX: #hide-name, a picker's folder tabs and archive reuse the plain list types
     private boolean canSelectTopics;
     private String searchString;
     private String initialSearchString;

@@ -192,7 +192,8 @@ public final class HeaderBgSheet {
             content.addView(enableCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             if (!hasPhoto) {
                 TextInfoPrivacyCell noPhoto = new TextInfoPrivacyCell(context, 21, rp);
-                noPhoto.setText(getString(R.string.HeaderBackgroundNoPhoto));
+                noPhoto.setText(getString(com.dazewell.gram.hidename.HideNameController.inChat(fragment.getCurrentAccount(), fragment.getDialogId())
+                        ? R.string.HeaderBackgroundPhotoHidden : R.string.HeaderBackgroundNoPhoto));
                 content.addView(noPhoto, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             } else {
                 addSpacer(content, 8);

@@ -36,6 +36,7 @@ import org.telegram.ui.Components.ChatActivityTopPanelLayout;
 
 import com.dazewell.gram.helpers.InterfaceStyleController;
 import com.dazewell.gram.helpers.InterfaceStyleSolidHeader;
+import com.dazewell.gram.hidename.HideNameController;
 
 import java.lang.ref.WeakReference;
 
@@ -200,7 +201,8 @@ public final class HeaderBgDrawer implements NotificationCenter.NotificationCent
     private void loadPhoto() {
         TLObject peer = peer();
         ImageLocation big = peer != null ? ImageLocation.getForUserOrChat(account, peer, ImageLocation.TYPE_BIG) : null;
-        hasPhoto = big != null;
+        // A photo hidden in Chat privacy must not come back as the header's background.
+        hasPhoto = big != null && !HideNameController.inChat(account, fragment.getDialogId());
         if (!hasPhoto) {
             imageReceiver.clearImage();
             return;

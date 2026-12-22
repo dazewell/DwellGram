@@ -44,7 +44,6 @@ public final class ChatMenuController {
     private final List<List<String>> layout = ChatMenuLayout.snapshot();
     private final HashMap<String, ActionBarMenuItem> icons = new HashMap<>();
     private final HashSet<String> available = new HashSet<>();
-    private boolean titleHidden;
 
     /** {@code ids} are the ⋮ row ids, in {@link ChatMenuLayout#KEYS} order; the header icons reuse them, so onItemClick serves both. */
     public ChatMenuController(BaseFragment fragment, int account, long dialogId, int bellId, int... ids) {
@@ -129,13 +128,6 @@ public final class ChatMenuController {
         return !icons.containsKey(key);
     }
 
-    /** Hide title works once per chat; its header icon goes away like its row does. */
-    public void consumeHideTitle() {
-        titleHidden = true;
-        ActionBarMenuItem icon = icons.get(ChatMenuLayout.HIDETITLE);
-        if (icon != null) icon.setVisibility(View.GONE);
-    }
-
     /**
      * Sorts the configurable ⋮ rows by the user's order among the slots they already occupy, so
      * Telegram's own items and every row's conditions stay where ChatActivity put them. Runs once,
@@ -182,8 +174,6 @@ public final class ChatMenuController {
             if (ChatMenuLayout.VIDEO.equals(key)) {
                 TLRPC.UserFull full = dialogId > 0 ? MessagesController.getInstance(account).getUserFull(dialogId) : null;
                 shown &= full != null && full.phone_calls_available && full.video_calls_available;
-            } else if (ChatMenuLayout.HIDETITLE.equals(key)) {
-                shown &= !titleHidden;
             }
             int visibility = shown ? View.VISIBLE : View.GONE;
             if (icon.getVisibility() != visibility) icon.setVisibility(visibility);

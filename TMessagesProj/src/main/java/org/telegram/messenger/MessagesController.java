@@ -14642,6 +14642,8 @@ public class MessagesController extends BaseController implements NotificationCe
         com.dazewell.gram.videonote.VideoNoteTarget.clearAccountState(currentAccount);
         // NagramX: the tracked people and their online history are this slot's; a new login here must not inherit them
         com.dazewell.gram.statustrack.StatusTrackController.clearAccountState(currentAccount);
+        // NagramX: #hide-name, shown names are keyed by this slot; a new login here could have the same chats
+        com.dazewell.gram.hidename.HideNameController.clearAccountState(currentAccount);
 
         boolean shouldHandle = true;
         ArrayList<NotificationCenter.NotificationCenterDelegate> observers = getNotificationCenter().getObservers(NotificationCenter.appDidLogout);

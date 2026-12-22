@@ -38,7 +38,6 @@ public final class ChatMenuLayout {
     public static final String LINKED = "linked";
     public static final String BEGINNING = "beginning";
     public static final String GOTOMSG = "gotomsg";
-    public static final String HIDETITLE = "hidetitle";
     public static final String VIEWDELETED = "viewdeleted";
     public static final String CLEARDELETED = "cleardeleted";
     public static final String DELETEOWN = "deleteown";
@@ -46,7 +45,7 @@ public final class ChatMenuLayout {
     /** Every key, in the order ChatActivity registers their ⋮ rows; ChatMenuController takes ids in this order. */
     public static final String[] KEYS = {
             ALERTS, ADMINS, RECENT, STATS, PERMISSIONS, MEMBERS, CALL, VIDEO, BOOST, LINKED,
-            BEGINNING, GOTOMSG, HIDETITLE, VIEWDELETED, CLEARDELETED, DELETEOWN
+            BEGINNING, GOTOMSG, VIEWDELETED, CLEARDELETED, DELETEOWN
     };
 
     private static final String[] DEFAULT_HEADER = {ALERTS, CALL};
@@ -71,7 +70,6 @@ public final class ChatMenuLayout {
             case LINKED: return R.string.LinkedGroupChat;
             case BEGINNING: return R.string.ToTheBeginning;
             case GOTOMSG: return R.string.ToTheMessage;
-            case HIDETITLE: return R.string.HideTitle;
             case VIEWDELETED: return R.string.ViewDeleted;
             case CLEARDELETED: return R.string.ClearDeleted;
             default: return R.string.DeleteAllFromSelf;
@@ -93,7 +91,6 @@ public final class ChatMenuLayout {
             case LINKED: return R.drawable.msg_discussion;
             case BEGINNING: return R.drawable.ic_upward;
             case GOTOMSG: return R.drawable.msg_go_up;
-            case HIDETITLE: return R.drawable.hide_title;
             case VIEWDELETED: return R.drawable.msg_view_file;
             case CLEARDELETED: return R.drawable.msg_clear;
             default: return R.drawable.msg_delete;
@@ -203,7 +200,6 @@ public final class ChatMenuLayout {
             case LINKED: return NaConfig.INSTANCE.getChatMenuItemLinkedChat();
             case BEGINNING: return NaConfig.INSTANCE.getChatMenuItemToBeginning();
             case GOTOMSG: return NaConfig.INSTANCE.getChatMenuItemGoToMessage();
-            case HIDETITLE: return NaConfig.INSTANCE.getChatMenuItemHideTitle();
             case VIEWDELETED: return NaConfig.INSTANCE.getChatMenuItemViewDeleted();
             case CLEARDELETED: return NaConfig.INSTANCE.getChatMenuItemClearDeleted();
             case DELETEOWN: return NaConfig.INSTANCE.getChatMenuItemDeleteOwnMessages();

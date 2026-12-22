@@ -1297,6 +1297,14 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         return botVerificationDrawable;
     }
 
+    // NagramX: #hide-name. A plain setTitle leaves the previous peer badge and its spoken description behind.
+    public void setHiddenTitle(CharSequence value) {
+        titleTextView.setRightDrawable2(null);
+        rightDrawableIsScamOrVerified = false;
+        rightDrawable2ContentDescription = null;
+        setTitle(value);
+    }
+
     public void setTitle(CharSequence value) {
         setTitle(value, false, false, false, false, null, false, false);
     }
@@ -1579,7 +1587,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                         if (count > 0) {
                             newSubtitle = LocaleController.formatPluralString("messages", count, count);
                         } else {
-                            newSubtitle = LocaleController.formatString(R.string.TopicProfileStatus, ForumUtilities.getMonoForumTitle(currentAccount, chat));
+                            newSubtitle = LocaleController.formatString(R.string.TopicProfileStatus, com.dazewell.gram.hidename.HideNameController.chatName(currentAccount, parentFragment.getDialogId(), ForumUtilities.getMonoForumTitle(currentAccount, chat))); // NagramX: #hide-name
                         }
                     }
                 }
@@ -1595,7 +1603,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 if (count > 0) {
                     newSubtitle = LocaleController.formatPluralString("messages", count, count);
                 } else {
-                    newSubtitle = LocaleController.formatString(R.string.TopicProfileStatus, chat.title);
+                    newSubtitle = LocaleController.formatString(R.string.TopicProfileStatus, com.dazewell.gram.hidename.HideNameController.chatName(currentAccount, parentFragment.getDialogId(), chat.title)); // NagramX: #hide-name
                 }
             } else if (chat != null) {
                 TLRPC.ChatFull info = parentFragment.getCurrentChatInfo();
@@ -1808,6 +1816,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (parentFragment == null) {
             return;
         }
+        if (com.dazewell.gram.hidename.HideNameHeader.applyAvatar(parentFragment, avatarImageView)) return; // NagramX: #hide-name
 
         TLRPC.User user = parentFragment.getCurrentUser();
         TLRPC.Chat chat = parentFragment.getCurrentChat();
