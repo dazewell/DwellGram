@@ -1,0 +1,371 @@
+package com.dazewell.gram.videonote;
+
+import static org.telegram.messenger.AndroidUtilities.dp;
+import static org.telegram.messenger.LocaleController.getString;
+
+import android.app.Dialog;
+import android.graphics.Bitmap;
+import android.graphics.Matrix;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.drawable.ColorDrawable;
+import android.media.MediaMetadataRetriever;
+import android.net.Uri;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
+import android.view.TextureView;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.media3.common.Player;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.MediaController;
+import org.telegram.messenger.R;
+import org.telegram.messenger.VideoEditedInfo;
+import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Components.ChatAttachAlert;
+import org.telegram.ui.Components.VideoPlayer;
+import org.telegram.ui.Components.VideoTimelinePlayView;
+
+import java.io.File;
+
+import xyz.nextalone.nagram.NaConfig;
+
+public final class GalleryRoundEditor extends Dialog implements VideoPlayer.VideoPlayerDelegate,
+        VideoTimelinePlayView.VideoTimelineViewDelegate {
+    private static final int SIDE = 480;
+    private final ChatAttachAlert sheet;
+    private final ChatActivity chat;
+    private final String path;
+    private final VideoPlayer player = new VideoPlayer();
+    private final VideoTimelinePlayView timeline;
+    private final TextureView preview;
+    private final TextView range, send, play;
+    private final Runnable tick = this::updateProgress;
+    private RoundFrame frame;
+    private long duration;
+    private float lastX, lastY;
+    private boolean closed, dragging, resume, ready;
+
+    private static MediaController.PhotoEntry selection(ChatAttachAlert sheet) {
+        if (sheet.getPhotoLayout() == null || sheet.isPhotoPicker || sheet.isStickerMode || sheet.storyMediaPicker
+                || sheet.getEditingMessageObject() != null || !(sheet.getBaseFragment() instanceof ChatActivity chat)
+                || chat.isInScheduleMode() || chat.getChatActivityEnterView() == null
+                || chat.getChatActivityEnterView().isEditingMessage()
+                || chat.getCurrentChat() != null && !ChatObject.canSendRoundVideo(chat.getCurrentChat())
+                || chat.getCurrentUserInfo() != null && chat.getCurrentUserInfo().voice_messages_forbidden) {
+            return null;
+        }
+        var selected = sheet.getPhotoLayout().getSelectedPhotos();
+        if (selected.size() != 1 || !(selected.values().iterator().next() instanceof MediaController.PhotoEntry entry)
+                || !entry.isVideo || TextUtils.isEmpty(entry.path) || entry.ttl != 0 || entry.starsAmount > 0
+                || entry.hasSpoiler || entry.editedInfo != null || !TextUtils.isEmpty(entry.caption)
+                || sheet.getCommentTextView() != null && !TextUtils.isEmpty(sheet.getCommentTextView().getText())) {
+            return null;
+        }
+        return entry;
+    }
+
+    public static boolean available(ChatAttachAlert sheet) {
+        return selection(sheet) != null;
+    }
+
+    public static GalleryRoundEditor open(ChatAttachAlert sheet) {
+        MediaController.PhotoEntry entry = selection(sheet);
+        if (entry == null) {
+            Toast.makeText(sheet.getContext(), getString(R.string.GalleryRoundUnavailable), Toast.LENGTH_SHORT).show();
+            return null;
+        }
+        GalleryRoundEditor editor = new GalleryRoundEditor(sheet, entry.path);
+        editor.show();
+        editor.prepare();
+        return editor;
+    }
+
+    private GalleryRoundEditor(ChatAttachAlert sheet, String path) {
+        super(sheet.getContext(), android.R.style.Theme_Material_NoActionBar);
+        this.sheet = sheet;
+        this.path = path;
+        chat = (ChatActivity) sheet.getBaseFragment();
+        getWindow().setBackgroundDrawable(new ColorDrawable(0xff101114));
+        LinearLayout root = new LinearLayout(getContext());
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setFitsSystemWindows(true);
+        root.addView(label(R.string.GalleryRoundSend, 18), -1, dp(52));
+
+        FrameLayout stage = new FrameLayout(getContext());
+        root.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
+        preview = new TextureView(getContext());
+        stage.addView(preview, new FrameLayout.LayoutParams(1, 1, Gravity.CENTER));
+        // Recipients can save the whole square. Show what is outside the chat circle too.
+        View shade = new View(getContext()) {
+            final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas canvas) {
+                float radius = getWidth() / 2f;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(radius);
+                paint.setColor(0xb8000000);
+                canvas.drawCircle(radius, radius, 1.5f * radius, paint);
+            }
+        };
+        stage.addView(shade, new FrameLayout.LayoutParams(1, 1, Gravity.CENTER));
+        stage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int size = Math.max(1, Math.min(r - l - dp(32), b - t));
+            if (preview.getLayoutParams().width != size) {
+                preview.setLayoutParams(new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+                shade.setLayoutParams(new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+            }
+        });
+        preview.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> transform());
+        ScaleGestureDetector pinch = new ScaleGestureDetector(getContext(), new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScale(ScaleGestureDetector detector) {
+                frame.move(0, 0, detector.getScaleFactor());
+                transform();
+                return true;
+            }
+        });
+        preview.setOnTouchListener((v, event) -> {
+            if (frame == null) return false;
+            pinch.onTouchEvent(event);
+            int index = event.getActionMasked() == MotionEvent.ACTION_POINTER_UP && event.getActionIndex() == 0 ? 1 : 0;
+            float x = event.getX(index), y = event.getY(index);
+            if (event.getActionMasked() == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1) {
+                frame.move((x - lastX) / v.getWidth(), (y - lastY) / v.getHeight(), 1);
+                transform();
+            }
+            lastX = x;
+            lastY = y;
+            return true;
+        });
+
+        TextView hint = label(R.string.GalleryRoundHint, 14);
+        hint.setTextColor(0xffbfc3cc);
+        root.addView(hint, -1, dp(44));
+        range = label(0, 15);
+        root.addView(range, -1, dp(30));
+        timeline = new VideoTimelinePlayView(getContext());
+        root.addView(timeline, -1, dp(58));
+        LinearLayout buttons = new LinearLayout(getContext());
+        root.addView(buttons, -1, dp(64));
+        TextView cancel = button(buttons, R.string.Cancel);
+        cancel.setOnClickListener(v -> dismiss());
+        play = button(buttons, R.string.AccActionPlay);
+        play.setOnClickListener(v -> {
+            if (player.isPlaying()) player.pause();
+            else player.play();
+        });
+        send = button(buttons, R.string.Send);
+        send.setOnClickListener(v -> sendClip());
+        send.setEnabled(false);
+        send.setAlpha(.4f);
+        play.setEnabled(false);
+        setContentView(root);
+    }
+
+    private TextView label(int string, int size) {
+        TextView view = new TextView(getContext());
+        view.setGravity(Gravity.CENTER);
+        view.setTextSize(size);
+        view.setTextColor(0xffffffff);
+        if (string != 0) view.setText(getString(string));
+        return view;
+    }
+
+    private TextView button(LinearLayout row, int string) {
+        TextView view = label(string, 16);
+        view.setTextColor(0xff70c5ff);
+        view.setBackgroundResource(android.R.drawable.list_selector_background);
+        row.addView(view, new LinearLayout.LayoutParams(0, -1, 1));
+        return view;
+    }
+
+    private void prepare() {
+        timeline.setVideoPath(path, 0, 0, 1, -1);
+        duration = timeline.getLength();
+        int width = timeline.getDisplayWidth(), height = timeline.getDisplayHeight();
+        if (duration <= 0 || width <= 0 || height <= 0) {
+            fail();
+            return;
+        }
+        frame = new RoundFrame(width, height);
+        transform();
+        timeline.setMaxProgressDiff(Math.min(1, RoundFrame.LIMIT_MS / (float) duration));
+        timeline.setMinProgressDiff(Math.min(1, 1000f / duration));
+        timeline.setDelegate(this);
+        updateRange();
+        player.setDelegate(this);
+        player.setTextureView(preview);
+        player.preparePlayer(Uri.fromFile(new File(path)), "other");
+        player.play();
+        preview.post(tick);
+    }
+
+    private void transform() {
+        if (frame == null) return;
+        float size = preview.getWidth();
+        Matrix matrix = new Matrix();
+        matrix.setScale(frame.width * frame.zoom, frame.height * frame.zoom, size / 2, size / 2);
+        matrix.postTranslate(frame.x * size, frame.y * size);
+        preview.setTransform(matrix);
+    }
+
+    private long start() {
+        return RoundFrame.position(duration, timeline.getLeftProgress());
+    }
+
+    private long end() {
+        return RoundFrame.end(duration, start(), timeline.getRightProgress());
+    }
+
+    private void updateRange() {
+        range.setText(AndroidUtilities.formatShortDuration((int) (start() / 1000)) + " – "
+                + AndroidUtilities.formatShortDuration((int) ((end() + 999) / 1000)) + "   ·   "
+                + AndroidUtilities.formatShortDuration((int) ((end() - start() + 999) / 1000)));
+    }
+
+    private void updateProgress() {
+        if (closed) return;
+        if (ready && !dragging && player.isPlaying()) {
+            long position = player.getCurrentPosition();
+            if (position >= end() || position < start()) {
+                position = start();
+                player.seekTo(position);
+            }
+            timeline.setProgress(position / (float) duration);
+        }
+        preview.postDelayed(tick, 40);
+    }
+
+    @Override public void didStartDragging(int type) {
+        dragging = true;
+        resume = player.isPlaying();
+        player.pause();
+    }
+
+    @Override public void onLeftProgressChanged(float progress) {
+        updateRange();
+        player.seekTo(start());
+    }
+
+    @Override public void onRightProgressChanged(float progress) {
+        updateRange();
+        player.seekTo(Math.max(start(), end() - 50));
+    }
+
+    @Override public void onPlayProgressChanged(float progress) {
+        player.seekTo(RoundFrame.position(duration, progress));
+    }
+
+    @Override public void didStopDragging(int type) {
+        dragging = false;
+        if (type != VideoTimelinePlayView.TYPE_PROGRESS) {
+            player.seekTo(start());
+            timeline.setProgress(timeline.getLeftProgress());
+        }
+        if (resume) player.play();
+    }
+
+    @Override public void onStateChanged(boolean playing, int state) {
+        if (closed) return;
+        play.setText(getString(playing ? R.string.AccActionPause : R.string.AccActionPlay));
+        if (state == Player.STATE_ENDED && !dragging && playing) player.seekTo(start());
+    }
+
+    @Override public void onVideoSizeChanged(int w, int h, int rotation, float ratio) {}
+
+    @Override public void onRenderedFirstFrame() {
+        if (closed) return;
+        ready = true;
+        send.setEnabled(true);
+        send.setAlpha(1);
+        play.setEnabled(true);
+    }
+
+    @Override public void onError(VideoPlayer player, Exception error) {
+        if (!closed) preview.post(this::fail);
+    }
+
+    private void fail() {
+        if (closed) return;
+        Toast.makeText(getContext(), getString(R.string.GalleryRoundError), Toast.LENGTH_SHORT).show();
+        dismiss();
+    }
+
+    @Override protected void onStop() {
+        if (!closed) {
+            closed = true;
+            preview.removeCallbacks(tick);
+            player.releasePlayer(false);
+            timeline.destroy();
+        }
+        super.onStop();
+    }
+
+    private void sendClip() {
+        if (closed || !ready || dragging || end() <= start()) return;
+        MediaController.PhotoEntry entry = selection(sheet);
+        if (!sheet.isShowing() || sheet.getBaseFragment() != chat || entry == null || !path.equals(entry.path)) {
+            dismiss();
+            return;
+        }
+        if (!chat.checkSlowModeAlert()) return;
+        VideoEditedInfo info = new VideoEditedInfo();
+        info.roundVideo = true;
+        info.originalPath = path;
+        info.rotationValue = timeline.getSourceRotation();
+        boolean swap = info.rotationValue == 90 || info.rotationValue == 270;
+        info.originalWidth = swap ? timeline.getDisplayHeight() : timeline.getDisplayWidth();
+        info.originalHeight = swap ? timeline.getDisplayWidth() : timeline.getDisplayHeight();
+        info.originalDuration = duration * 1000;
+        info.startTime = start() * 1000;
+        info.endTime = end() * 1000;
+        info.estimatedDuration = end() - start();
+        info.bitrate = 1_200_000;
+        info.framerate = 30;
+        info.estimatedSize = info.estimatedDuration * (info.bitrate + 128_000L) / 8000;
+        info.resultWidth = Math.round(SIDE * info.originalWidth / (float) Math.min(info.originalWidth, info.originalHeight));
+        info.resultHeight = Math.round(SIDE * info.originalHeight / (float) Math.min(info.originalWidth, info.originalHeight));
+
+        // TextureRenderer applies translation before zoom. Keep an explicit crop even for a
+        // square so the sent-file cache cannot substitute a different trim of this file.
+        MediaController.CropState crop = info.cropState = new MediaController.CropState();
+        crop.transformWidth = crop.transformHeight = SIDE;
+        crop.cropPw = 1 / frame.width;
+        crop.cropPh = 1 / frame.height;
+        crop.cropScale = frame.zoom;
+        crop.cropPx = frame.offsetX();
+        crop.cropPy = frame.offsetY();
+
+        MediaController.PhotoEntry clip = new MediaController.PhotoEntry(0, 0, 0, path,
+                (int) (info.estimatedDuration / 1000), true, SIDE, SIDE, info.estimatedSize);
+        dismiss();
+        sheet.dismiss(true);
+        chat.sendMedia(clip, info, !NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, false, 0);
+    }
+
+    // Runs on the preparation thread. The retriever returns an upright frame.
+    public static Bitmap thumbnail(VideoEditedInfo info) {
+        try (MediaMetadataRetriever reader = new MediaMetadataRetriever()) {
+            reader.setDataSource(info.originalPath);
+            Bitmap source = reader.getFrameAtTime(info.startTime, MediaMetadataRetriever.OPTION_CLOSEST);
+            if (source == null) return null;
+            MediaController.CropState crop = info.cropState;
+            int w = source.getWidth(), h = source.getHeight();
+            int side = Math.max(1, Math.round(Math.min(w, h) / crop.cropScale));
+            int x = Math.round((w - side) / 2f - crop.cropPx * w);
+            int y = Math.round((h - side) / 2f - crop.cropPy * h);
+            Bitmap square = Bitmap.createBitmap(source, Math.max(0, Math.min(w - side, x)),
+                    Math.max(0, Math.min(h - side, y)), side, side);
+            return Bitmap.createScaledBitmap(square, 320, 320, true);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+}

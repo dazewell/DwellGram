@@ -39,6 +39,11 @@ public class VideoTimelinePlayView extends View {
 
     private long videoLength;
     private int videoWidth, videoHeight;
+    // NagramX: share the timeline's metadata with the round editor without opening the file twice.
+    private int sourceRotation;
+    public int getSourceRotation() { return sourceRotation; }
+    public int getDisplayWidth() { return videoWidth; }
+    public int getDisplayHeight() { return videoHeight; }
     private float progressLeft;
     private float progressRight = 1;
     private float progressPreview;
@@ -306,6 +311,7 @@ public class VideoTimelinePlayView extends View {
 
     public void setVideoPath(String path, long pathOffset, float left, float right, long livePhotoTimestampUs) {
         destroy();
+        sourceRotation = 0; // NagramX: rotation metadata is optional.
         mediaMetadataRetriever = new MediaMetadataRetriever();
         isLivePhoto = pathOffset > 0;
         progressLeft = left;
@@ -339,6 +345,7 @@ public class VideoTimelinePlayView extends View {
             value = mediaMetadataRetriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
             if (value != null) {
                 int orientation = Integer.parseInt(value);
+                sourceRotation = orientation; // NagramX: videoWidth and videoHeight below are display dimensions.
                 if (orientation == 90 || orientation == 270) {
                     int temp = videoWidth;
                     videoWidth = videoHeight;

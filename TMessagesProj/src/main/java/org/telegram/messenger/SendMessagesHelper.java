@@ -12474,10 +12474,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     if (videoEditedInfo != null && videoEditedInfo.notReadyYet) {
                         thumb = videoEditedInfo.thumb;
                     }
-                    if (thumb == null) {
+                    // NagramX: never use an uncropped or out-of-trim fallback for a gallery round.
+                    if (isRound && videoEditedInfo.cropState != null) {
+                        thumb = com.dazewell.gram.videonote.GalleryRoundEditor.thumbnail(videoEditedInfo);
+                    } else if (thumb == null) {
                         thumb = createVideoThumbnailAtTime(videoPath, startTime);
                     }
-                    if (thumb == null) {
+                    if (thumb == null && !(isRound && videoEditedInfo.cropState != null)) {
                         thumb = createVideoThumbnail(videoPath, MediaStore.Video.Thumbnails.MINI_KIND);
                     }
                     int side = isEncrypted || ttl != 0 ? 90 : 320;
