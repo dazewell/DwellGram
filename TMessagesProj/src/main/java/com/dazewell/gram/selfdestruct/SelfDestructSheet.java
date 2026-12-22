@@ -17,6 +17,7 @@ import com.dazewell.gram.chatlock.LockedChatDialogs;
 import com.dazewell.gram.hidelastmessage.HideLastMessageDialog;
 import com.dazewell.gram.privacyprofiles.PrivacyProfileDurationSheet;
 import com.dazewell.gram.ui.CollapsibleFrame;
+import com.dazewell.gram.ui.DelaySliderView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
@@ -68,6 +69,7 @@ public final class SelfDestructSheet {
     /** epoch millis, 0 for no timeout */
     private long deadlineMs;
     private boolean untilMode;
+    private int delay;
     private boolean replace;
     private String text;
 
@@ -89,6 +91,7 @@ public final class SelfDestructSheet {
         if (armed != null) {
             onReaction = armed.onReaction;
             onReply = armed.onReply;
+            delay = armed.delay;
             replace = armed.replace && canReplace;
             if (armed.replace) text = armed.text;
             if (armed.deadline > 0) deadlineMs = System.currentTimeMillis() + (armed.deadline - SelfDestructController.now(account)) * 1000L;
@@ -160,6 +163,8 @@ public final class SelfDestructSheet {
         CollapsibleFrame deadlineFrame = addFolded(content, deadlineCell);
 
         addHeader(content, R.string.SelfDestructThen);
+        DelaySliderView delaySlider = new DelaySliderView(context, getString(R.string.SelfDestructDelay), delay, null, rp);
+        CollapsibleFrame delayFrame = addFolded(content, delaySlider);
         TextSettingsCell actionCell = newRow();
         content.addView(actionCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         TextSettingsCell textCell = newRow();
@@ -176,6 +181,8 @@ public final class SelfDestructSheet {
             // the time stays readable while its row folds away
             if (deadlineMs > 0) deadlineCell.setTextAndValue(getString(R.string.SelfDestructTime), formatDateTime(deadlineMs / 1000, true), false);
             deadlineFrame.setExpanded(deadlineMs > 0, true);
+            // a time is exact
+            delayFrame.setExpanded(onReaction || onReply, true);
             actionCell.setTextAndValue(getString(R.string.SelfDestructAction), getString(replace ? R.string.SelfDestructReplace : R.string.SelfDestructDelete), replace);
             textCell.setTextAndValue(getString(media ? R.string.SelfDestructCaption : R.string.SelfDestructText),
                     TextUtils.isEmpty(text) ? getString(R.string.SelfDestructNoCaption) : text, false);
@@ -219,7 +226,10 @@ public final class SelfDestructSheet {
         arm.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(8), Theme.getColor(Theme.key_featuredStickers_addButton, rp),
                 Theme.getColor(Theme.key_featuredStickers_addButtonPressed, rp)));
         arm.setTag(RecyclerListView.TAG_NOT_SECTION);
-        arm.setOnClickListener(v -> arm());
+        arm.setOnClickListener(v -> {
+            delay = delaySlider.getSeconds();
+            arm();
+        });
         content.addView(arm, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 8, 16, armed != null ? 0 : 16));
 
         if (armed != null) {
@@ -367,6 +377,7 @@ public final class SelfDestructSheet {
         }
         entry.onReaction = onReaction;
         entry.onReply = onReply;
+        entry.delay = onReaction || onReply ? delay : 0;
         entry.deadline = deadlineMs > 0 ? SelfDestructController.now(account) + (int) (left / 1000) : 0;
         entry.replace = replace;
         if (replace) {

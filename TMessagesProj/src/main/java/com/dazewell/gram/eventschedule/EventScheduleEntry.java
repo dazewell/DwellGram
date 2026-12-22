@@ -46,8 +46,8 @@ public final class EventScheduleEntry {
     // The delay cap: no armed trigger may exceed this, at rest or newly created -- enforced at load
     // (fromJson, for legacy disk data) and at the actual persistence boundary (EventScheduleStore.persist,
     // for every runtime writer). Single source of truth shared with the sheet's top slider stop
-    // (EventScheduleHelper) so the two can't drift apart.
-    public static final int MAX_DELAY_SECONDS = 300;
+    // (DelaySliderView) so the two can't drift apart.
+    public static final int MAX_DELAY_SECONDS = com.dazewell.gram.ui.DelaySliderView.MAX_SECONDS;
     public static final int MAX_PATTERN_COUNT = 5;
     public static final int MAX_PATTERN_LENGTH = 512;
 

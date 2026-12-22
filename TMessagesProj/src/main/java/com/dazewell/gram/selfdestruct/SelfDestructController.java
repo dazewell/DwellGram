@@ -56,6 +56,7 @@ public final class SelfDestructController {
     private static final long BUSY_MEDIA_MS = 5 * 60_000;
     private static final long CONFIRM_AFTER_MS = 5000;
     private static final long WAKE_LOCK_MS = 60_000;
+    private static final long SETTLE_MS = 10_000;
     private static final int MAX_ATTEMPTS = 8;
     private static final long RETRY_ALARM_MS = 2 * 60_000;
     private static final long RETRY_ALARM_MAX_MS = 15 * 60_000;
@@ -69,6 +70,7 @@ public final class SelfDestructController {
     private static final long[] pollStartedMs = new long[ACCOUNTS];
     private static long alarmAtMs;
     private static int retryAlarms;
+    private static long awakeUntilMs;
     private static PowerManager.WakeLock wakeLock;
 
     private SelfDestructController() {}
@@ -97,11 +99,17 @@ public final class SelfDestructController {
             if (was.onReaction && entry.onReaction) {
                 entry.sinceReaction = was.sinceReaction;
                 entry.baselines.putAll(was.baselines);
+                entry.metReaction = was.metReaction;
             }
-            if (was.onReply && entry.onReply) entry.sinceReply = was.sinceReply;
+            if (was.onReply && entry.onReply) {
+                entry.sinceReply = was.sinceReply;
+                entry.metReply = was.metReply;
+            }
             SelfDestructStore.remove(account, was);
         }
         SelfDestructStore.put(account, entry);
+        // the delay may be longer than the one that was running
+        if (entry.isMet()) stayAwake(entry.delay * 1000L + WAKE_LOCK_MS);
         polledAtMs[account] = 0;
         sync(account);
         return true;
@@ -171,7 +179,7 @@ public final class SelfDestructController {
         if (to.reply_to_ephemeral || to.reply_to_peer_id != null && DialogObject.getPeerDialogId(to.reply_to_peer_id) != dialogId || m.offline) return;
         if (isSelf(account, m.from_id)) return;
         SelfDestructEntry entry = SelfDestructStore.find(account, dialogId, to.reply_to_msg_id);
-        if (entry != null && entry.onReply && m.date > entry.sinceReply) fire(account, entry);
+        if (entry != null && entry.onReply && m.date > entry.sinceReply) met(account, entry, false);
     }
 
     private static boolean isSelf(int account, TLRPC.Peer peer) {
@@ -180,7 +188,7 @@ public final class SelfDestructController {
 
     /** {@code asked}: straight from the server's answer to {@link #poll}, rather than an update or a local change. */
     private static void onReactions(int account, SelfDestructEntry entry, int messageId, TLRPC.MessageReactions reactions, boolean asked) {
-        if (!entry.onReaction || entry.fired) return;
+        if (!entry.onReaction || entry.fired || entry.metReaction > 0) return;
         if (reactions != null && reactions.min) {
             // doesn't say which ones are the user's own
             if (!asked) requestPoll(account);
@@ -194,7 +202,7 @@ public final class SelfDestructController {
                 if (count == null || others(count) <= 0) continue;
                 // from a channel: may be the user reacting under another name
                 if (count.chosen && !(recent.peer_id instanceof TLRPC.TL_peerUser)) continue;
-                fire(account, entry);
+                met(account, entry, true);
                 return;
             }
             return;
@@ -209,7 +217,7 @@ public final class SelfDestructController {
         if (!asked) {
             requestPoll(account);
         } else if (baseline != null && others > baseline) {
-            fire(account, entry);
+            met(account, entry, true);
         } else {
             entry.baselines.put(messageId, others);
             SelfDestructStore.put(account, entry);
@@ -283,7 +291,7 @@ public final class SelfDestructController {
                 }
                 if (MessageObject.getDialogId(m) != dialogId) continue;
                 onReactions(account, entry, m.id, m.reactions, true);
-                if (channel && entry.onReply && !entry.fired && m.replies != null && m.replies.replies > 0) {
+                if (channel && entry.onReply && !entry.fired && entry.metReply == 0 && m.replies != null && m.replies.replies > 0) {
                     // a busy group skips messages after a long time offline
                     pollReplies(account, entry, m.id, generation);
                 }
@@ -339,7 +347,7 @@ public final class SelfDestructController {
         for (SelfDestructEntry entry : SelfDestructStore.all(account)) {
             if (entry.dialogId != dialogId || entry.fired || !entry.onInteraction()) continue;
             changed = true;
-            if (entry.deadline > 0) {
+            if (entry.dueAt() > 0) {
                 entry.onReaction = entry.onReply = false;
                 SelfDestructStore.put(account, entry);
             } else {
@@ -371,11 +379,29 @@ public final class SelfDestructController {
 
     // --- doing it ---
 
+    /** Someone reacted or replied. Taking it back during the delay changes nothing, disarming does. */
+    private static void met(int account, SelfDestructEntry entry, boolean reaction) {
+        if (entry.delay <= 0) {
+            fire(account, entry);
+            return;
+        }
+        if (entry.fired || (reaction ? entry.metReaction : entry.metReply) > 0 || !SelfDestructStore.holds(account, entry)) return;
+        if (reaction) {
+            entry.metReaction = now(account);
+        } else {
+            entry.metReply = now(account);
+        }
+        SelfDestructStore.put(account, entry);
+        // the clock of a Handler stops while the phone sleeps, and the alarm may not be an exact one
+        stayAwake(entry.delay * 1000L + WAKE_LOCK_MS);
+        AndroidUtilities.runOnUIThread(() -> sync(account));
+    }
+
     private static void fire(int account, SelfDestructEntry entry) {
         if (entry.fired || !SelfDestructStore.holds(account, entry)) return;
         entry.fired = true;
         SelfDestructStore.put(account, entry);
-        stayAwake();
+        stayAwake(WAKE_LOCK_MS);
         // not from inside the update that brought it, which still has to reach the storage and the chat
         AndroidUtilities.runOnUIThread(() -> sync(account));
     }
@@ -594,6 +620,13 @@ public final class SelfDestructController {
         ArrayList<SelfDestructEntry> entries = SelfDestructStore.all(account);
         for (int i = 0; i < entries.size(); i++) {
             SelfDestructEntry entry = entries.get(i);
+            int time = now(account);
+            if (entry.metReaction > time || entry.metReply > time) {
+                // the phone's clock was ahead until the server corrected it
+                entry.metReaction = Math.min(entry.metReaction, time);
+                entry.metReply = Math.min(entry.metReply, time);
+                SelfDestructStore.put(account, entry);
+            }
             if (isDue(account, entry)) {
                 hold = true;
                 if (connected) fire(account, entry);
@@ -618,7 +651,8 @@ public final class SelfDestructController {
     }
 
     private static boolean isDue(int account, SelfDestructEntry entry) {
-        return !entry.fired && entry.deadline > 0 && now(account) >= entry.deadline;
+        int due = entry.dueAt();
+        return !entry.fired && due > 0 && now(account) >= due;
     }
 
     private static final Runnable RECHECK = () -> {
@@ -631,17 +665,21 @@ public final class SelfDestructController {
     private static void schedule() {
         long left = Long.MAX_VALUE;
         boolean unfinished = false;
+        boolean met = false;
         for (int a = 0; a < ACCOUNTS; a++) {
             if (!SelfDestructStore.hasAny(a) || !UserConfig.getInstance(a).isClientActivated()) continue;
             int now = now(a);
             for (SelfDestructEntry entry : SelfDestructStore.all(a)) {
-                if (entry.fired || entry.deadline > 0 && entry.deadline <= now) {
+                int due = entry.dueAt();
+                met |= entry.isMet();
+                if (entry.fired || due > 0 && due <= now) {
                     unfinished = true;
-                } else if (entry.deadline > 0) {
-                    left = Math.min(left, (entry.deadline - now) * 1000L);
+                } else if (due > 0) {
+                    left = Math.min(left, (due - now) * 1000L);
                 }
             }
         }
+        if (!unfinished && !met) settle();
         AndroidUtilities.cancelRunOnUIThread(RECHECK);
         if (unfinished) {
             AndroidUtilities.runOnUIThread(RECHECK, TICK_MS);
@@ -687,7 +725,7 @@ public final class SelfDestructController {
         if (alarm) {
             alarmAtMs = 0;
             retryAlarms++;
-            stayAwake();
+            stayAwake(WAKE_LOCK_MS);
         }
         ApplicationLoader.postInitApplication();
         for (int a = 0; a < ACCOUNTS; a++) {
@@ -695,14 +733,25 @@ public final class SelfDestructController {
         }
     }
 
-    private static void stayAwake() {
+    /** Nothing is under way any more. Stays up just long enough for the offline packet that follows a request. */
+    private static void settle() {
+        if (awakeUntilMs - SystemClock.elapsedRealtime() <= SETTLE_MS) return;
+        awakeUntilMs = 0;
+        stayAwake(SETTLE_MS);
+    }
+
+    private static void stayAwake(long ms) {
+        // a shorter hold would cut the running one
+        long until = SystemClock.elapsedRealtime() + ms;
+        if (until <= awakeUntilMs) return;
+        awakeUntilMs = until;
         try {
             if (wakeLock == null) {
                 PowerManager pm = (PowerManager) ApplicationLoader.applicationContext.getSystemService(Context.POWER_SERVICE);
                 wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "telegram:self_destruct_lock");
                 wakeLock.setReferenceCounted(false);
             }
-            wakeLock.acquire(WAKE_LOCK_MS);
+            wakeLock.acquire(ms);
         } catch (Exception e) {
             FileLog.e(e);
         }
