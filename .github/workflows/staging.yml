@@ -9,8 +9,8 @@ name: Staging build
 # here; the fast Java/Kotlin gate is ci.yml, and an APK is produced only when
 # explicitly requested, so Telegram only sees builds worth installing. The
 # build-apk label is auto-removed at the start of each run so re-applying it acts
-# as a repeatable button. Doc-only, .github-only and git-hook-only pushes to dev
-# are skipped (a hook is a local script, never packaged). A newer run supersedes
+# as a repeatable button. Doc-only, .github-only, git-hook-only and
+# tests/-only pushes to dev are skipped (none of it is packaged). A newer run supersedes
 # an older in-flight one on the same branch or PR (see the concurrency group).
 
 on:
@@ -28,6 +28,7 @@ on:
       - '.github/**'
       - 'docs/**'
       - '.githooks/**'
+      - 'tests/**'
   pull_request:
     # No paths-ignore here on purpose: a build the user explicitly requested via
     # the label is relevant by definition, even on a doc-only PR. Path filtering

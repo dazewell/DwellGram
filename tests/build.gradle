@@ -1,0 +1,45 @@
+plugins {
+    id 'java'
+}
+
+def gram = 'com/dazewell/gram'
+
+// The app classes under test, compiled from where they live. A class qualifies only while nothing it uses needs
+// Android or Telegram code: there is neither on this classpath, so a new dependency fails the compile here.
+def appClasses = [
+        "$gram/composer/ComposerListEditing.java",
+        "$gram/notifprofiles/NotificationProfileIds.java",
+        "$gram/notifprofiles/NotificationSchedule.java",
+        "$gram/search/DmSearchCriteria.java",
+        "$gram/search/DmSearchDates.java",
+        "$gram/search/DmSearchSession.java",
+        "$gram/seenat/SeenAge.java",
+        "$gram/videonote/SegmentTimestamps.java",
+]
+
+sourceSets {
+    main {
+        java {
+            srcDirs = ['../TMessagesProj/src/main/java']
+            include appClasses
+        }
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // the app's Java level
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test') {
+    useJUnit()
+    testLogging {
+        events 'failed'
+        exceptionFormat = 'full'
+    }
+}
