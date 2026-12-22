@@ -2007,7 +2007,8 @@ leave before that through `VideoMessageRetry.onPress`.
 
 A retry rebuilds its request from `SendMessageParams.of(MessageObject)`
 (`SendMessagesHelper.java:12741`), so anything that lives only in the first send's
-params is lost unless it is copied there, as the media spoiler was.
+params is lost unless it is copied there, as the spoiler, effect, repeat and channel
+direct-messages recipient are. A story reply still is not.
 
 `videoEditedInfo.notReadyYet` is set on a round sent live and never cleared on
 the sent `MessageObject`; it does not mean the file is still open.
