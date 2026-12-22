@@ -74,10 +74,13 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
     }
 
     public static boolean available(ChatAttachAlert sheet) {
-        return selection(sheet) != null;
+        boolean eligible = selection(sheet) != null;
+        android.util.Log.i("RoundEditor", "NAX_SMOKE_gallery-round-video BEGIN single selection eligible=" + eligible);
+        return eligible;
     }
 
     public static GalleryRoundEditor open(ChatAttachAlert sheet) {
+        android.util.Log.i("RoundEditor", "NAX_SMOKE_gallery-round-video open");
         MediaController.PhotoEntry entry = selection(sheet);
         if (entry == null) {
             Toast.makeText(sheet.getContext(), getString(R.string.GalleryRoundUnavailable), Toast.LENGTH_SHORT).show();
@@ -282,6 +285,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
 
     @Override public void onRenderedFirstFrame() {
         if (closed) return;
+        if (!ready) android.util.Log.i("RoundEditor", "NAX_SMOKE_gallery-round-video preview ready");
         ready = true;
         send.setEnabled(true);
         send.setAlpha(1);
@@ -294,6 +298,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
 
     private void fail() {
         if (closed) return;
+        android.util.Log.w("RoundEditor", "NAX_SMOKE_gallery-round-video preview failed");
         Toast.makeText(getContext(), getString(R.string.GalleryRoundError), Toast.LENGTH_SHORT).show();
         dismiss();
     }
@@ -301,6 +306,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
     @Override protected void onStop() {
         if (!closed) {
             closed = true;
+            android.util.Log.i("RoundEditor", "NAX_SMOKE_gallery-round-video END editor closed");
             preview.removeCallbacks(tick);
             player.releasePlayer(false);
             timeline.destroy();
@@ -347,6 +353,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
                 (int) (info.estimatedDuration / 1000), true, SIDE, SIDE, info.estimatedSize);
         dismiss();
         sheet.dismiss(true);
+        android.util.Log.i("RoundEditor", "NAX_SMOKE_gallery-round-video send");
         chat.sendMedia(clip, info, !NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, false, 0);
     }
 
