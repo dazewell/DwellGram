@@ -1129,6 +1129,7 @@ public final class EventScheduleController {
     }
 
     static void onEntryRemoved(int account, EventScheduleEntry entry) {
+        EventScheduleFollowUp.abandon(account, entry);
         removeFromQueue(account, entry);
         removePending(account, entry.key());
         schedulePendingGc();
@@ -1342,7 +1343,7 @@ public final class EventScheduleController {
         return errorText != null && (errorText.startsWith("SLOWMODE_WAIT_") || errorText.startsWith("FLOOD_WAIT_"));
     }
 
-    static boolean isDropError(String errorText) {
+    private static boolean isDropError(String errorText) {
         return "MESSAGE_ID_INVALID".equals(errorText)
                 || "MESSAGE_IDS_EMPTY".equals(errorText)
                 || "PEER_ID_INVALID".equals(errorText)

@@ -89,6 +89,8 @@ public final class EventScheduleEntry {
     public int since;
     // Process-local: the fallbackDate whose last check has started.
     public int checkedFor;
+    // Process-local: the delete request in flight, 0 for none.
+    public int deleteRequest;
     public long createdAt;
     // Correlation metadata: first non-zero grouped_id bound to this arm, and the arm bind window.
     public long bindGroupedId;

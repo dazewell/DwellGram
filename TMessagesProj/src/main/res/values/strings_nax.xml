@@ -771,7 +771,7 @@
     <string name="FollowUpAny">Any</string>
     <string name="FollowUpAnyReply">any reply</string>
     <string name="FollowUpArmed">Cancelled if they reply first, otherwise sent at the scheduled time</string>
-    <string name="FollowUpInfo">Leave everything empty and any reply cancels it. Reactions and calls don\'t count. Cancelling deletes the message for good. If your phone doesn\'t see the reply in time, the message is still sent.</string>
+    <string name="FollowUpInfo">Leave everything empty and any reply cancels it. Reactions, calls and automatic replies don\'t count. Cancelling deletes the message for good. If your phone doesn\'t see the reply in time, the message is still sent.</string>
     <string name="FollowUpInfoGroup">In groups, only replies to you and mentions count.</string>
     <string name="FollowUpMatchInfo">A message type or any one pattern is enough.</string>
     <string name="FollowUpCancelOn">Cancel on: %1$s</string>
@@ -779,8 +779,8 @@
     <string name="FollowUpRemoveSelectedConfirm">Messages still scheduled stay scheduled. Anything already sent or cancelled won\'t come back.</string>
     <string name="FollowUpCancelledNotification">They replied. Follow-up cancelled</string>
     <string name="FollowUpCancelFailedNotification">They replied, but the follow-up couldn\'t be cancelled. Check the chat.</string>
-    <string name="FollowUpNeedsTime">Follow up if no reply needs a set time, so it wasn\'t added.</string>
-    <string name="FollowUpNoRepeat">A repeating message can\'t be a follow-up, so it wasn\'t added.</string>
+    <string name="FollowUpNeedsTime">Follow up if no reply needs a set time, so it\'s off for this message.</string>
+    <string name="FollowUpNoRepeat">A repeating message can\'t be a follow-up, so it\'s off for this message.</string>
     <string name="EventScheduleBackgroundChannel">Background triggers</string>
     <string name="EventScheduleBackgroundTitle">Waiting for a message trigger</string>
     <string name="EventScheduleBackgroundText">Tap to hide. Triggers keep working.</string>

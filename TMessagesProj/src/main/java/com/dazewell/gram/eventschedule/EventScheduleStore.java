@@ -322,6 +322,7 @@ public final class EventScheduleStore {
             target.revision++;
             // a follow-up that is only edited keeps its start, or a reply this phone missed would be forgotten
             if (config.cancel && !target.cancel) target.since = EventScheduleFollowUp.now(account);
+            EventScheduleFollowUp.abandon(account, target);
             target.cancel = config.cancel;
             target.checkedFor = 0;
             target.types = config.types;

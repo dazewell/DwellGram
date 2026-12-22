@@ -60,6 +60,9 @@ public final class EventScheduleHelper {
     public interface TriggerRow {
         void commit(int scheduleDate, int repeatPeriod);
 
+        /** The sheet's "Send when online" was picked; it never reaches {@link #commit}. */
+        default void onSendWhenOnline() {}
+
         /**
          * The trigger the user configured on this chip together with the slot generation captured when the
          * Row was built, or null when the chip is left Off or the slot was logged out before the picker was
@@ -277,10 +280,13 @@ public final class EventScheduleHelper {
     private static final class RowPair implements TriggerRow {
         private final Row send;
         private final Row followUp;
+        /** the message being edited already was a follow-up */
+        private final boolean wasFollowUp;
 
         RowPair(Row send, Row followUp) {
             this.send = send;
             this.followUp = followUp;
+            this.wasFollowUp = followUp.enabled;
         }
 
         @Override
@@ -301,6 +307,12 @@ public final class EventScheduleHelper {
             }
             row.commit(scheduleDate, repeatPeriod);
             send.pendingEntryKey = followUp.pendingEntryKey = row.pendingEntryKey;
+        }
+
+        @Override
+        public void onSendWhenOnline() {
+            // left armed with its old date, a follow-up would delete the message on their next reply
+            if (followUp.enabled || wasFollowUp) commit(EventScheduleFollowUp.WHEN_ONLINE, 0);
         }
     }
 

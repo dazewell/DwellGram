@@ -60,8 +60,11 @@ public final class EventScheduleFollowUp {
     /** Whether a message is an answer at all, before the trigger's own conditions. */
     static boolean counts(EventScheduleEntry entry, MessageObject message) {
         TLRPC.Message m = message.messageOwner;
-        if (m == null || message.isOutOwner() || message.getId() <= 0 || m.date < entry.since) return false;
-        if (m instanceof TLRPC.TL_messageService) return false;
+        if (m == null || m.out || message.isOutOwner() || message.getId() <= 0) return false;
+        // offline: an automatic away or greeting message
+        if (m instanceof TLRPC.TL_messageService || m.offline) return false;
+        // from the date on it answers the message that went out
+        if (m.date < entry.since || m.date >= entry.fallbackDate) return false;
         // a busy group would cancel at once; the server sets mentioned for replies to the user as well
         return !DialogObject.isChatDialog(entry.dialogId) || m.mentioned;
     }
@@ -80,14 +83,15 @@ public final class EventScheduleFollowUp {
     }
 
     private static void delete(int account, EventScheduleEntry entry, long revision, int generation, int attemptsLeft) {
-        EventScheduleBackground.awakeForSend(0);
+        EventScheduleBackground.awakeForCancel(0);
         withPeer(account, entry.dialogId, () -> {
             if (!owns(account, entry, revision, generation)) return;
             final TLRPC.TL_messages_deleteScheduledMessages req = new TLRPC.TL_messages_deleteScheduledMessages();
             req.peer = MessagesController.getInstance(account).getInputPeer(entry.dialogId);
             req.id.addAll(entry.serverIds);
-            ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            entry.deleteRequest = ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 if (EventScheduleStore.currentGeneration(account) != generation) return;
+                if (entry.revision == revision) entry.deleteRequest = 0;
                 if (error == null) {
                     onDeleted(account, entry, req.id, (TLRPC.Updates) response);
                 } else {
@@ -95,6 +99,20 @@ public final class EventScheduleFollowUp {
                 }
             }));
         });
+    }
+
+    /**
+     * The trigger was removed or changed while its delete was under way. Offline the request is still waiting here, so
+     * it is withdrawn; online it may have reached the server, and its answer is needed to update the chat.
+     */
+    static void abandon(int account, EventScheduleEntry entry) {
+        if (entry.deleteRequest == 0) return;
+        ConnectionsManager cm = ConnectionsManager.getInstance(account);
+        int state = cm.getConnectionState();
+        if (state != ConnectionsManager.ConnectionStateConnected && state != ConnectionsManager.ConnectionStateUpdating) {
+            cm.cancelRequest(entry.deleteRequest, false);
+        }
+        entry.deleteRequest = 0;
     }
 
     private static void onDeleted(int account, EventScheduleEntry entry, ArrayList<Integer> ids, TLRPC.Updates updates) {
@@ -116,7 +134,7 @@ public final class EventScheduleFollowUp {
 
     private static void onDeleteError(int account, EventScheduleEntry entry, long revision, int generation, int attemptsLeft, String error) {
         if (!owns(account, entry, revision, generation)) return;
-        if (EventScheduleController.isDropError(error)) {
+        if ("MESSAGE_ID_INVALID".equals(error) || "MESSAGE_IDS_EMPTY".equals(error)) {
             // already sent or deleted elsewhere
             EventScheduleStore.remove(account, entry);
             return;
@@ -124,7 +142,7 @@ public final class EventScheduleFollowUp {
         int wait = RETRY_S;
         if (error != null && error.startsWith("FLOOD_WAIT_")) wait = Utilities.parseInt(error) + 1;
         if (attemptsLeft > 0 && wait <= MAX_FLOOD_WAIT_S && now(account) + wait < entry.fallbackDate) {
-            EventScheduleBackground.awakeForSend(wait * 1000L);
+            EventScheduleBackground.awakeForCancel(wait * 1000L);
             AndroidUtilities.runOnUIThread(() -> {
                 if (owns(account, entry, revision, generation)) delete(account, entry, revision, generation, attemptsLeft);
             }, wait * 1000L);

@@ -28,9 +28,8 @@ public final class EventScheduleBackground {
     private static final long[] lastTickMs = new long[UserConfig.MAX_ACCOUNT_COUNT];
     /** main thread only */
     private static PowerManager.WakeLock wakeLock;
-    private static long awakeUntilMs;
-    /** a follow-up's last check is this close; a send finishing must not cut it */
-    private static long followUpUntilMs;
+    /** elapsedRealtime deadlines, one per reason, so one ending never cuts another */
+    private static long sendUntilMs, matchUntilMs, cancelUntilMs, followUpUntilMs;
 
     private EventScheduleBackground() {}
 
@@ -67,47 +66,55 @@ public final class EventScheduleBackground {
 
     /** Main thread. A send is due in this long. */
     static void awakeForSend(long waitMs) {
-        extend(waitMs + SEND_MARGIN_MS);
+        sendUntilMs = Math.max(sendUntilMs, SystemClock.elapsedRealtime() + waitMs + SEND_MARGIN_MS);
+        apply();
+    }
+
+    /** Main thread. A follow-up's delete is due in this long. */
+    static void awakeForCancel(long waitMs) {
+        cancelUntilMs = Math.max(cancelUntilMs, SystemClock.elapsedRealtime() + waitMs + SEND_MARGIN_MS);
+        apply();
     }
 
     /** Main thread. */
     static void awakeForMatch() {
-        extend(MATCH_MS);
+        matchUntilMs = SystemClock.elapsedRealtime() + MATCH_MS;
+        apply();
     }
 
     /**
-     * Main thread. No send is due any more, for any account. Stays up long enough for a match still being checked and
-     * for the offline packet that follows a send (BackgroundSendOffline).
+     * Main thread. No send is due any more, for any account. Stays up long enough for the offline packet that follows a
+     * send (BackgroundSendOffline).
      */
     static void settle() {
-        if (awakeUntilMs <= SystemClock.elapsedRealtime()) return;
-        awakeUntilMs = followUpUntilMs;
-        extend(MATCH_MS);
+        if (sendUntilMs <= SystemClock.elapsedRealtime()) return;
+        sendUntilMs = 0;
+        awakeForMatch();
     }
 
-    /** Main thread. Until the date of the nearest follow-ups, 0 when none is close. */
+    /** Main thread, every few seconds. Until the date of the follow-ups that are close, 0 when none is. */
     static void holdForFollowUp(long ms) {
-        if (ms <= 0) {
-            followUpUntilMs = 0;
-            return;
-        }
-        long until = SystemClock.elapsedRealtime() + ms;
-        // called every few seconds; only a date further out needs a new acquire
-        if (until > followUpUntilMs + 2000) extend(ms);
+        long until = ms <= 0 ? 0 : SystemClock.elapsedRealtime() + ms;
+        // server time is in whole seconds, so the same date moves a little on every call
+        if (until == followUpUntilMs || until != 0 && Math.abs(until - followUpUntilMs) < 2000) return;
         followUpUntilMs = until;
+        apply();
     }
 
-    private static void extend(long ms) {
-        // a second acquire replaces the first one's timeout, so a short wait must not cut a longer one
-        long now = SystemClock.elapsedRealtime();
-        awakeUntilMs = Math.max(awakeUntilMs, now + ms);
+    private static void apply() {
+        long left = Math.max(Math.max(sendUntilMs, matchUntilMs), Math.max(cancelUntilMs, followUpUntilMs)) - SystemClock.elapsedRealtime();
         try {
+            if (left <= 0) {
+                if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+                return;
+            }
             if (wakeLock == null) {
                 PowerManager pm = (PowerManager) ApplicationLoader.applicationContext.getSystemService(Context.POWER_SERVICE);
                 wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "telegram:event_schedule_lock");
                 wakeLock.setReferenceCounted(false);
             }
-            wakeLock.acquire(awakeUntilMs - now);
+            // a second acquire replaces the first one's timeout
+            wakeLock.acquire(left);
         } catch (Exception e) {
             FileLog.e(e);
         }
