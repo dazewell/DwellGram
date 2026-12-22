@@ -631,7 +631,8 @@ public final class ChatTimeZoneHoursSheet {
             tmplHeader.setOnClickListener(v -> {
                 expanded[0] = !expanded[0];
                 setTmplHeader.run(expanded[0]);
-                tmplFrame.setExpanded(expanded[0], true);
+                // Folding while the keyboard closes would resize the sheet twice at once, so that one is instant.
+                tmplFrame.setExpanded(expanded[0], expanded[0] || !field.hasFocus());
                 if (!expanded[0]) {
                     // Collapsing out from under the keyboard would leave it up over a
                     // sheet that no longer has a field.
