@@ -5,6 +5,8 @@ import org.json.JSONObject;
 import org.telegram.messenger.FileLog;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /** One armed message, or an album as a whole. Written on the main thread only; the bubble's label may read it anywhere. */
@@ -19,10 +21,10 @@ final class SelfDestructEntry {
     boolean onReply;
     /** server time in seconds, 0 for none */
     int deadline;
-    /** server time it was armed at: what happened before doesn't count */
-    int since;
-    /** others' reactions when armed, as the server had them; -1 until it was asked */
-    int baseline = -1;
+    /** server time each condition was turned on at: what happened before doesn't count */
+    int sinceReaction, sinceReply;
+    /** others' reactions by message id when armed, as the server had them; none until it was asked */
+    final Map<Integer, Integer> baselines = new ConcurrentHashMap<>();
 
     /** false: delete for everyone */
     boolean replace;
@@ -32,6 +34,8 @@ final class SelfDestructEntry {
 
     /** a condition was met. Stored before anything is sent, so a killed app finishes the job on its next start */
     boolean fired;
+    /** the delete went out; the entry stays until the server confirms that the message is gone */
+    boolean deleteSent;
 
     // --- this process only ---
     /** elapsedRealtime until which a request is taken to be under way */
@@ -66,13 +70,17 @@ final class SelfDestructEntry {
             o.put("reaction", onReaction);
             o.put("reply", onReply);
             o.put("deadline", deadline);
-            o.put("since", since);
-            o.put("baseline", baseline);
+            o.put("since_reaction", sinceReaction);
+            o.put("since_reply", sinceReply);
+            JSONObject b = new JSONObject();
+            for (Map.Entry<Integer, Integer> e : baselines.entrySet()) b.put(String.valueOf(e.getKey()), e.getValue().intValue());
+            o.put("baselines", b);
             o.put("replace", replace);
             o.put("text", text);
             o.put("w", width);
             o.put("h", height);
             o.put("fired", fired);
+            o.put("delete_sent", deleteSent);
             return o.toString();
         } catch (Exception e) {
             FileLog.e(e);
@@ -94,13 +102,18 @@ final class SelfDestructEntry {
             e.onReaction = o.optBoolean("reaction");
             e.onReply = o.optBoolean("reply");
             e.deadline = o.optInt("deadline");
-            e.since = o.getInt("since");
-            e.baseline = o.optInt("baseline", -1);
+            e.sinceReaction = o.getInt("since_reaction");
+            e.sinceReply = o.getInt("since_reply");
+            JSONObject b = o.optJSONObject("baselines");
+            for (Integer id : e.ids) {
+                if (b != null && b.has(String.valueOf(id))) e.baselines.put(id, b.getInt(String.valueOf(id)));
+            }
             e.replace = o.optBoolean("replace");
             e.text = o.optString("text", "");
             e.width = o.optInt("w");
             e.height = o.optInt("h");
             e.fired = o.optBoolean("fired");
+            e.deleteSent = o.optBoolean("delete_sent");
             if (e.dialogId == 0 || e.ids.isEmpty() || !e.fired && !e.onInteraction() && e.deadline <= 0) return null;
             return e;
         } catch (Exception ignore) {

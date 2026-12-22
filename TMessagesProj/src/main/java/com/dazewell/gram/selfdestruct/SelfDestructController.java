@@ -54,8 +54,7 @@ public final class SelfDestructController {
     private static final int REPLIES_PAGE = 100;
     private static final long BUSY_MS = 2 * 60_000;
     private static final long BUSY_MEDIA_MS = 5 * 60_000;
-    /** the connection outlives a delete by this, for the request to get out */
-    private static final long AFTER_DELETE_MS = 20_000;
+    private static final long CONFIRM_AFTER_MS = 5000;
     private static final long WAKE_LOCK_MS = 60_000;
     private static final int MAX_ATTEMPTS = 8;
     private static final long RETRY_ALARM_MS = 2 * 60_000;
@@ -68,7 +67,6 @@ public final class SelfDestructController {
     /** elapsedRealtime of the last time the server was asked, 0 for "ask as soon as possible" */
     private static final long[] polledAtMs = new long[ACCOUNTS];
     private static final long[] pollStartedMs = new long[ACCOUNTS];
-    private static final long[] holdUntilMs = new long[ACCOUNTS];
     private static long alarmAtMs;
     private static int retryAlarms;
     private static PowerManager.WakeLock wakeLock;
@@ -92,12 +90,15 @@ public final class SelfDestructController {
     static boolean arm(int account, int generation, SelfDestructEntry entry) {
         if (SelfDestructStore.generation(account) != generation) return false;
         SelfDestructEntry was = SelfDestructStore.find(account, entry.dialogId, entry.ids.get(0));
+        entry.sinceReaction = entry.sinceReply = now(account);
         if (was != null) {
-            entry.since = was.since;
-            entry.baseline = was.baseline;
+            // a condition that was already on keeps what it has seen; one turned on now starts now
+            if (was.onReaction && entry.onReaction) {
+                entry.sinceReaction = was.sinceReaction;
+                entry.baselines.putAll(was.baselines);
+            }
+            if (was.onReply && entry.onReply) entry.sinceReply = was.sinceReply;
             SelfDestructStore.remove(account, was);
-        } else {
-            entry.since = now(account);
         }
         SelfDestructStore.put(account, entry);
         polledAtMs[account] = 0;
@@ -120,14 +121,14 @@ public final class SelfDestructController {
         if (!SelfDestructStore.hasAny(account)) return;
         if (id == NotificationCenter.didUpdateReactions) {
             SelfDestructEntry entry = SelfDestructStore.find(account, (Long) args[0], (Integer) args[1]);
-            if (entry != null) onReactions(account, entry, (TLRPC.MessageReactions) args[2], false);
+            if (entry != null) onReactions(account, entry, (Integer) args[1], (TLRPC.MessageReactions) args[2], false);
         } else if (id == NotificationCenter.replaceMessagesObjects) {
             // a private message that was edited before gets its reactions as another edit
             ArrayList<?> messages = (ArrayList<?>) args[1];
             for (int i = 0; i < messages.size(); i++) {
                 SelfDestructEntry entry = find((MessageObject) messages.get(i));
                 TLRPC.Message m = entry == null ? null : ((MessageObject) messages.get(i)).messageOwner;
-                if (m != null && m.reactions != null) onReactions(account, entry, m.reactions, false);
+                if (m != null && m.reactions != null) onReactions(account, entry, m.id, m.reactions, false);
             }
         } else if (id == NotificationCenter.messagesDeleted) {
             if ((Boolean) args[2]) return;
@@ -164,11 +165,12 @@ public final class SelfDestructController {
     private static void onMessage(int account, long dialogId, TLRPC.Message m) {
         TLRPC.MessageReplyHeader to = m.reply_to;
         if (to == null || to.reply_to_msg_id <= 0 || m.id <= 0 || m.out || m instanceof TLRPC.TL_messageService) return;
-        // the id belongs to another chat; and an automatic away or greeting message is nobody's reply
-        if (to.reply_to_peer_id != null && DialogObject.getPeerDialogId(to.reply_to_peer_id) != dialogId || m.offline) return;
+        // the id belongs to another chat, or to ephemeral messages, which count on their own; and an automatic away or
+        // greeting message is nobody's reply
+        if (to.reply_to_ephemeral || to.reply_to_peer_id != null && DialogObject.getPeerDialogId(to.reply_to_peer_id) != dialogId || m.offline) return;
         if (isSelf(account, m.from_id)) return;
         SelfDestructEntry entry = SelfDestructStore.find(account, dialogId, to.reply_to_msg_id);
-        if (entry != null && entry.onReply && m.date >= entry.since) fire(account, entry);
+        if (entry != null && entry.onReply && m.date >= entry.sinceReply) fire(account, entry);
     }
 
     private static boolean isSelf(int account, TLRPC.Peer peer) {
@@ -176,7 +178,7 @@ public final class SelfDestructController {
     }
 
     /** {@code asked}: straight from the server's answer to {@link #poll}, rather than an update or a local change. */
-    private static void onReactions(int account, SelfDestructEntry entry, TLRPC.MessageReactions reactions, boolean asked) {
+    private static void onReactions(int account, SelfDestructEntry entry, int messageId, TLRPC.MessageReactions reactions, boolean asked) {
         if (!entry.onReaction || entry.fired) return;
         if (reactions != null && reactions.min) {
             // doesn't say which ones are the user's own
@@ -186,7 +188,7 @@ public final class SelfDestructController {
         if (reactions != null && !reactions.recent_reactions.isEmpty()) {
             for (int i = 0; i < reactions.recent_reactions.size(); i++) {
                 TLRPC.MessagePeerReaction recent = reactions.recent_reactions.get(i);
-                if (recent.date < entry.since || recent.dateIsSeen || recent.peer_id == null || isSelf(account, recent.peer_id)) continue;
+                if (recent.date < entry.sinceReaction || recent.dateIsSeen || recent.peer_id == null || isSelf(account, recent.peer_id)) continue;
                 TLRPC.ReactionCount count = countOf(reactions, recent.reaction);
                 if (count == null || others(count) <= 0) continue;
                 // from a channel: may be the user reacting under another name
@@ -201,12 +203,14 @@ public final class SelfDestructController {
         if (reactions != null) {
             for (int i = 0; i < reactions.results.size(); i++) others += others(reactions.results.get(i));
         }
+        Integer baseline = entry.baselines.get(messageId);
+        if (baseline != null && baseline == others) return;
         if (!asked) {
-            if (others != entry.baseline) requestPoll(account);
-        } else if (entry.baseline >= 0 && others > entry.baseline) {
+            requestPoll(account);
+        } else if (baseline != null && others > baseline) {
             fire(account, entry);
-        } else if (others != entry.baseline) {
-            entry.baseline = others;
+        } else {
+            entry.baselines.put(messageId, others);
             SelfDestructStore.put(account, entry);
         }
     }
@@ -219,8 +223,8 @@ public final class SelfDestructController {
     }
 
     private static int others(TLRPC.ReactionCount count) {
-        // a paid one counts stars, not people
-        if (count.reaction instanceof TLRPC.TL_reactionPaid) return count.chosen ? 0 : Math.min(1, count.count);
+        // a paid one counts stars, not people, so the user's own can't be told apart
+        if (count.reaction instanceof TLRPC.TL_reactionPaid) return 0;
         return count.count - (count.chosen ? 1 : 0);
     }
 
@@ -236,7 +240,11 @@ public final class SelfDestructController {
         for (SelfDestructEntry entry : SelfDestructStore.all(account)) {
             if (!entry.fired && dialogs.add(entry.dialogId)) {
                 withPeer(account, entry, ready -> {
-                    if (ready) pollDialog(account, entry.dialogId, entry.channel);
+                    if (ready && !isOut(account, entry.dialogId)) {
+                        pollDialog(account, entry.dialogId, entry.channel);
+                    } else {
+                        giveUp(account, entry.dialogId);
+                    }
                 });
             }
         }
@@ -248,21 +256,9 @@ public final class SelfDestructController {
             if (entry.dialogId == dialogId && !entry.fired) ids.addAll(entry.ids);
         }
         if (ids.isEmpty()) return;
-        TLObject req;
-        if (channel) {
-            TLRPC.TL_channels_getMessages r = new TLRPC.TL_channels_getMessages();
-            r.channel = MessagesController.getInstance(account).getInputChannel(-dialogId);
-            r.id = ids;
-            req = r;
-        } else {
-            TLRPC.TL_messages_getMessages r = new TLRPC.TL_messages_getMessages();
-            r.id = ids;
-            req = r;
-        }
         final int generation = SelfDestructStore.generation(account);
-        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (SelfDestructStore.generation(account) != generation || !(response instanceof TLRPC.messages_Messages)) return;
-            ArrayList<TLRPC.Message> messages = ((TLRPC.messages_Messages) response).messages;
+        getMessages(account, dialogId, channel, ids, messages -> {
+            if (messages == null) return;
             boolean changed = false;
             for (int i = 0; i < messages.size(); i++) {
                 TLRPC.Message m = messages.get(i);
@@ -277,14 +273,57 @@ public final class SelfDestructController {
                     continue;
                 }
                 if (MessageObject.getDialogId(m) != dialogId) continue;
-                onReactions(account, entry, m.reactions, true);
+                onReactions(account, entry, m.id, m.reactions, true);
                 if (channel && entry.onReply && !entry.fired && m.replies != null && m.replies.replies > 0) {
                     // a busy group skips messages after a long time offline
                     pollReplies(account, entry, m.id, generation);
                 }
             }
             if (changed) sync(account);
+        });
+    }
+
+    /** {@code done} gets null when the server didn't answer. Not called at all once the chat is closed to the user. */
+    private static void getMessages(int account, long dialogId, boolean channel, ArrayList<Integer> ids, Utilities.Callback<ArrayList<TLRPC.Message>> done) {
+        TLObject req;
+        if (channel) {
+            TLRPC.TL_channels_getMessages r = new TLRPC.TL_channels_getMessages();
+            r.channel = MessagesController.getInstance(account).getInputChannel(-dialogId);
+            r.id = ids;
+            req = r;
+        } else {
+            TLRPC.TL_messages_getMessages r = new TLRPC.TL_messages_getMessages();
+            r.id = ids;
+            req = r;
+        }
+        final int generation = SelfDestructStore.generation(account);
+        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (SelfDestructStore.generation(account) != generation) return;
+            if (error != null && ("CHANNEL_PRIVATE".equals(error.text) || "CHANNEL_INVALID".equals(error.text))) {
+                giveUp(account, dialogId);
+                return;
+            }
+            done.run(response instanceof TLRPC.messages_Messages ? ((TLRPC.messages_Messages) response).messages : null);
         }));
+    }
+
+    /** The user was removed from the group, so nothing there can be watched or deleted any more, nor disarmed by hand. */
+    private static void giveUp(int account, long dialogId) {
+        boolean any = false;
+        for (SelfDestructEntry entry : SelfDestructStore.all(account)) {
+            if (entry.dialogId != dialogId) continue;
+            SelfDestructStore.remove(account, entry);
+            any = true;
+        }
+        if (any) EventScheduleNotifier.notifySelfDestructFailed(account, dialogId);
+        sync(account);
+    }
+
+    private static boolean isOut(int account, long dialogId) {
+        TLRPC.Chat chat = dialogId < 0 ? MessagesController.getInstance(account).getChat(-dialogId) : null;
+        // left alone is fine in a supergroup: some let people write without joining
+        return chat != null && (chat.kicked || chat.deactivated || chat instanceof TLRPC.TL_channelForbidden || chat instanceof TLRPC.TL_chatForbidden
+                || chat.left && !ChatObject.isChannel(chat));
     }
 
     private static void pollReplies(int account, SelfDestructEntry entry, int messageId, int generation) {
@@ -316,12 +355,14 @@ public final class SelfDestructController {
 
     private static void execute(int account, SelfDestructEntry entry) {
         final int generation = SelfDestructStore.generation(account);
-        final boolean media = entry.replace && entry.hasMedia();
+        final boolean media = entry.replace && entry.hasMedia() && !entry.deleteSent;
         entry.busyUntil = SystemClock.elapsedRealtime() + (media ? BUSY_MEDIA_MS : BUSY_MS);
         withPeer(account, entry, ready -> {
             if (!current(account, entry, generation)) return;
             if (!ready) {
                 retry(account, entry, 0);
+            } else if (entry.deleteSent) {
+                confirmDelete(account, entry, generation);
             } else if (!entry.replace) {
                 delete(account, entry);
             } else if (media) {
@@ -355,11 +396,33 @@ public final class SelfDestructController {
         ArrayList<Integer> ids = new ArrayList<>(entry.ids);
         // or Save Deleted Messages keeps it in this chat, as with one that someone else deleted
         for (int i = 0; i < ids.size(); i++) AyuState.permitDeleteMessage(account, entry.dialogId, ids.get(i));
-        holdUntilMs[account] = SystemClock.elapsedRealtime() + AFTER_DELETE_MS;
-        // stores the request, so it survives the process
+        entry.deleteSent = true;
+        entry.busyUntil = 0;
+        entry.retryAt = SystemClock.elapsedRealtime() + CONFIRM_AFTER_MS;
+        SelfDestructStore.put(account, entry);
+        // takes it off the screen at once and drops the server's refusal, hence the check that follows
         MessagesController.getInstance(account).deleteMessages(ids, null, null, entry.dialogId, 0, true, 0);
-        SelfDestructStore.remove(account, entry);
         sync(account);
+    }
+
+    private static void confirmDelete(int account, SelfDestructEntry entry, int generation) {
+        getMessages(account, entry.dialogId, entry.channel, new ArrayList<>(entry.ids), messages -> {
+            if (!current(account, entry, generation)) return;
+            boolean left = messages == null;
+            for (int i = 0; messages != null && i < messages.size(); i++) {
+                TLRPC.Message m = messages.get(i);
+                if (!(m instanceof TLRPC.TL_messageEmpty) && entry.ids.contains(m.id) && MessageObject.getDialogId(m) == entry.dialogId) left = true;
+            }
+            if (!left) {
+                SelfDestructStore.remove(account, entry);
+                sync(account);
+                return;
+            }
+            // still there: delete again, unless it wasn't the server that said so
+            if (messages != null) entry.deleteSent = false;
+            SelfDestructStore.put(account, entry);
+            retry(account, entry, 0);
+        });
     }
 
     private static void edit(int account, SelfDestructEntry entry, int generation, TLRPC.InputFile file) {
@@ -472,10 +535,7 @@ public final class SelfDestructController {
     /** On logout, any thread. */
     public static void clearAccountState(int account) {
         SelfDestructStore.clear(account);
-        AndroidUtilities.runOnUIThread(() -> {
-            holdUntilMs[account] = 0;
-            sync(account);
-        });
+        AndroidUtilities.runOnUIThread(() -> sync(account));
     }
 
     /** MessagesController.updateTimerProc by way of EventScheduleBackground, stage queue, about once a second. */
@@ -498,7 +558,7 @@ public final class SelfDestructController {
         final long now = SystemClock.elapsedRealtime();
         // also makes sure of the time: it comes from the server, and the phone's clock alone may be wrong
         final boolean connected = connected(account);
-        boolean hold = holdUntilMs[account] > now;
+        boolean hold = false;
         boolean ask = false;
         ArrayList<SelfDestructEntry> entries = SelfDestructStore.all(account);
         for (int i = 0; i < entries.size(); i++) {
@@ -515,8 +575,7 @@ public final class SelfDestructController {
             }
         }
         if (hold || BackgroundConnection.holds(account, BackgroundConnection.SELF_DESTRUCT)) {
-            // execute() above may have finished the last one, but then it asked for a little more time
-            BackgroundConnection.set(account, BackgroundConnection.SELF_DESTRUCT, hold || holdUntilMs[account] > now);
+            BackgroundConnection.set(account, BackgroundConnection.SELF_DESTRUCT, hold);
         }
         boolean asked = polledAtMs[account] == 0 && !entries.isEmpty();
         if (connected && (asked || ask && now - polledAtMs[account] >= POLL_MS)

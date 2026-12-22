@@ -27,6 +27,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -56,7 +57,7 @@ public final class SelfDestructSheet {
     private final int generation;
     private final MessageObject message;
     private final MessageObject.GroupedMessages group;
-    private final Runnable onChanged;
+    private final Utilities.Callback<Utilities.CallbackReturn<MessageObject, Boolean>> onChanged;
     /** armed when the sheet opened, or null */
     private final SelfDestructEntry armed;
     private final boolean canReplace;
@@ -72,7 +73,7 @@ public final class SelfDestructSheet {
 
     private BottomSheet sheet;
 
-    private SelfDestructSheet(ChatActivity fragment, MessageObject message, MessageObject.GroupedMessages group, Runnable onChanged) {
+    private SelfDestructSheet(ChatActivity fragment, MessageObject message, MessageObject.GroupedMessages group, Utilities.Callback<Utilities.CallbackReturn<MessageObject, Boolean>> onChanged) {
         this.fragment = fragment;
         this.context = fragment.getParentActivity();
         this.rp = fragment.getResourceProvider();
@@ -129,7 +130,8 @@ public final class SelfDestructSheet {
         return media == null || media instanceof TLRPC.TL_messageMediaEmpty || media instanceof TLRPC.TL_messageMediaWebPage;
     }
 
-    public static void show(ChatActivity fragment, MessageObject message, MessageObject.GroupedMessages group, Runnable onChanged) {
+    /** {@code onChanged} lays out again the messages its test accepts. */
+    public static void show(ChatActivity fragment, MessageObject message, MessageObject.GroupedMessages group, Utilities.Callback<Utilities.CallbackReturn<MessageObject, Boolean>> onChanged) {
         if (fragment == null || fragment.getParentActivity() == null || !canArm(message)) return;
         new SelfDestructSheet(fragment, message, group, onChanged).show();
     }
@@ -384,7 +386,9 @@ public final class SelfDestructSheet {
 
     private void done(int icon, int text) {
         sheet.dismiss();
-        onChanged.run();
+        long album = message.messageOwner.grouped_id;
+        onChanged.run(m -> m != null && m.getDialogId() == message.getDialogId()
+                && (m.getId() == message.getId() || album != 0 && m.messageOwner != null && m.messageOwner.grouped_id == album));
         BulletinFactory.of(fragment).createSimpleBulletin(icon, getString(text)).show();
     }
 
