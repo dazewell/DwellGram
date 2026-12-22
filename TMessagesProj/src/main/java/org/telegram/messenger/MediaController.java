@@ -1936,7 +1936,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             ArrayList<Integer> markAsDeletedMessages = (ArrayList<Integer>) args[0];
             if (playingMessageObject != null) {
                 if (channelId == playingMessageObject.messageOwner.peer_id.channel_id) {
-                    if (markAsDeletedMessages.contains(playingMessageObject.getId()) && !NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
+                    // NagramX: #delete-playing-fix. Same rule as ChatActivity.processDeletedMessages: play on only while the row stays, or the video jumps into the floating circle
+                    final int playingAccount = playingMessageObject.currentAccount;
+                    final long playingDialogId = playingMessageObject.getDialogId();
+                    if (account == playingAccount && markAsDeletedMessages.contains(playingMessageObject.getId())
+                            && (!com.radolyn.ayugram.messages.AyuSavePreferences.saveDeletedMessageFor(playingAccount, playingDialogId, playingMessageObject)
+                            || com.radolyn.ayugram.utils.AyuState.isDeletePermitted(playingAccount, playingDialogId, playingMessageObject.getId()))) {
                         cleanupPlayer(true, true);
                     }
                 }
