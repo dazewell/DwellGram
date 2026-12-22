@@ -10780,6 +10780,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             firstLayout = true;
             listAdapter.notifyDataSetChanged();
         }
+        if (searchAdapter != null) searchAdapter.dropUnavailable(); // NagramX: see there
         if (!parentLayout.isInPreviewMode() && blurredView != null && blurredView.getVisibility() == View.VISIBLE) {
             blurredView.setVisibility(View.GONE);
             blurredView.setBackground(null);
@@ -16452,6 +16453,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     break;
                 }
             }
+        }
+
+        // NagramX: results found before the passcode screen was hidden are still held here when the user comes back
+        public void dropUnavailable() {
+            boolean changed = false;
+            for (int i = searchResults.size() - 1; i >= 0; i--) {
+                if (!isSearchResultAvailable(currentAccount, searchResults.get(i).guid)) {
+                    searchResults.remove(i);
+                    resultNames.remove(i); // settings names come first, so the index is the same
+                    changed = true;
+                }
+            }
+            if (changed) notifyDataSetChanged();
         }
 
         public void fillItems(ArrayList<UItem> items) {

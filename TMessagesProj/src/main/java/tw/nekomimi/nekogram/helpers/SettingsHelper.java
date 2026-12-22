@@ -169,8 +169,8 @@ public class SettingsHelper {
         }
         SettingsSearchIndex.addTo(items, callback);
         // NagramX (#input-text-size): this slider lives on the Composer Toolbar screen, which the row
-        // walk above can't see, so it gets its own entry to stay findable. 14000 sits past the base
-        // guids the settings screens use.
+        // walk above can't see, so it gets its own entry to stay findable. 14000 is
+        // taken by this one entry; SettingsSearchIndex lists the other blocks.
         items.add(new SettingsSearchResult(14000, getString(R.string.InputTextSize), n_title,
                 getString(R.string.ComposerLayoutTitle), R.drawable.msg_customize,
                 () -> callback.presentFragment(new com.dazewell.gram.composer.ComposerLayoutActivity(R.string.InputTextSize))));

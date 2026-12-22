@@ -113,7 +113,8 @@ public class ComposerLayoutActivity extends BaseFragment {
     private static final int GROUP_SEND_SIZE = -9;
     private static final int TAB_HEIGHT = 44;
     private boolean panelTab;
-    private final int focusTitle;
+    /** 0 once scrolled to, so a view rebuilt by a theme change doesn't jump back. */
+    private int focusTitle;
 
     public ComposerLayoutActivity() {
         this(0);
@@ -350,6 +351,7 @@ public class ComposerLayoutActivity extends BaseFragment {
         for (int i = 0; i < items.size(); i++) {
             if (items.get(i).type != focusType()) continue;
             final int position = i;
+            focusTitle = 0;
             ((LinearLayoutManager) listView.getLayoutManager()).scrollToPositionWithOffset(position, dp(60));
             // The row has no view before the first layout, and the highlight needs one.
             listView.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {

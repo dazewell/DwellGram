@@ -241,6 +241,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     public void onResume() {
         super.onResume();
         if (listView.adapter != null) {
+            search.dropUnavailable(); // NagramX: see there
             listView.adapter.update(false);
             // NagramX: a pin made in N-Settings must refill the list; no-op once update() above has run fillItems
             com.dazewell.gram.pinnedsettings.PinnedSettings.onResume(listView.adapter);
