@@ -90,6 +90,7 @@ public final class SelfDestructController {
     static boolean arm(int account, int generation, SelfDestructEntry entry) {
         if (SelfDestructStore.generation(account) != generation) return false;
         SelfDestructEntry was = SelfDestructStore.find(account, entry.dialogId, entry.ids.get(0));
+        // whole seconds: what came within this one may be older than the arming, so only a later second counts
         entry.sinceReaction = entry.sinceReply = now(account);
         if (was != null) {
             // a condition that was already on keeps what it has seen; one turned on now starts now
@@ -170,7 +171,7 @@ public final class SelfDestructController {
         if (to.reply_to_ephemeral || to.reply_to_peer_id != null && DialogObject.getPeerDialogId(to.reply_to_peer_id) != dialogId || m.offline) return;
         if (isSelf(account, m.from_id)) return;
         SelfDestructEntry entry = SelfDestructStore.find(account, dialogId, to.reply_to_msg_id);
-        if (entry != null && entry.onReply && m.date >= entry.sinceReply) fire(account, entry);
+        if (entry != null && entry.onReply && m.date > entry.sinceReply) fire(account, entry);
     }
 
     private static boolean isSelf(int account, TLRPC.Peer peer) {
@@ -188,7 +189,7 @@ public final class SelfDestructController {
         if (reactions != null && !reactions.recent_reactions.isEmpty()) {
             for (int i = 0; i < reactions.recent_reactions.size(); i++) {
                 TLRPC.MessagePeerReaction recent = reactions.recent_reactions.get(i);
-                if (recent.date < entry.sinceReaction || recent.dateIsSeen || recent.peer_id == null || isSelf(account, recent.peer_id)) continue;
+                if (recent.date <= entry.sinceReaction || recent.dateIsSeen || recent.peer_id == null || isSelf(account, recent.peer_id)) continue;
                 TLRPC.ReactionCount count = countOf(reactions, recent.reaction);
                 if (count == null || others(count) <= 0) continue;
                 // from a channel: may be the user reacting under another name
@@ -649,7 +650,7 @@ public final class SelfDestructController {
         }
         if (unfinished) {
             // the process may be gone before it is done, and Android may refuse the service that would keep it
-            long next = Math.min(RETRY_ALARM_MAX_MS, RETRY_ALARM_MS << Math.min(retryAlarms, 3));
+            long next = Math.min(left, Math.min(RETRY_ALARM_MAX_MS, RETRY_ALARM_MS << Math.min(retryAlarms, 3)));
             if (alarmAtMs == 0 || alarmAtMs - SystemClock.elapsedRealtime() > next || alarmAtMs <= SystemClock.elapsedRealtime()) setAlarm(next);
         } else {
             retryAlarms = 0;
