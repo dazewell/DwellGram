@@ -112,7 +112,7 @@ public final class HideNameHeader {
         return DialogObject.isUserDialog(dialogId) && UserObject.isBot(controller.getUser(dialogId)) ? AvatarDrawable.AVATAR_TYPE_FILTER_BOTS : AvatarDrawable.AVATAR_TYPE_FILTER_NON_CONTACTS;
     }
 
-    private static void applyPhoto(BackupImageView view, int account, long dialogId) {
+    public static void applyPhoto(BackupImageView view, int account, long dialogId) {
         AvatarDrawable drawable = new AvatarDrawable();
         style(drawable, account, dialogId);
         drawable.setScaleSize(.8f);

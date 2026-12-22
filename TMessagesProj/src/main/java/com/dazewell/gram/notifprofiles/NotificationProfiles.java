@@ -220,6 +220,31 @@ public final class NotificationProfiles {
         editor.apply();
     }
 
+    // Every chat with something stored here, including a timer that already ran out (#special-chats). An override only
+    // ever sits next to a schedule, so it needs no look of its own.
+    public static java.util.Set<Long> dialogs(int account) {
+        java.util.HashSet<Long> ids = new java.util.HashSet<>();
+        for (String key : prefs(account).getAll().keySet()) {
+            if (!key.startsWith(KEY)) continue;
+            String id = key.substring((key.startsWith(SCHEDULE_KEY) ? SCHEDULE_KEY : key.startsWith(TIMER_KEY) ? TIMER_KEY : KEY).length());
+            try {
+                ids.add(Long.parseLong(id));
+            } catch (NumberFormatException ignore) {
+            }
+        }
+        return ids;
+    }
+
+    // What this chat has of its own, else null, in the words of the chat menu's Alerts item: a bare "Passive" says nothing. Telegram's mute is not ours, and a chat that is only muted has nothing here.
+    public static String describeOwn(int account, long dialogId) {
+        long[] timer = liveTimer(account, dialogId, System.currentTimeMillis());
+        if (timer != null) {
+            return LocaleController.formatString(R.string.NaxNotifProfileMenuUntil, LocaleController.getString(labelRes((int) timer[0])), NotificationTimerDialog.untilText(timer[1]));
+        }
+        if (!rules(account, dialogId).isEmpty()) return LocaleController.getString(R.string.SpecialChatsSchedule);
+        return get(account, dialogId) == PASSIVE ? LocaleController.formatString(R.string.NaxNotifProfileMenu, LocaleController.getString(R.string.NaxNotifProfilePassive)) : null;
+    }
+
     // The override's profile while it is still in force, else -1. In force until a boundary passes after it was set;
     // one stamped in the future (clock moved back) or unparseable counts as lapsed.
     private static int liveOverride(int account, long dialogId, List<NotificationSchedule.Rule> rules, long now, TimeZone zone) {

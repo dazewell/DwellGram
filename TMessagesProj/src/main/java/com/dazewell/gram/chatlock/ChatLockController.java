@@ -82,6 +82,11 @@ public final class ChatLockController {
         return locked(account).contains(dialogId);
     }
 
+    /** Every dialog with a persisted flag, as a copy (#special-chats). */
+    public static synchronized Set<Long> dialogs(int account) {
+        return new HashSet<>(locked(account));
+    }
+
     /** Locks or unlocks a dialog and persists the change. */
     public static synchronized void setLocked(int account, long dialogId, boolean enabled) {
         if (dialogId == 0) return;
