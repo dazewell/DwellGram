@@ -40845,8 +40845,8 @@ public class ChatActivity extends BaseFragment implements
                 glassBackgroundDrawableFactory, blurredBackgroundButtonsColorProvider, themeDelegate, new com.dazewell.gram.chattimezone.PeerNightChip.Host() {
             @Override
             public boolean canScheduleDraft() {
-                // selection and search leave the draft in the hidden field, so ask which bar is up
-                return !isInsideContainer && !isInPreviewMode() && !mentionContainer.isOpen()
+                // selection, search and adding a poll option leave the draft in the hidden field, so ask which bar is up
+                return !isInsideContainer && !isInPreviewMode() && !isInPollAddOptionMode() && !mentionContainer.isOpen()
                         && bottomViewsVisibilityController.getCurrentPriorityContainerId() == MESSAGE_INPUT_CONTAINER
                         && chatActivityEnterView != null && chatActivityEnterView.canScheduleDraft();
             }
