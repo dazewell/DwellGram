@@ -18,6 +18,8 @@ public final class BackgroundConnection {
     public static final int STATUS = 1;
     /** #eventschedule: an armed message trigger */
     public static final int TRIGGERS = 2;
+    /** #self-destruct: a message armed for a reaction or a reply, or one being deleted or replaced */
+    public static final int SELF_DESTRUCT = 4;
 
     /** written on the main thread only, read from any */
     private static final AtomicIntegerArray reasons = new AtomicIntegerArray(UserConfig.MAX_ACCOUNT_COUNT);

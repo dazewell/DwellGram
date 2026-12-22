@@ -3369,7 +3369,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private boolean checkDateMotionEvent(MotionEvent event) {
-        if (!currentMessageObject.isImportedForward() && !NaConfig.INSTANCE.getShowTimeHint().Bool()) {
+        if (!currentMessageObject.isImportedForward() && !NaConfig.INSTANCE.getShowTimeHint().Bool() && !com.dazewell.gram.selfdestruct.SelfDestructController.isArmed(currentMessageObject)) { // NagramX: #self-destruct a tap on the mark opens its sheet
             return false;
         }
         int x = (int) getEventX(event);
@@ -16076,6 +16076,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         // NagramX: mark scheduled messages that carry a live event trigger with a small bolt.
         timeString = com.dazewell.gram.eventschedule.EventScheduleHelper.decorateTimeString(currentAccount, messageObject, timeString);
+        timeString = com.dazewell.gram.selfdestruct.SelfDestructLabel.decorate(messageObject, timeString); // NagramX: #self-destruct the mark on an armed message
         // Append peer's local time when a chat time-zone is configured for this dialog (no-op otherwise).
         // Use messageObject (the method parameter) -- not currentMessageObject (the field) -- so that
         // callers that pass a different MessageObject instance (e.g. pinned messages) get the right

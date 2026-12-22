@@ -287,6 +287,8 @@ Selected scheduled messages show pick numbers, which *Send Now* follows; *Resche
 
 Schedule a message with *Cancel on reply* on, and it is not sent if they answer first. You can limit it to message types or text; in groups, anyone's message counts. A cancelled message stays in Scheduled Messages, faded and moved about a year ahead, and a banner in the chat leads to it until you reschedule or delete it. If your phone is offline, the message is still sent.
 
+### Self-destruct on interaction <!-- #self-destruct -->
+
 ### Upcoming scheduled message banner <!-- #scheduled-message-banner -->
 
 ### Send in their morning <!-- #send-in-morning -->
