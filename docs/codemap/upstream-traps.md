@@ -3564,3 +3564,16 @@ placed from the measured island height (`ChatActivity.checkUi_botMenuPosition`),
 and was not affected.
 
 *(Established 2026-12-22, `#suggestion-gap-fix`; read from the code.)*
+
+## `media_v4` misses voice messages that were only loaded inside a topic
+
+History loaded with a `threadMessageId` always reaches `messages_v2`, but its
+media goes to `media_topics` only (`MessagesStorage.java:17663`, `:17682`). A
+lookup of cached voice, round or photo messages through `media_v4` alone skips
+them, so read both tables and dedupe by chat and message id.
+
+Such a query also needs `+mid > 0`, as upstream writes it: a plain `mid > 0`
+moves the planner off the `(uid, type, date, mid)` index and it walks every
+media row of the chat.
+
+*(Established 2026-12-22, `#transcript-search`; read from the code, plan checked with `EXPLAIN QUERY PLAN`.)*

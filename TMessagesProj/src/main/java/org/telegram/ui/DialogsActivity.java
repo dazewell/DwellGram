@@ -8636,7 +8636,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public static ChatActivity highlightFoundQuote(ChatActivity chatActivity, MessageObject message) {
-        if (message != null && message.hasHighlightedWords()) {
+        // NagramX: a row matched by transcript carries words the chat's message doesn't have, there is no quote to find
+        if (message != null && message.hasHighlightedWords() && !com.dazewell.gram.search.TranscriptMatches.isMatch(message)) {
             try {
                 CharSequence text = null;
                 if (!TextUtils.isEmpty(message.caption)) {
