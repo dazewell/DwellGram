@@ -395,13 +395,18 @@ public class MessageTriggersActivity extends BaseFragment {
         // dialog is up, and the user confirmed the count they were shown.
         final ArrayList<String> keys = new ArrayList<>(selectedKeys);
         int count = keys.size();
+        boolean followUps = false;
+        for (String key : keys) {
+            EventScheduleEntry entry = EventScheduleStore.findByKey(getCurrentAccount(), key);
+            followUps |= entry != null && entry.cancel;
+        }
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
         if (count == 1) {
             builder.setTitle(LocaleController.getString(R.string.EventScheduleClear));
-            builder.setMessage(LocaleController.getString(R.string.MessageTriggersRemoveConfirm));
+            builder.setMessage(LocaleController.getString(followUps ? R.string.FollowUpRemoveConfirm : R.string.MessageTriggersRemoveConfirm));
         } else {
             builder.setTitle(LocaleController.formatPluralString("MessageTriggersRemoveCount", count));
-            builder.setMessage(LocaleController.getString(R.string.MessageTriggersRemoveSelectedConfirm));
+            builder.setMessage(LocaleController.getString(followUps ? R.string.FollowUpRemoveSelectedConfirm : R.string.MessageTriggersRemoveSelectedConfirm));
         }
         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
         builder.setPositiveButton(LocaleController.getString(R.string.Remove), (dialog, which) -> removeEntries(keys));
@@ -722,7 +727,9 @@ public class MessageTriggersActivity extends BaseFragment {
             // triggerKey() guarantees every member of this group shares types/regex and the same
             // normalized pattern set, so any member's summary(false) speaks for the whole group -- that's what makes it safe
             // to show the trigger once here instead of repeating it on every row below.
-            items.add(new HeaderItem(chatTitle, first.summary(false)));
+            CharSequence trigger = first.summary(false);
+            if (first.cancel) trigger = LocaleController.formatString(R.string.FollowUpCancelOn, trigger);
+            items.add(new HeaderItem(chatTitle, trigger));
             for (int i = 0; i < group.size(); i++) {
                 EventScheduleEntry entry = group.get(i);
                 CharSequence brief = resolveBrief(entry, previews);

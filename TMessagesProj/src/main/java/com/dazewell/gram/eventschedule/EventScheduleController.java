@@ -129,7 +129,7 @@ public final class EventScheduleController {
         return account + "_" + entryKey;
     }
 
-    private static boolean isSuppressed(int account, @NonNull String entryKey) {
+    static boolean isSuppressed(int account, @NonNull String entryKey) {
         // releaseSuppression drops the map key when the last owner leaves, so a present key always means
         // a live owner still holds this trigger back.
         return SUPPRESSED.containsKey(suppressKey(account, entryKey));
@@ -308,6 +308,7 @@ public final class EventScheduleController {
     public static String armPending(int account, long dialogId, @NonNull EventScheduleEntry entry, int scheduleDate) {
         entry.dialogId = dialogId;
         entry.fallbackDate = scheduleDate;
+        if (entry.cancel) entry.since = EventScheduleFollowUp.now(account);
         entry.bindGroupedId = 0;
         entry.bindExpiresAt = nowSeconds() + BIND_WINDOW_SECONDS;
         entry.state = EventScheduleEntry.STATE_ARMED;
@@ -430,6 +431,8 @@ public final class EventScheduleController {
         owners.add(runToken);
         removeFromQueue(account, entry);
         entry.state = EventScheduleEntry.STATE_ARMED;
+        // a reply found while held back is dropped, so a follow-up's last check has to run again after it
+        entry.checkedFor = 0;
         return true;
     }
 
@@ -498,7 +501,7 @@ public final class EventScheduleController {
         }
         EventScheduleStore.EditClaim claim = EventScheduleStore.resolveAndClaimForEdit(
                 account, generation, dialogId, serverIds, negativeLocalIds,
-                new EventScheduleConfig(built.types, built.normalizedPatterns(), built.regex, built.delaySeconds),
+                new EventScheduleConfig(built.types, built.normalizedPatterns(), built.regex, built.delaySeconds, built.cancel),
                 built.fallbackDate, built.createdAt);
         if (claim.status == EventScheduleStore.EditClaim.Status.REJECTED_MULTI
                 || claim.status == EventScheduleStore.EditClaim.Status.REJECTED_INVALID_IDS
@@ -970,35 +973,42 @@ public final class EventScheduleController {
         if (entries.isEmpty()) return;
         for (MessageObject message : messages) {
             if (message.isOutOwner() || message.getId() <= 0 || message.messageOwner == null) continue;
-            final String text = matchableText(message);
             for (EventScheduleEntry entry : entries) {
-                final String key = entry.key();
-                // Suppressed by an in-flight bulk arm (issue #249): held back from firing without a
-                // durable remove. Checked here, in armWaiting, and again just before fire issues the RPC,
-                // because a pattern match begun before admission can post armWaiting after it.
-                if (entry.state != EventScheduleEntry.STATE_ARMED || entry.serverIds.isEmpty()
-                        || isSuppressed(account, key)) continue;
-                boolean typeSet = entry.types != 0;
-                boolean patternSet = entry.hasAnyPattern();
-                // OR: a matching type is enough on its own; otherwise the pattern can still match.
-                if (typeSet && entry.matchesType(message, text)) {
-                    armWaiting(account, entry, key, entry.revision);
-                    continue;
-                }
-                if (!patternSet || text == null) continue;
-                // Captured once, on the UI thread, before crossing to the background queue --
-                // matching and any needed compile both run against this one immutable
-                // snapshot, so they can't observe two different generations of the pattern
-                // (see EventScheduleEntry#capturePatternState / #matchPatternIndex).
-                final EventScheduleEntry.PatternState patternState = entry.capturePatternState();
-                // A user regex has no timeout: keep it off the main thread (fork precedent: replace-text).
-                EventScheduleBackground.awakeForMatch();
-                Utilities.globalQueue.postRunnable(() -> {
-                    if (entry.matchPatternIndex(patternState, text) < 0) return;
-                    AndroidUtilities.runOnUIThread(() -> armWaiting(account, entry, key, patternState.revision));
-                });
+                match(account, entry, message);
             }
         }
+    }
+
+    /** One incoming message against one trigger; a hit goes to {@link #armWaiting}. */
+    static void match(int account, EventScheduleEntry entry, MessageObject message) {
+        final String key = entry.key();
+        // Suppressed by an in-flight bulk arm (issue #249): held back from firing without a
+        // durable remove. Checked here, in armWaiting, and again just before fire issues the RPC,
+        // because a pattern match begun before admission can post armWaiting after it.
+        if (entry.state != EventScheduleEntry.STATE_ARMED || entry.serverIds.isEmpty()
+                || isSuppressed(account, key)) return;
+        if (entry.cancel && !EventScheduleFollowUp.counts(entry, message)) return;
+        final String text = matchableText(message);
+        boolean typeSet = entry.types != 0;
+        boolean patternSet = entry.hasAnyPattern();
+        // OR: a matching type is enough on its own; otherwise the pattern can still match.
+        // A follow-up with neither is cancelled by any reply.
+        if (typeSet ? entry.matchesType(message, text) : entry.cancel && !patternSet) {
+            armWaiting(account, entry, key, entry.revision);
+            return;
+        }
+        if (!patternSet || text == null) return;
+        // Captured once, on the UI thread, before crossing to the background queue --
+        // matching and any needed compile both run against this one immutable
+        // snapshot, so they can't observe two different generations of the pattern
+        // (see EventScheduleEntry#capturePatternState / #matchPatternIndex).
+        final EventScheduleEntry.PatternState patternState = entry.capturePatternState();
+        // A user regex has no timeout: keep it off the main thread (fork precedent: replace-text).
+        EventScheduleBackground.awakeForMatch();
+        Utilities.globalQueue.postRunnable(() -> {
+            if (entry.matchPatternIndex(patternState, text) < 0) return;
+            AndroidUtilities.runOnUIThread(() -> armWaiting(account, entry, key, patternState.revision));
+        });
     }
 
     /**
@@ -1020,6 +1030,10 @@ public final class EventScheduleController {
         if (entry.state != EventScheduleEntry.STATE_ARMED || entry.revision != revision
                 || isSuppressed(account, key)
                 || !EventScheduleStore.contains(account, key)) return;
+        if (entry.cancel) {
+            EventScheduleFollowUp.cancel(account, entry);
+            return;
+        }
         entry.state = EventScheduleEntry.STATE_WAITING;
         String queueKey = queueKey(account, entry);
         QueueState queueState = QUEUES.get(queueKey);
@@ -1328,7 +1342,7 @@ public final class EventScheduleController {
         return errorText != null && (errorText.startsWith("SLOWMODE_WAIT_") || errorText.startsWith("FLOOD_WAIT_"));
     }
 
-    private static boolean isDropError(String errorText) {
+    static boolean isDropError(String errorText) {
         return "MESSAGE_ID_INVALID".equals(errorText)
                 || "MESSAGE_IDS_EMPTY".equals(errorText)
                 || "PEER_ID_INVALID".equals(errorText)

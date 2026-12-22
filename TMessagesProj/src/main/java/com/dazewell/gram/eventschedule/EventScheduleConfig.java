@@ -17,12 +17,15 @@ public final class EventScheduleConfig {
     public final List<String> patterns;
     public final boolean regex;
     public final int delaySeconds;
+    /** "Follow up if no reply": a match deletes the message instead of sending it. */
+    public final boolean cancel;
 
-    public EventScheduleConfig(int types, List<String> patterns, boolean regex, int delaySeconds) {
+    public EventScheduleConfig(int types, List<String> patterns, boolean regex, int delaySeconds, boolean cancel) {
         this.types = types;
         this.patterns = Collections.unmodifiableList(
                 new ArrayList<>(patterns == null ? Collections.emptyList() : patterns));
         this.regex = regex;
         this.delaySeconds = delaySeconds;
+        this.cancel = cancel;
     }
 }

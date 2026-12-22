@@ -562,6 +562,7 @@ public final class EventScheduleBulkArmer implements RescheduleSpreadExecutor.Tr
         EventScheduleEntry e = new EventScheduleEntry();
         e.dialogId = dialogId;
         for (int id : albumIds) e.serverIds.add(id);
+        e.cancel = config.cancel;
         e.types = config.types;
         e.setPatterns(config.patterns);
         e.regex = config.regex;

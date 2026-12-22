@@ -94,7 +94,7 @@ public final class EventScheduleStore {
                     // drop the whole entry here rather than let it surface as a phantom armed row.
                     if (entry == null || isPast(entry, now)
                             || entry.hasInvalidIds()
-                            || (entry.types == 0 && !entry.hasAnyPattern())
+                            || (!entry.cancel && entry.types == 0 && !entry.hasAnyPattern())
                             || (entry.serverIds.isEmpty() && entry.localIds.isEmpty()
                             && (entry.bindExpiresAt <= 0 || entry.bindExpiresAt <= now))) {
                         if (ed == null) ed = sp.edit();
@@ -320,6 +320,10 @@ public final class EventScheduleStore {
                 if (!target.serverIds.contains(id)) target.serverIds.add(id);
             }
             target.revision++;
+            // a follow-up that is only edited keeps its start, or a reply this phone missed would be forgotten
+            if (config.cancel && !target.cancel) target.since = EventScheduleFollowUp.now(account);
+            target.cancel = config.cancel;
+            target.checkedFor = 0;
             target.types = config.types;
             target.setPatterns(config.patterns);
             target.regex = config.regex;
@@ -337,6 +341,8 @@ public final class EventScheduleStore {
         for (int id : positiveIds) {
             if (!fresh.serverIds.contains(id)) fresh.serverIds.add(id);
         }
+        fresh.cancel = config.cancel;
+        if (config.cancel) fresh.since = EventScheduleFollowUp.now(account);
         fresh.types = config.types;
         fresh.setPatterns(config.patterns);
         fresh.regex = config.regex;

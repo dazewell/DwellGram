@@ -29,12 +29,15 @@ public final class EventScheduleBackground {
     /** main thread only */
     private static PowerManager.WakeLock wakeLock;
     private static long awakeUntilMs;
+    /** a follow-up's last check is this close; a send finishing must not cut it */
+    private static long followUpUntilMs;
 
     private EventScheduleBackground() {}
 
     /** Main thread. */
     public static void sync(int account) {
         BackgroundConnection.set(account, BackgroundConnection.TRIGGERS, EventScheduleStore.hasLive(account));
+        EventScheduleFollowUp.sync(account);
     }
 
     /** Any thread. */
@@ -78,8 +81,20 @@ public final class EventScheduleBackground {
      */
     static void settle() {
         if (awakeUntilMs <= SystemClock.elapsedRealtime()) return;
-        awakeUntilMs = 0;
+        awakeUntilMs = followUpUntilMs;
         extend(MATCH_MS);
+    }
+
+    /** Main thread. Until the date of the nearest follow-ups, 0 when none is close. */
+    static void holdForFollowUp(long ms) {
+        if (ms <= 0) {
+            followUpUntilMs = 0;
+            return;
+        }
+        long until = SystemClock.elapsedRealtime() + ms;
+        // called every few seconds; only a date further out needs a new acquire
+        if (until > followUpUntilMs + 2000) extend(ms);
+        followUpUntilMs = until;
     }
 
     private static void extend(long ms) {

@@ -82,6 +82,13 @@ public final class EventScheduleEntry {
     public boolean regex;
     public int delaySeconds;
     public int fallbackDate;
+    // "Follow up if no reply": a match deletes the message instead of sending it (EventScheduleFollowUp),
+    // and no conditions at all means any reply.
+    public boolean cancel;
+    // Server time a follow-up was armed; an older message is not an answer to it.
+    public int since;
+    // Process-local: the fallbackDate whose last check has started.
+    public int checkedFor;
     public long createdAt;
     // Correlation metadata: first non-zero grouped_id bound to this arm, and the arm bind window.
     public long bindGroupedId;
@@ -183,7 +190,7 @@ public final class EventScheduleEntry {
             String value = sorted.get(i);
             encoded.append(value.length()).append('#').append(value);
         }
-        return types + ":" + regex + ":" + encoded;
+        return (cancel ? "cancel:" : "") + types + ":" + regex + ":" + encoded;
     }
 
     public boolean matchesType(MessageObject message, CharSequence text) {
@@ -388,6 +395,7 @@ public final class EventScheduleEntry {
         appendType(typeText, (types & TYPE_PHOTO) != 0, R.string.AttachPhoto);
         appendType(typeText, (types & TYPE_TEXT) != 0, R.string.EventScheduleTypeText);
         if (typeText.length() > 0) parts.add(typeText.toString());
+        if (cancel && parts.isEmpty()) parts.add(LocaleController.getString(R.string.FollowUpAnyReply));
         if (withDelay && delaySeconds > 0) parts.add("+" + delaySeconds + "s");
         return TextUtils.join(" \u00b7 ", parts);
     }
@@ -422,7 +430,10 @@ public final class EventScheduleEntry {
             o.put("pattern", normalized.isEmpty() ? "" : normalized.get(0));
             o.put("regex", regex);
             o.put("delay", delaySeconds);
-            o.put("fallback", fallbackDate);
+            // A build without follow-ups would send this on a reply. Its date under another key reads there as
+            // long past, so that build drops the entry instead.
+            o.put(cancel ? "cancel_at" : "fallback", fallbackDate);
+            if (cancel) o.put("since", since);
             o.put("created", createdAt);
             o.put("dialog", dialogId);
             o.put("bind_group", bindGroupedId);
@@ -480,7 +491,9 @@ public final class EventScheduleEntry {
             // within range passes through unchanged, so this is a no-op for every entry this feature has
             // ever written under the current cap.
             e.delaySeconds = Math.min(o.optInt("delay"), MAX_DELAY_SECONDS);
-            e.fallbackDate = o.optInt("fallback");
+            e.cancel = o.has("cancel_at");
+            e.fallbackDate = o.optInt(e.cancel ? "cancel_at" : "fallback");
+            e.since = o.optInt("since");
             e.createdAt = o.optLong("created");
             e.bindGroupedId = o.optLong("bind_group");
             e.bindExpiresAt = o.optLong("bind_expires_at");
