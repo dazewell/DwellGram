@@ -11732,7 +11732,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 hasNewLineForTime = true;
             }
             backgroundWidth = Math.max(maxChildWidth, lastLineWidth) + dp(31);
-            backgroundWidth = Math.max(backgroundWidth, (currentMessageObject.isOutOwner() ? timeWidth + dp(17) : timeWidth) + dp(31));
+            backgroundWidth = Math.max(backgroundWidth, (currentMessageObject.isOutOwner() ? timeWidth + dp(17) : timeWidth) + dp(31) + com.dazewell.gram.selfdestruct.SelfDestructLabel.inset(currentMessageObject, getExtraTextX())); // NagramX: #self-destruct the mark starts where the text does
         } else {
             int diff = maxChildWidth - getExtraTextX() - lastLineWidth;
             if (diff >= 0 && diff <= timeMore) {
@@ -16076,7 +16076,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         // NagramX: mark scheduled messages that carry a live event trigger with a small bolt.
         timeString = com.dazewell.gram.eventschedule.EventScheduleHelper.decorateTimeString(currentAccount, messageObject, timeString);
-        timeString = com.dazewell.gram.selfdestruct.SelfDestructLabel.decorate(messageObject, timeString); // NagramX: #self-destruct the mark on an armed message
         // Append peer's local time when a chat time-zone is configured for this dialog (no-op otherwise).
         // Use messageObject (the method parameter) -- not currentMessageObject (the field) -- so that
         // callers that pass a different MessageObject instance (e.g. pinned messages) get the right
@@ -16084,6 +16083,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         timeString = com.dazewell.gram.chattimezone.ChatTimeZoneRenderer.augmentMessageTime(
                 timeString, currentAccount, messageObject.getDialogId(),
                 messageObject.messageOwner != null ? com.dazewell.gram.eventschedule.EventScheduleCancelled.shownDate(messageObject) : 0);
+        timeString = com.dazewell.gram.selfdestruct.SelfDestructLabel.decorate(messageObject, timeString); // NagramX: #self-destruct the mark on an armed message, last because it fits itself to the rest
         currentTimeString = new SpannableStringBuilder(timeString);
         if (signString != null) {
             if (messageObject.messageOwner.via_business_bot_id != 0) {
