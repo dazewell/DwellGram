@@ -30,6 +30,8 @@ import android.widget.Toast;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
+import com.dazewell.gram.ui.CollapsibleFrame;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
@@ -186,8 +188,10 @@ public final class ChatTimeZoneHoursSheet {
         readoutView.setTypeface(AndroidUtilities.bold());
         readoutView.setSingleLine(true);
         readoutView.setEllipsize(TextUtils.TruncateAt.END);
-        container.addView(readoutView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
-                22, 14, 22, 10));
+        // Padding, not margins, on both readouts: the frame measures only the body itself.
+        readoutView.setPadding(dp(22), dp(14), dp(22), dp(10));
+        final CollapsibleFrame readoutFrame = new CollapsibleFrame(context, readoutView);
+        container.addView(readoutFrame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         // The range readout takes the same line twice, one per edge, each behind a
         // Start/End chip that selects which edge the cursor drives. Two full-width rows
@@ -204,7 +208,7 @@ public final class ChatTimeZoneHoursSheet {
 
         final LinearLayout rangeRows = new LinearLayout(context);
         rangeRows.setOrientation(LinearLayout.VERTICAL);
-        rangeRows.setVisibility(View.GONE);
+        rangeRows.setPadding(dp(16), dp(6), dp(16), dp(6));
         // The whole row is the control, not just the chip: at 12sp the chip is a ~50dp
         // target, and the thing you're aiming at is conceptually "that edge", which is
         // the row. The chip stays as the state indicator. Rows carry their own side
@@ -240,8 +244,8 @@ public final class ChatTimeZoneHoursSheet {
         rangeRows.addView(startRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
                 0, 0, 0, 2));
         rangeRows.addView(endRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        container.addView(rangeRows, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
-                16, 6, 16, 6));
+        final CollapsibleFrame rangeFrame = new CollapsibleFrame(context, rangeRows);
+        container.addView(rangeFrame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         // Strip row: fixed lane labels on the left + shared horizontal scroller.
         LinearLayout stripRow = new LinearLayout(context);
@@ -303,8 +307,8 @@ public final class ChatTimeZoneHoursSheet {
         final Runnable[] modeUpdater = { null };
         final Runnable refreshReadout = () -> {
             boolean range = pinnedStep[0] >= 0;
-            readoutView.setVisibility(range ? View.GONE : View.VISIBLE);
-            rangeRows.setVisibility(range ? View.VISIBLE : View.GONE);
+            readoutFrame.setExpanded(!range, true);
+            rangeFrame.setExpanded(range, true);
             if (!range) {
                 CharSequence text = buildReadout(selectedStep[0], startMs, calLocal, calPeer,
                         youLabel, peerLabel, readoutColor, outputLocale[0]);
@@ -463,8 +467,8 @@ public final class ChatTimeZoneHoursSheet {
 
             final LinearLayout tmplBody = new LinearLayout(context);
             tmplBody.setOrientation(LinearLayout.VERTICAL);
-            tmplBody.setVisibility(View.GONE);
-            container.addView(tmplBody, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            final CollapsibleFrame tmplFrame = new CollapsibleFrame(context, tmplBody);
+            container.addView(tmplFrame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             LinearLayout scopeRow = new LinearLayout(context);
             scopeRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -627,7 +631,8 @@ public final class ChatTimeZoneHoursSheet {
             tmplHeader.setOnClickListener(v -> {
                 expanded[0] = !expanded[0];
                 setTmplHeader.run(expanded[0]);
-                tmplBody.setVisibility(expanded[0] ? View.VISIBLE : View.GONE);
+                // Folding while the keyboard closes would resize the sheet twice at once, so that one is instant.
+                tmplFrame.setExpanded(expanded[0], expanded[0] || !field.hasFocus());
                 if (!expanded[0]) {
                     // Collapsing out from under the keyboard would leave it up over a
                     // sheet that no longer has a field.

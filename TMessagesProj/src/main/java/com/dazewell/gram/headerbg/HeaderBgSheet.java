@@ -278,7 +278,8 @@ public final class HeaderBgSheet {
             TextSettingsCell scrimColorCell = choice(scrim, () -> s.scrim, () -> s.scrimColor = (s.scrimColor + 1) % (HeaderBgSettings.SCRIM_WHITE + 1));
             // Only while Auto, which is the one choice whose result depends on another row.
             TextInfoPrivacyCell scrimAutoInfo = new TextInfoPrivacyCell(context, 21, rp);
-            scrim.addView(scrimAutoInfo, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            CollapsibleFrame scrimAutoFrame = new CollapsibleFrame(context, scrimAutoInfo);
+            scrim.addView(scrimAutoFrame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             TextSettingsCell scrimCurveCell = choice(scrim, () -> s.scrim, () -> s.scrimCurve = (s.scrimCurve + 1) % (HeaderBgSettings.CURVE_SMOOTH + 1));
             View scrimStrength = slider(scrim, R.string.HeaderBackgroundScrimStrength, 0, 100, () -> s.scrimStrength, v -> s.scrimStrength = v, false);
             View scrimRange = rangeSlider(scrim, R.string.HeaderBackgroundScrimRange, R.string.HeaderBackgroundScrimStart,
@@ -288,7 +289,7 @@ public final class HeaderBgSheet {
                 scrimColorCell.setTextAndValue(getString(R.string.HeaderBackgroundScrimColor), scrimName(s.scrimColor), true);
                 scrimCurveCell.setTextAndValue(getString(R.string.HeaderBackgroundGradientCurve), curveName(s.scrimCurve), false);
                 boolean auto = s.scrimColor == HeaderBgSettings.SCRIM_AUTO;
-                scrimAutoInfo.setVisibility(auto ? View.VISIBLE : View.GONE);
+                scrimAutoFrame.setExpanded(auto, true);
                 if (auto) {
                     scrimAutoInfo.setText(getString(scrimDark() ? R.string.HeaderBackgroundScrimAutoLight : R.string.HeaderBackgroundScrimAutoDark));
                 }

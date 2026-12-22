@@ -30,7 +30,8 @@ public final class CollapsibleFrame extends FrameLayout {
     }
 
     public void setExpanded(boolean expanded, boolean animated) {
-        if (this.expanded == expanded && animator == null) return;
+        // Already there or on the way: a sheet that re-syncs all its rows mid-unfold must not restart the easing.
+        if (this.expanded == expanded && (animator == null || animated)) return;
         this.expanded = expanded;
         if (animator != null) {
             // Null the field first: cancel() runs onAnimationEnd synchronously, which would
