@@ -10,7 +10,8 @@
 
 The second set extends `AppTest`. Native code does nothing there, so sending, Telegram's
 database and the server are out of reach. A store that caches preferences in statics goes
-into `AppTest.STORES`, and a new per-chat setting into `ChatSettings`.
+into `AppTest.STORES`, and a new per-chat setting into `ChatSettings`. Telegram's own unit
+tests in `TMessagesProj/src/test` run along with it.
 
 `NATIVE_TARGET=SKIP` disables every app task with "test" in its name and the build still ends
 green. Leave it unset to run the second set.

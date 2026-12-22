@@ -36,10 +36,11 @@ import java.util.function.Consumer;
         instrumentedPackages = {"org.telegram.tgnet", "org.telegram.messenger", "org.telegram.SQLite"})
 public abstract class AppTest {
 
-    /** Everything that keeps what it read from preferences in statics. A store missing here shows up as a restart test that can't fail. */
+    /** What keeps per-account preferences in statics. Add a new store here, or its restart tests can't fail. */
     private static final String[] STORES = {
             "chatlock.ChatLockController",
             "chattimezone.ChatTimeZoneController",
+            "eventschedule.EventScheduleCancelled",
             "eventschedule.EventScheduleController",
             "eventschedule.EventScheduleLastSetup",
             "eventschedule.EventSchedulePresetStore",
@@ -90,6 +91,9 @@ public abstract class AppTest {
                 } else if (value instanceof AtomicReferenceArray) {
                     AtomicReferenceArray<?> slots = (AtomicReferenceArray<?>) value;
                     for (int i = 0; i < slots.length(); i++) slots.set(i, null);
+                } else if (field.getType() == long.class && !Modifier.isFinal(field.getModifiers())) {
+                    // one bit per account
+                    field.setLong(null, 0);
                 }
             }
         }

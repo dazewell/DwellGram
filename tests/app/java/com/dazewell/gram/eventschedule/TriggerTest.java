@@ -96,6 +96,14 @@ public class TriggerTest extends AppTest {
     }
 
     @Test
+    public void itStillSendsAfterARestart() throws Exception {
+        EventScheduleStore.persist(1, trigger(ANNA, 11, "on my way"));
+        restart();
+        receive(1, ANNA, incoming(1, ANNA, 50, "on my way"));
+        assertEquals(EventScheduleEntry.STATE_SENDING, EventScheduleStore.forDialog(1, ANNA).get(0).state);
+    }
+
+    @Test
     public void anotherChatOrAccountDoesNotSendIt() throws Exception {
         EventScheduleEntry entry = trigger(ANNA, 11, "on my way");
         EventScheduleStore.persist(1, entry);

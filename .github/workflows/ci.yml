@@ -152,6 +152,7 @@ jobs:
   # a merge into dev and not on every pull request.
   app-tests:
     name: Settings and trigger tests
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

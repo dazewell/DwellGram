@@ -22,6 +22,8 @@ import java.util.Set;
 public class AccountSettingsTest extends AppTest {
 
     private static final long FRIEND = 700;
+    // the lock, hidden last message, time zone and header background stay behind today
+    private static final Set<String> CLEARED = Set.of("name", "disguise", "profile", "watch");
 
     private static void setAccountState(int account) {
         EventScheduleEntry trigger = new EventScheduleEntry();
@@ -75,13 +77,13 @@ public class AccountSettingsTest extends AppTest {
         settle(notificationsQueue()::postRunnable);
         // in memory, for the next login into this slot
         assertAccountState(1, false);
+        ChatSettings.assertOff(1, CLEARED);
         assertEquals(RememberedSendAction.NONE, RememberedSendAction.getArmedAction(1));
         assertEquals(RememberedSendAction.SILENT, RememberedSendAction.getArmedAction(2));
         // and on disk
         restart();
         assertAccountState(1, false);
-        // the lock, hidden last message, time zone and header background stay behind today
-        ChatSettings.assertOff(1, Set.of("name", "disguise", "profile", "watch"));
+        ChatSettings.assertOff(1, CLEARED);
         assertAccountState(2, true);
         ChatSettings.assertAll(2);
     }
