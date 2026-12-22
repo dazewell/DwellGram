@@ -8310,7 +8310,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     public void scheduleDraftAt(int scheduleDate) {
         // the text stays in the field for a moment after a plain send, see moveToSendStateRunnable
         if (canScheduleDraft() && !isSendClickIgnored()) {
-            sendMessageInternal(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), scheduleDate, 0, 0, true);
+            final boolean silent = NaConfig.INSTANCE.getSilentMessageByDefault().Bool() || getEligibleArmedSendAction() == RememberedSendAction.SILENT;
+            sendMessageInternal(!silent, scheduleDate, 0, 0, true);
         }
     }
 
