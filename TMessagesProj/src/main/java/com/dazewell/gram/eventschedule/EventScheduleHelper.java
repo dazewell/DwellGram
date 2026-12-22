@@ -1241,7 +1241,7 @@ public final class EventScheduleHelper {
             updateTypeHeader[0].run();
             updateTextHeader[0].run();
 
-            final int[] delayValues = {0, 2, 5, 10, 15, 20, 25, EventScheduleEntry.MAX_DELAY_SECONDS};
+            final int[] delayValues = {0, 2, 5, 10, 15, 20, 25, 30, 60, EventScheduleEntry.MAX_DELAY_SECONDS};
             int startIndex = 0;
             for (int i = 0; i < delayValues.length; i++) {
                 if (delayValues[i] <= delay) startIndex = i;

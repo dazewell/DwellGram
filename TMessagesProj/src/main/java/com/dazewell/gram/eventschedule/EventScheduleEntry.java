@@ -47,7 +47,7 @@ public final class EventScheduleEntry {
     // (fromJson, for legacy disk data) and at the actual persistence boundary (EventScheduleStore.persist,
     // for every runtime writer). Single source of truth shared with the sheet's top slider stop
     // (EventScheduleHelper) so the two can't drift apart.
-    public static final int MAX_DELAY_SECONDS = 30;
+    public static final int MAX_DELAY_SECONDS = 300;
     public static final int MAX_PATTERN_COUNT = 5;
     public static final int MAX_PATTERN_LENGTH = 512;
 
