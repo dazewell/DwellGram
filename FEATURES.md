@@ -23,7 +23,7 @@ Set a time zone for any personal chat or group from its profile edit view. The c
 
 ### Customized privacy <!-- #customized-privacy --> <!-- #hide-last-message --> <!-- #hide-name --> <!-- #require-password --> <!-- #disguise-alerting --> <!-- #disguise-parity -->
 
-Each chat's ⋯ menu has one `Chat privacy` item, opening a sheet with `Hide last message`, `Require password`, and `Disguise notifications` — cover persona selection plus a preview button. A hidden chat's list preview shows your own text, the header's last-seen status or member count, the unread count, or just the message type. Covered notifications behave like any other, differing only in text and tap, and add Mark as read.
+Each chat's ⋯ menu has one `Chat privacy` item, all off by default. `Hide last message` previews your own text, the chat's status, the unread count or the message type instead. `Hide name and photo` shows initials, a made-up name or your own text with a plain photo, in the header, list or both. `Require password` locks the chat. `Disguise notifications` changes notification text and tap, and adds Mark as read.
 
 <img height="260" alt="Chat privacy sheet with Hide last message and Require password switched on, a custom placeholder text row between them, and the Disguise notifications card below" src="docs/images/features/chat-privacy-sheet.png" />
 
