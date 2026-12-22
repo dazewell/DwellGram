@@ -270,7 +270,7 @@ Reply to a voice message or audio track while it plays and the current position,
 
 Voice messages stretch across most of the chat width, even for short recordings. Outgoing messages leave extra room for selection checkboxes. Transcriptions use the same width as playback. Playback controls stay on the button and waveform, leaving the space below for reactions and swipe to reply. Always on.
 
-### Scheduled message triggers <!-- #reschedule --> <!-- #eventschedule --> <!-- #reschedule-order --> <!-- #follow-up -->
+### Scheduled message triggers <!-- #reschedule --> <!-- #eventschedule --> <!-- #reschedule-order -->
 
 Selected scheduled messages show pick numbers, which *Send Now* follows; *Reschedule* spreads them from a base time and interval, in pick or current order. *Send on event*, in the schedule picker or *Reschedule*, sends early when a chosen message type or text arrives, up to 5 minutes later. It works in the background, with a permanent notification while armed. Presets save setups. Chats nav ⋯ → *Message Triggers* lists them.
 
@@ -278,6 +278,10 @@ Selected scheduled messages show pick numbers, which *Send Now* follows; *Resche
 <img height="260" alt="Send on event trigger editor with By message type and Or by text collapsible sections" src="docs/images/features/trigger-editor.png" />
 <img height="260" alt="Message Triggers list showing armed triggers with their message-type and text conditions" src="docs/images/features/message-triggers-list.png" />
 <img height="260" alt="the Presets card listing one saved preset by name with a summary of its conditions, above a Save current as preset row" src="docs/images/features/trigger-presets-card.png" />
+
+### Cancel on reply <!-- #follow-up -->
+
+Schedule a message with *Cancel on reply* on, and it is not sent if they answer first. You can limit it to message types or text; in groups, anyone's message counts. A cancelled message stays in Scheduled Messages, faded and moved about a year ahead, and a banner in the chat leads to it until you reschedule or delete it. If your phone is offline, the message is still sent.
 
 ### Upcoming scheduled message banner <!-- #scheduled-message-banner -->
 
