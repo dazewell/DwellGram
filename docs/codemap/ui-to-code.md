@@ -1977,3 +1977,21 @@ enter view's top, lifted by `ComposerGeometry.VOICE_FIELD_LIFT` under the fork
 composer; that one number moves the field, its pills and the paused frame.
 
 *(Established 2026-12-08, `#dictation-padding-fix`.)*
+
+## Settings export: which stores it reads, and where a new one goes
+
+N-Settings → Export Settings writes four preference files (`mainconfig`,
+`userconfing`, `themeconfig`, `nkmrcfg`) plus one `dwellgram` section with the
+fork's own per-chat and per-account stores, built by `ChatSettingsBackup`
+(`tw/nekomimi/nekogram/helpers/SettingsBackupHelper.java:135`,
+`com/dazewell/gram/settingsbackup/ChatSettingsBackup.java:117`, `:229`). A new
+`<feature>_<account>` store is not picked up by itself: add it to both methods.
+A new dynamic key in `nkmrcfg` is exported but dropped on import unless its
+prefix is listed (`SettingsBackupHelper.java:202`).
+
+The app passcode never travels. The export asks for `passcodeHash`
+(`SettingsBackupHelper.java:63`), but the stored key is `passcodeHash1`
+(`org/telegram/messenger/SharedConfig.java:487`). Adding that key without
+`passcodeSalt` would lock people out of the app after an import.
+
+*(Established 2026-12-22, `#settings-backup`.)*

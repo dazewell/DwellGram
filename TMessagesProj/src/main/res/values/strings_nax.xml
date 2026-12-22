@@ -470,6 +470,11 @@
     <string name="HideStoriesFromHeader">Hide from Header</string>
     <string name="DisableAvatarBlur">Disable Avatar Blur</string>
     <string name="ExportSettingsIncludeApiKeys">Include API Keys</string>
+    <string name="SettingsBackupChats">Include per-chat settings</string>
+    <string name="SettingsBackupChatsInfo">Chat locks, hidden names, notification and privacy profiles and more. Anyone who gets the file can read them.</string>
+    <string name="SettingsBackupSignIn">Per-chat settings of an account that isn\'t signed in here were skipped. Sign in and import the file again to get them back.</string>
+    <string name="SettingsBackupPasscode">Chats that require a password stay open until you set a passcode in this app.</string>
+    <string name="SettingsBackupFull">Some privacy profiles or trigger presets were skipped, as their list is full.</string>
     <string name="DisableInAppBrowserGestures">Disable Gestures</string>
     <string name="HowToObtain">How to obtain?</string>
     <string name="BlockChannel">Block channel</string>
