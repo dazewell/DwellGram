@@ -6,8 +6,8 @@ import static org.telegram.messenger.LocaleController.getString;
 import android.app.Dialog;
 import android.graphics.Bitmap;
 import android.graphics.Matrix;
-import android.graphics.Canvas;
-import android.graphics.Paint;
+import android.graphics.Color;
+import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
@@ -29,7 +29,13 @@ import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.VideoEditedInfo;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Components.ChatActivityEnterView;
+import org.telegram.ui.Components.Crop.CropAreaView;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Stories.recorder.PlayPauseButton;
 import org.telegram.ui.Components.ChatAttachAlert;
 import org.telegram.ui.Components.VideoPlayer;
 import org.telegram.ui.Components.VideoTimelinePlayView;
@@ -47,7 +53,11 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
     private final VideoPlayer player = new VideoPlayer();
     private final VideoTimelinePlayView timeline;
     private final TextureView preview;
-    private final TextView range, send, play;
+    private final ActionBar bar;
+    private final TextView time;
+    private final ChatActivityEnterView.SendButton send;
+    private final PlayPauseButton play;
+    private int shownSecond = -1;
     private final Runnable tick = this::updateProgress;
     private RoundFrame frame;
     private long duration;
@@ -94,34 +104,44 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
         this.sheet = sheet;
         this.path = path;
         chat = (ChatActivity) sheet.getBaseFragment();
-        getWindow().setBackgroundDrawable(new ColorDrawable(0xff101114));
+        getWindow().setBackgroundDrawable(new ColorDrawable(Color.BLACK));
         LinearLayout root = new LinearLayout(getContext());
         root.setOrientation(LinearLayout.VERTICAL);
         root.setFitsSystemWindows(true);
-        root.addView(label(R.string.GalleryRoundSend, 18), -1, dp(52));
+        bar = new ActionBar(getContext(), chat.getResourceProvider());
+        bar.setOccupyStatusBar(false);
+        bar.setBackgroundColor(Theme.ACTION_BAR_PHOTO_VIEWER_COLOR);
+        bar.setTitleColor(Color.WHITE);
+        bar.setSubtitleColor(0xffcccccc);
+        bar.setItemsColor(Color.WHITE, false);
+        bar.setItemsBackgroundColor(Theme.ACTION_BAR_WHITE_SELECTOR_COLOR, false);
+        bar.setBackButtonImage(R.drawable.ic_ab_back);
+        bar.setTitle(getString(R.string.GalleryRoundSend));
+        bar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override public void onItemClick(int id) {
+                if (id == -1) dismiss();
+            }
+        });
+        root.addView(bar, -1, -2);
 
         FrameLayout stage = new FrameLayout(getContext());
         root.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
         preview = new TextureView(getContext());
+        preview.setContentDescription(getString(R.string.GalleryRoundHint));
         stage.addView(preview, new FrameLayout.LayoutParams(1, 1, Gravity.CENTER));
-        // Recipients can save the whole square. Show what is outside the chat circle too.
-        View shade = new View(getContext()) {
-            final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            @Override protected void onDraw(Canvas canvas) {
-                float radius = getWidth() / 2f;
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(radius);
-                paint.setColor(0xb8000000);
-                canvas.drawCircle(radius, radius, 1.5f * radius, paint);
-            }
-        };
-        stage.addView(shade, new FrameLayout.LayoutParams(1, 1, Gravity.CENTER));
-        stage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int size = Math.max(1, Math.min(r - l - dp(32), b - t));
-            if (preview.getLayoutParams().width != size) {
-                preview.setLayoutParams(new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
-                shade.setLayoutParams(new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
-            }
+        // Use the avatar editor's circle and its own inset calculation for the preview.
+        CropAreaView mask = new CropAreaView(getContext());
+        mask.setFreeform(false);
+        mask.setIsVideo(true);
+        mask.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        stage.addView(mask, -1, -1);
+        mask.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            RectF bounds = mask.getTargetRectToFill(1);
+            int size = Math.max(1, (int) bounds.width());
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.LEFT);
+            params.leftMargin = (int) bounds.left;
+            params.topMargin = (int) bounds.top;
+            preview.setLayoutParams(params);
         });
         preview.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> transform());
         ScaleGestureDetector pinch = new ScaleGestureDetector(getContext(), new ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -145,45 +165,40 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
             return true;
         });
 
-        TextView hint = label(R.string.GalleryRoundHint, 14);
-        hint.setTextColor(0xffbfc3cc);
-        root.addView(hint, -1, dp(44));
-        range = label(0, 15);
-        root.addView(range, -1, dp(30));
         timeline = new VideoTimelinePlayView(getContext());
         root.addView(timeline, -1, dp(58));
-        LinearLayout buttons = new LinearLayout(getContext());
-        root.addView(buttons, -1, dp(64));
-        TextView cancel = button(buttons, R.string.Cancel);
-        cancel.setOnClickListener(v -> dismiss());
-        play = button(buttons, R.string.AccActionPlay);
+        FrameLayout controls = new FrameLayout(getContext());
+        root.addView(controls, -1, dp(64));
+        play = new PlayPauseButton(getContext());
+        play.setBackground(Theme.createSelectorDrawable(0x20ffffff));
+        play.setContentDescription(getString(R.string.AccActionPlay));
         play.setOnClickListener(v -> {
             if (player.isPlaying()) player.pause();
             else player.play();
         });
-        send = button(buttons, R.string.Send);
+        controls.addView(play, LayoutHelper.createFrame(56, 56, Gravity.LEFT | Gravity.CENTER_VERTICAL, 4, 0, 0, 0));
+        time = new TextView(getContext());
+        time.setTextColor(Color.WHITE);
+        time.setTextSize(14);
+        time.setGravity(Gravity.CENTER);
+        controls.addView(time, LayoutHelper.createFrame(-2, -2, Gravity.CENTER));
+
+        send = new ChatActivityEnterView.SendButton(getContext(), R.drawable.send_plane_24, chat.getResourceProvider()) {
+            @Override public boolean isOpen() { return true; }
+            @Override public boolean shouldDrawBackground() { return true; }
+            @Override public int getFillColor() {
+                return Theme.getColor(Theme.key_chat_editMediaButton, chat.getResourceProvider());
+            }
+        };
+        send.setCircleSize(dp(52), dp(38));
+        send.newCounterPos = true;
+        send.setContentDescription(getString(R.string.Send));
         send.setOnClickListener(v -> sendClip());
+        controls.addView(send, LayoutHelper.createFrame(60, 46, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 12, 0));
         send.setEnabled(false);
         send.setAlpha(.4f);
         play.setEnabled(false);
         setContentView(root);
-    }
-
-    private TextView label(int string, int size) {
-        TextView view = new TextView(getContext());
-        view.setGravity(Gravity.CENTER);
-        view.setTextSize(size);
-        view.setTextColor(0xffffffff);
-        if (string != 0) view.setText(getString(string));
-        return view;
-    }
-
-    private TextView button(LinearLayout row, int string) {
-        TextView view = label(string, 16);
-        view.setTextColor(0xff70c5ff);
-        view.setBackgroundResource(android.R.drawable.list_selector_background);
-        row.addView(view, new LinearLayout.LayoutParams(0, -1, 1));
-        return view;
     }
 
     private void prepare() {
@@ -225,9 +240,23 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
     }
 
     private void updateRange() {
-        range.setText(AndroidUtilities.formatShortDuration((int) (start() / 1000)) + " – "
-                + AndroidUtilities.formatShortDuration((int) ((end() + 999) / 1000)) + "   ·   "
-                + AndroidUtilities.formatShortDuration((int) ((end() - start() + 999) / 1000)));
+        int first = (int) (start() / 1000);
+        bar.setSubtitle(AndroidUtilities.formatShortDuration(first) + " – "
+                + AndroidUtilities.formatShortDuration(first + clipSeconds()));
+        shownSecond = -1;
+        updateTime(start());
+    }
+
+    private int clipSeconds() {
+        return (int) ((end() - start() + 999) / 1000);
+    }
+
+    private void updateTime(long position) {
+        int seconds = (int) (Math.max(0, Math.min(end(), position) - start()) / 1000);
+        if (seconds == shownSecond) return;
+        shownSecond = seconds;
+        time.setText(AndroidUtilities.formatShortDuration(seconds) + " / "
+                + AndroidUtilities.formatShortDuration(clipSeconds()));
     }
 
     private void updateProgress() {
@@ -239,6 +268,7 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
                 player.seekTo(position);
             }
             timeline.setProgress(position / (float) duration);
+            updateTime(position);
         }
         preview.postDelayed(tick, 40);
     }
@@ -260,7 +290,9 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
     }
 
     @Override public void onPlayProgressChanged(float progress) {
-        player.seekTo(RoundFrame.position(duration, progress));
+        long position = RoundFrame.position(duration, progress);
+        player.seekTo(position);
+        updateTime(position);
     }
 
     @Override public void didStopDragging(int type) {
@@ -274,7 +306,8 @@ public final class GalleryRoundEditor extends Dialog implements VideoPlayer.Vide
 
     @Override public void onStateChanged(boolean playing, int state) {
         if (closed) return;
-        play.setText(getString(playing ? R.string.AccActionPause : R.string.AccActionPlay));
+        play.drawable.setPause(playing, ready);
+        play.setContentDescription(getString(playing ? R.string.AccActionPause : R.string.AccActionPlay));
         if (state == Player.STATE_ENDED && !dragging && playing) player.seekTo(start());
     }
 
