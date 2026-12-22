@@ -148,6 +148,52 @@ jobs:
             exit 1
           fi
 
+  # Saved settings and triggers with the whole app loaded (tests/README.md). It compiles the app, so it runs after
+  # a merge into dev and not on every pull request.
+  app-tests:
+    name: Settings and trigger tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: false
+      - name: Fetch the media submodule
+        run: git submodule update --init --depth 1 TMessagesProj_Modules/media
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Restore NDK
+        uses: actions/cache/restore@v6
+        with:
+          path: /usr/local/lib/android/sdk/ndk/27.2.12479018
+          key: ndk-27.2.12479018-${{ runner.os }}
+      - name: Set up Android SDK Tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "build-tools;36.0.0 platforms;android-37.0"
+      - name: Configure Android SDK Path
+        run: |
+          echo "sdk.dir=${ANDROID_HOME}" >> local.properties
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Run tests
+        # No NATIVE_TARGET=SKIP here: it would disable the test task too. No native task is asked for, so none runs.
+        run: |
+          ./gradlew :TMessagesProj:testDebugUnitTest \
+            -PAPP_PACKAGE=nekox.messenger --build-cache
+      - name: Assert tests ran
+        run: |
+          COUNT=$(cat TMessagesProj/build/test-results/testDebugUnitTest/TEST-com.dazewell.*.xml 2>/dev/null | grep -c '<testcase ' || true)
+          echo "$COUNT tests ran"
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::No test results under TMessagesProj/build/test-results/testDebugUnitTest"
+            exit 1
+          fi
+
   # Escalation for the surface the fast gate is blind to. A change to R8 rules,
   # the module or root build scripts, gradle.properties, settings, buildSrc or
   # any manifest must not reach dev without R8 and resource shrinking having run.

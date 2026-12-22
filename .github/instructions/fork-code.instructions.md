@@ -35,5 +35,7 @@ constrains `org.telegram.**` does not apply. This is where new logic belongs.
   the shape), add it and the app classes it uses to `appClasses` in
   `tests/build.gradle`, and test it under `tests/src/test`.
   `.\gradlew.bat -p tests test` takes seconds and needs no Android SDK.
+  A per-account or per-chat store is tested in `tests/app/java` instead; see
+  `tests/README.md`.
 
 Full rules: `AGENTS.md` and the `repo-workflow` skill.
