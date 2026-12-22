@@ -22,10 +22,12 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Locale;
@@ -36,7 +38,8 @@ import xyz.nextalone.nagram.NaConfig;
 
 /**
  * "03:12 for Anna · Send at 09:00": a pill above the message box while there is typed text and it
- * is night in the chat's configured time zone. A tap schedules the text for the peer's next 09:00.
+ * is night in the chat's configured time zone. A tap schedules the text for the peer's next morning,
+ * and a long tap picks what time the morning is, for every chat.
  *
  * <p>One per open chat, UI thread only. Everything it depends on is re-read in {@link #update()};
  * callers only say that something may have changed. The pill floats over the messages, like the
@@ -44,7 +47,8 @@ import xyz.nextalone.nagram.NaConfig;
  */
 public final class PeerNightChip {
 
-    private static final int MORNING_HOUR = 9;
+    private static final int DEFAULT_MORNING = 9 * 60;
+    private static final int LAST_MINUTE = 24 * 60 - 1;
     private static final int MAX_NAME_LENGTH = 16;
     private static final int TOUCH_INSET = 6;
     private static final int RADIUS = 16;
@@ -184,8 +188,25 @@ public final class PeerNightChip {
 
     private static ZonedDateTime nextMorning(ZonedDateTime now) {
         final ZoneId zone = now.getZone();
-        final ZonedDateTime today = ZonedDateTime.of(now.toLocalDate().atTime(MORNING_HOUR, 0), zone);
-        return today.isAfter(now) ? today : ZonedDateTime.of(now.toLocalDate().plusDays(1).atTime(MORNING_HOUR, 0), zone);
+        final LocalTime morning = LocalTime.ofSecondOfDay(morningMinute() * 60L);
+        final ZonedDateTime today = ZonedDateTime.of(now.toLocalDate().atTime(morning), zone);
+        return today.isAfter(now) ? today : ZonedDateTime.of(now.toLocalDate().plusDays(1).atTime(morning), zone);
+    }
+
+    /** Minutes since midnight in the peer's zone. */
+    private static int morningMinute() {
+        final int minute = NaConfig.INSTANCE.getSendInMorningTime().Int();
+        return minute >= 0 && minute <= LAST_MINUTE ? minute : DEFAULT_MORNING;
+    }
+
+    private boolean onLongClick() {
+        // the helper shows its own sheet and reports the wheels however that sheet is closed
+        AlertsCreator.createTimePickerDialog(parent.getContext(), LocaleController.getString(R.string.SendInMorningTime),
+                morningMinute(), 0, LAST_MINUTE, minute -> {
+                    NaConfig.INSTANCE.getSendInMorningTime().setConfigInt(minute);
+                    requestUpdate();
+                });
+        return true;
     }
 
     /** 24-hour like the header's clock pill, whose time this repeats. */
@@ -224,6 +245,7 @@ public final class PeerNightChip {
             setGravity(Gravity.CENTER);
             setMinHeight(dp(2 * (RADIUS + TOUCH_INSET)));
             setOnClickListener(v -> onClick());
+            setOnLongClickListener(v -> onLongClick());
             updateColors();
         }
 
