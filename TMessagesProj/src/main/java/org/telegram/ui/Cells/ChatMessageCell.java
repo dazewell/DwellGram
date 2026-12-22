@@ -14765,7 +14765,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 radialProgress.setColorKeys(Theme.key_chat_mediaLoaderPhoto, Theme.key_chat_mediaLoaderPhotoSelected, Theme.key_chat_mediaLoaderPhotoIcon, Theme.key_chat_mediaLoaderPhotoIconSelected);
                 videoRadialProgress.setColorKeys(Theme.key_chat_mediaLoaderPhoto, Theme.key_chat_mediaLoaderPhotoSelected, Theme.key_chat_mediaLoaderPhotoIcon, Theme.key_chat_mediaLoaderPhotoIconSelected);
                 if (com.dazewell.gram.videonote.VideoMessageRetry.needsRetry(currentMessageObject)) {
-                    return MediaActionDrawable.ICON_DOWNLOAD; // NagramX (#video-retry): the arrow of a stopped download
+                    return MediaActionDrawable.ICON_UPDATE; // NagramX (#video-retry): the retry arrows, in the colours of the download arrow
                 }
                 if (buttonState >= 0 && buttonState < 4) {
                     if (buttonState == 0) {
