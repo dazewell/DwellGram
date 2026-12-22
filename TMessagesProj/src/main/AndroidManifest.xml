@@ -630,9 +630,9 @@
             android:resizeableActivity="false"
             android:windowSoftInputMode="adjustResize|stateHidden">
         </activity>
-        <!-- NagramX: #status-track background tracking keeps the process alive while the tracker holds the connection awake; remoteMessaging as NotificationsService, whose permission is already declared -->
+        <!-- NagramX: keeps the process alive while #status-track or an armed #eventschedule trigger holds the connection awake; remoteMessaging as NotificationsService, whose permission is already declared -->
         <service
-            android:name="com.dazewell.gram.statustrack.StatusTrackService"
+            android:name="com.dazewell.gram.background.BackgroundConnectionService"
             android:exported="false"
             android:foregroundServiceType="remoteMessaging" />
         <!-- NagramX: the text memo launcher shortcut, in its own task so the chat list never comes forward and closing returns to the launcher -->

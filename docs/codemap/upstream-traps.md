@@ -3535,3 +3535,18 @@ claims start + length (a 59 s file showed 1:59, went out as a plain video and
 played one second). The
 recorder rebases every file to zero in `SegmentTimestamps`, reset in
 `InstantCameraView.createMuxer()` (`InstantCameraView.java:4039`).
+
+## Keeping a connection awake off screen goes through `BackgroundConnection`, never a second `setAppPaused` reference
+
+`ConnectionsManager.setAppPaused` (`ConnectionsManager.java:851`) is a bare
+counter that activities, calls and features all move, and it clamps at zero, so
+an unbalanced caller silently takes someone else's reference. A background
+feature adds a reason to `com.dazewell.gram.background.BackgroundConnection`,
+which holds one reference per account, takes a lost one back, and runs the one
+foreground service. While the hold is on, an unselected account's status timer
+reads as on screen; `holdsUnselected` is what keeps it from reporting online.
+
+A `Handler` delay still stops in deep sleep with the service running, so
+anything timed also needs a wake lock (`EventScheduleBackground`).
+
+*(Established 2026-12-22, `#eventschedule`; read from the code.)*

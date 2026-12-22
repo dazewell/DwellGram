@@ -11,6 +11,8 @@ import android.util.LongSparseArray;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
+import com.dazewell.gram.background.BackgroundConnection;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
@@ -231,8 +233,6 @@ public final class StatusTrackController {
     private long lastPollMs;
     /** main thread only: bumped by every tracking start or stop, so a poll sent before one is not applied after it */
     private int pollGen;
-    /** written on the main thread, read by the stage-queue timer: this account holds the connection awake */
-    private volatile boolean netHeld;
 
     private static String prefsName(int account) {
         return "statustrack_" + account;
@@ -496,7 +496,7 @@ public final class StatusTrackController {
         }
         if (!any) {
             // tracking ended (stopped, logout or a wiped store) without a tick to let the connection sleep again
-            if (netHeld) AndroidUtilities.runOnUIThread(this::syncBackground);
+            if (BackgroundConnection.holds(account, BackgroundConnection.STATUS)) AndroidUtilities.runOnUIThread(this::syncBackground);
             long ms = android.os.SystemClock.elapsedRealtime();
             if (anyEntry && ms - lastPruneMs > 3600_000L) {
                 lastPruneMs = ms;
@@ -669,32 +669,15 @@ public final class StatusTrackController {
 
     /**
      * Main thread. Background tracking: whenever this account polls (active tracking and a tracked contact),
-     * hold a ConnectionsManager resume reference so tgnet doesn't sleep when DwellGram leaves the screen, and
-     * keep {@link StatusTrackService} running so the process isn't frozen. The hold is the same counter
-     * LaunchActivity's pause and resume move, so it only keeps the network from pausing; it sends nothing,
-     * and Ghost Mode still forces every updateStatus offline.
+     * hold the connection so tgnet doesn't sleep when DwellGram leaves the screen.
      */
-    void syncBackground() {
+    public void syncBackground() {
         boolean want = !dead && any && isActive() && hasTrackedContact(MessagesController.getInstance(account));
-        if (want != netHeld) {
-            netHeld = want;
-            ConnectionsManager cm = ConnectionsManager.getInstance(account);
-            cm.setAppPaused(!want, false);
-            // the counter is shared, so a ref someone else took too few of may have been ours: give a visible
-            // account its foreground ref back rather than pause the screen the user is looking at
-            if (!want && account == UserConfig.selectedAccount && !ApplicationLoader.mainInterfacePaused && cm.getPauseTime() != 0) {
-                cm.setAppPaused(false, false);
-            }
-        } else if (want && ConnectionsManager.getInstance(account).getPauseTime() != 0) {
-            // paused with our ref held means someone released it: LaunchActivity.switchToAccount from a paused
-            // activity (a notification tap) drops one more than it took. Take it back so tracking keeps running.
-            ConnectionsManager.getInstance(account).setAppPaused(false, false);
-        }
-        StatusTrackService.update(account, want);
+        BackgroundConnection.set(account, BackgroundConnection.STATUS, want);
     }
 
     /**
-     * Any thread (ConnectionsManager.sendRequestInternal). The resume ref held for tracking lets this account's
+     * Any thread (ConnectionsManager.sendRequestInternal). A background connection hold lets this account's
      * status timer think it is on screen while another account is selected; it must not report it online.
      * The Ayu Mode row's user-tapped pulse is left alone, as Ghost Mode leaves it.
      */
@@ -706,14 +689,8 @@ public final class StatusTrackController {
         activeGen++;
     }
 
-    /** Any thread. Whether only the tracker keeps this account's network awake: it is not the one on screen. */
-    public static boolean holdsUnselected(int account) {
-        StatusTrackController c = instances.get(account);
-        return c != null && c.netHeld && account != UserConfig.selectedAccount;
-    }
-
     public static void keepOffline(int account, org.telegram.tgnet.TLObject req) {
-        if (!holdsUnselected(account)) return;
+        if (!BackgroundConnection.holdsUnselected(account)) return;
         if (req instanceof org.telegram.tgnet.tl.TL_account.updateStatus u && !u.offline
                 && !(req instanceof com.dazewell.gram.ownlastseen.StatusRefresh.OnlinePulse)) {
             u.offline = true;

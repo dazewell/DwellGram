@@ -968,6 +968,7 @@ public final class EventScheduleController {
     private static void evaluate(int account, long dialogId, ArrayList<MessageObject> messages) {
         ArrayList<EventScheduleEntry> entries = EventScheduleStore.forDialog(account, dialogId);
         if (entries.isEmpty()) return;
+        EventScheduleBackground.awakeForMatch();
         for (MessageObject message : messages) {
             if (message.isOutOwner() || message.getId() <= 0 || message.messageOwner == null) continue;
             final String text = matchableText(message);
@@ -1060,6 +1061,7 @@ public final class EventScheduleController {
                 queueState.token = token;
                 queueState.retriesLeft = SEND_ATTEMPTS_PER_RUN - 1;
                 long revision = entry.revision;
+                EventScheduleBackground.awakeForSend(entry.delaySeconds * 1000L);
                 AndroidUtilities.runOnUIThread(() -> fire(account, entry, queueKey, token, revision), entry.delaySeconds * 1000L);
                 return;
             }
@@ -1067,6 +1069,7 @@ public final class EventScheduleController {
         }
         if (queueState != null && queue.isEmpty()) {
             QUEUES.remove(queueKey);
+            if (QUEUES.isEmpty()) EventScheduleBackground.settle();
         }
     }
 
@@ -1105,6 +1108,7 @@ public final class EventScheduleController {
         queue.remove(entry);
         if (queue.isEmpty()) {
             QUEUES.remove(queueKey);
+            if (QUEUES.isEmpty()) EventScheduleBackground.settle();
         } else if (wasHead) {
             advanceQueue(account, queueKey);
         }
@@ -1150,6 +1154,7 @@ public final class EventScheduleController {
             if (key.startsWith(prefix)) stale.add(key);
         }
         for (String key : stale) QUEUES.remove(key);
+        if (QUEUES.isEmpty()) EventScheduleBackground.settle();
         stale.clear();
         for (String key : SUPPRESSED.keySet()) {
             if (key.startsWith(prefix)) stale.add(key);
@@ -1292,6 +1297,7 @@ public final class EventScheduleController {
                 && queueState != null && queueState.retriesLeft > 0
                 && currentAttempt) {
             queueState.retriesLeft--;
+            EventScheduleBackground.awakeForSend((waitSeconds + 1) * 1000L);
             AndroidUtilities.runOnUIThread(
                     () -> retryHeadSend(account, entry, expectedQueueKey, token, sendRevision),
                     (waitSeconds + 1) * 1000L
