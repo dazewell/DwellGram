@@ -176,6 +176,8 @@ Arrange the button row under Chat settings → Composer Toolbar → Buttons, wit
 
 ### Numbered and bullet lists <!-- #composer-lists -->
 
+Start a line in the message field with `1.`, `*` or `-` and a space, and Enter begins the next item for you. Add or remove an item and the numbers below it update; press Enter on an empty item to end the list. Off by default; turn on *Numbered and bullet lists* under Chat settings → Composer Toolbar → Panel → Extensions.
+
 ### Attach button stays visible while typing <!-- #composer-attach-pinned -->
 
 The attach paperclip remains visible on the toolbar even when the field is full of text, rather than swapping into the header overflow menu.
@@ -292,6 +294,8 @@ Schedule a message with *Cancel on reply* on, and it is not sent if they answer 
 *Self-destruct*, in the menu of your own message in private chats and groups, deletes it for everyone once someone reacts, replies directly to it, or a time runs out (off by default). It can wait up to 5 minutes after a reaction or reply, and replace the text, or a photo with a broken image, instead. Tap an armed message's line to change or disarm. Your phone must be connected.
 
 ### Upcoming scheduled message banner <!-- #scheduled-message-banner -->
+
+When scheduled messages in a chat are due within five minutes, a line at the top of the chat shows how many there are and when the next one sends. It also shows messages cancelled by a reply. Tap it to open Scheduled Messages at the message it is about. On by default; turn it off under N-Settings → Chat.
 
 ### Send in their morning <!-- #send-in-morning -->
 
