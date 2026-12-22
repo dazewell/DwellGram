@@ -83,6 +83,11 @@ public final class ChatTimeZoneController {
         cache(account);
     }
 
+    /** Every dialog with a stored setting, as a copy (#special-chats). */
+    public static synchronized java.util.Set<Long> dialogs(int account) {
+        return new java.util.HashSet<>(cache(account).keySet());
+    }
+
     private static synchronized void putCache(int account, long dialogId, @Nullable String payload) {
         HashMap<Long, String> m = cache(account);
         SharedPreferences.Editor ed;

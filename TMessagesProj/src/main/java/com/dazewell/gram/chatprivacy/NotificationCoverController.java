@@ -191,6 +191,19 @@ public final class NotificationCoverController {
         return dialogId != 0 && prefs(account).getBoolean(KEY_ENABLED + dialogId, false);
     }
 
+    /** Every disguised dialog (#special-chats). */
+    public static java.util.Set<Long> dialogs(int account) {
+        java.util.HashSet<Long> ids = new java.util.HashSet<>();
+        for (java.util.Map.Entry<String, ?> stored : prefs(account).getAll().entrySet()) {
+            if (!stored.getKey().startsWith(KEY_ENABLED) || !Boolean.TRUE.equals(stored.getValue())) continue;
+            try {
+                ids.add(Long.parseLong(stored.getKey().substring(KEY_ENABLED.length())));
+            } catch (NumberFormatException ignore) {
+            }
+        }
+        return ids;
+    }
+
     public static int resolvePersonaId(int account, long dialogId) {
         int id;
         try {
