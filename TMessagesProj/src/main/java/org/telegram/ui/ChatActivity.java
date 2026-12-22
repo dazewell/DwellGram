@@ -46629,6 +46629,15 @@ public class ChatActivity extends BaseFragment implements
         @Override
         public void didPressCancelSendButton(ChatMessageCell cell) {
             MessageObject message = cell.getMessageObject();
+            // NagramX (#video-retry): a tap must never delete an unsent video message; it stops the upload or retries it
+            if (com.dazewell.gram.videonote.VideoMessageRetry.onPress(message, () -> {
+                updateVisibleRows();
+                if (chatMode == 0) {
+                    moveScrollToLastMessage(false);
+                }
+            })) {
+                return;
+            }
             if (message.messageOwner.send_state != 0) {
                 getSendMessagesHelper().cancelSendingMessage(message);
             }

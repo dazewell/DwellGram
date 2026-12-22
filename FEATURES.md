@@ -389,6 +389,8 @@ When camera mode is set to Ask, the camera choice popup has an External Micropho
 
 *Infinite Recording* stitches 60-second round video message segments end to end instead of stopping at the usual cap. Toggle it from the camera overlay while recording — off by default, and unavailable during slow mode, paid messages, secret chats, or view-once. N-Settings → Chat → Camera → Video Messages → *Infinite Recording cap* sets the limit to 10 (default), 15, 20, 30, 60 minutes, or Unlimited.
 
+### Retry for stopped video messages <!-- #video-retry -->
+
 ### Spoiler video messages <!-- #spoiler-video-messages -->
 
 A Spoiler button sits beside flash in the round video recorder, and in the Video Memo pill. Turn it on while recording or in the preview, and the take goes out as a square video hidden until tapped. Every new recording starts with it off, and it can't be combined with Infinite Recording or view-once. N-Settings → Chat → Camera → Video Messages → *Show spoiler button*, on by default.

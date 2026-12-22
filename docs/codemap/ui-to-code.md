@@ -1995,3 +1995,21 @@ The app passcode never travels. The export asks for `passcodeHash`
 `passcodeSalt` would lock people out of the app after an import.
 
 *(Established 2026-12-22, `#settings-backup`.)*
+
+## A tap on media that is still uploading, and what a retry forgets
+
+Every tap on an uploading photo, video or round, on its X or (for a round)
+anywhere on the circle, goes through `ChatMessageCell.didPressButton` to
+`ChatActivity.didPressCancelSendButton` (`org/telegram/ui/ChatActivity.java:46630`).
+Stock then calls `SendMessagesHelper.cancelSendingMessage`, which **deletes the
+message** (`org/telegram/messenger/SendMessagesHelper.java:1762`). Video messages
+leave before that through `VideoMessageRetry.onPress`.
+
+A retry rebuilds its request from `SendMessageParams.of(MessageObject)`
+(`SendMessagesHelper.java:12741`), so anything that lives only in the first send's
+params is lost unless it is copied there, as the media spoiler was.
+
+`videoEditedInfo.notReadyYet` is set on a round sent live and never cleared on
+the sent `MessageObject`; it does not mean the file is still open.
+
+*(Established 2026-12-22, `#video-retry`.)*

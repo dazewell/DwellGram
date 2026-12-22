@@ -1614,6 +1614,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void cancelSendingMessage(ArrayList<MessageObject> objects) {
+        cancelSendingMessage(objects, false);
+    }
+
+    // NagramX (#video-retry): keepAsFailed stops the same work but leaves the messages in the chat, failed, instead of deleting them
+    public void cancelSendingMessage(ArrayList<MessageObject> objects, boolean keepAsFailed) {
         ArrayList<String> keysToRemove = new ArrayList<>();
         ArrayList<DelayedMessage> checkReadyToSendGroups = new ArrayList<>();
         ArrayList<Integer> messageIds = new ArrayList<>();
@@ -1735,6 +1740,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             revertEditingMessageObject(objects.get(0));
         } else if (objects.size() == 1 && objects.get(0).isEditing() && objects.get(0).isPoll()) {
             // do not delete polls if lose previousMedia field
+        } else if (keepAsFailed) { // NagramX (#video-retry): through the failed upload's own path, so storage, the chat and the unsent queue all hear of it
+            for (int i = 0; i < objects.size(); i++) {
+                DelayedMessage failed = new DelayedMessage(dialogId);
+                failed.obj = objects.get(i);
+                failed.scheduled = failed.obj.scheduled;
+                failed.markAsError();
+            }
         } else {
             int mode = 0;
             if (!objects.isEmpty() && objects.get(0).isWelcomeMessage()) {
@@ -12736,6 +12748,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 params.payStars = retryMessageObject.messageOwner.paid_message_stars;
             }
             params.ephemeralReceiverBotId = retryMessageObject.getEphemeralReceiverBotId();
+            // NagramX (#video-retry): stock forgets the spoiler here, so a retried spoiler would arrive uncovered
+            params.hasMediaSpoilers = retryMessageObject.messageOwner.media != null && retryMessageObject.messageOwner.media.spoiler;
             return params;
         }
 

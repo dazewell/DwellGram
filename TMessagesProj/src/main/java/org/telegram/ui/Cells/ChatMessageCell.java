@@ -14753,6 +14753,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else {
                 radialProgress.setColorKeys(Theme.key_chat_mediaLoaderPhoto, Theme.key_chat_mediaLoaderPhotoSelected, Theme.key_chat_mediaLoaderPhotoIcon, Theme.key_chat_mediaLoaderPhotoIconSelected);
                 videoRadialProgress.setColorKeys(Theme.key_chat_mediaLoaderPhoto, Theme.key_chat_mediaLoaderPhotoSelected, Theme.key_chat_mediaLoaderPhotoIcon, Theme.key_chat_mediaLoaderPhotoIconSelected);
+                if (com.dazewell.gram.videonote.VideoMessageRetry.needsRetry(currentMessageObject)) {
+                    return MediaActionDrawable.ICON_UPDATE; // NagramX (#video-retry): the retry arrows
+                }
                 if (buttonState >= 0 && buttonState < 4) {
                     if (buttonState == 0) {
                         return MediaActionDrawable.ICON_DOWNLOAD;
@@ -14946,6 +14949,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         ) {
             hasMiniProgress = fileExists ? 1 : 2;
             fileExists = true;
+        }
+        if (com.dazewell.gram.videonote.VideoMessageRetry.needsRetry(currentMessageObject)) {
+            // NagramX (#video-retry): stock leaves a failed message no button. State 1 is the one a covered spoiler lets a tap through to
+            buttonState = 1;
+            radialProgress.setIcon(getIconForCurrentState(), ifSame, animated);
+            radialProgress.setMiniIcon(MediaActionDrawable.ICON_NONE, ifSame, false);
+            videoRadialProgress.setIcon(MediaActionDrawable.ICON_NONE, ifSame, false);
+            videoRadialProgress.setMiniIcon(MediaActionDrawable.ICON_NONE, ifSame, false);
+            return;
         }
         if (currentMessageObject.isSendError() || TextUtils.isEmpty(fileName) && (currentMessageObject.isAnyKindOfSticker() || !currentMessageObject.isSending() && !currentMessageObject.isEditing())) {
             radialProgress.setIcon(MediaActionDrawable.ICON_NONE, ifSame, false);
@@ -15342,6 +15354,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     void didPressButton(boolean animated, boolean video) {
+        if (com.dazewell.gram.videonote.VideoMessageRetry.needsRetry(currentMessageObject)) {
+            if (delegate != null) delegate.didPressCancelSendButton(this); // NagramX (#video-retry): the chat's handler retries a failed one
+            return;
+        }
         if (delegate != null && currentMessageObject.isSensitive() && currentMessageObject.hasMediaSpoilers() && !currentMessageObject.needDrawBluredPreview() && !currentMessageObject.isMediaSpoilersRevealed) {
             delegate.didPressRevealSensitiveContent(this);
             return;
