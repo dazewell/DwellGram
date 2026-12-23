@@ -99,7 +99,7 @@
     <string name="ChatPrivacyRequirePassword">Require password</string>
     <string name="ChatPrivacyPasscodeRequired">Set an app passcode to use this.</string>
     <string name="ChatPrivacyPasscodeMissingLocked">Won\'t be enforced until you set an app passcode again.</string>
-    <string name="SpecialChats">Chats with special settings</string>
+    <string name="SpecialChats">Per-chat settings</string>
     <string name="SpecialChatsEmpty">No chats yet. A chat shows up here once you change its chat privacy, notification profile or time zone.</string>
     <string name="SpecialChatsInfo">Chats of this account with a password, a hidden name or last message, disguised notifications, a notification profile or a time zone. Chats that are only muted are not listed.</string>
     <string name="SpecialChatsPassword">Password</string>
