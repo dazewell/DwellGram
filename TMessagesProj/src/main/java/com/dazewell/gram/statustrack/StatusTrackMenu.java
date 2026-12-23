@@ -11,7 +11,7 @@ import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.BaseFragment;
 
-/** The profile ⋮ item (#status-track): starts tracking, then opens the history. */
+/** The profile ⋮ item and its twin in other menus (#status-track): starts tracking, then opens the history. */
 public final class StatusTrackMenu {
 
     /** clear of ProfileActivity's own ids (up to 107), so hide/showSubItem can't hit another item */
@@ -24,33 +24,48 @@ public final class StatusTrackMenu {
         if (fragment == null || menu == null || userId <= 0) return;
         int account = fragment.getCurrentAccount();
         TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
-        if (user == null || user.bot || user.self || UserObject.isDeleted(user) || UserObject.isService(userId)
-                || MessagesController.isSupportUser(user) || userId == UserConfig.getInstance(account).getClientUserId()) {
-            return;
-        }
+        if (!available(account, user)) return;
         // the stage-queue timer builds the tracker within a second of startup; a menu built before that
         // doesn't wait for the load: it says Start, and the tap (which may load) opens history if there is one
-        StatusTrackController built = StatusTrackController.peek(account);
         // the item does what its label says, even if the history was cleared since the menu was built
-        final boolean[] showsHistory = {built != null && built.hasEntry(userId)};
-        ActionBarMenuSubItem item = menu.addSubItem(MENU_ID, R.drawable.msg_online,
-                getString(showsHistory[0] ? R.string.StatusTrackHistory : R.string.StatusTrackStart));
+        final boolean[] showsHistory = {hasHistory(account, userId)};
+        ActionBarMenuSubItem item = menu.addSubItem(MENU_ID, R.drawable.msg_online, label(showsHistory[0]));
         // the default listener is what dismisses the popup, so this one closes it itself
         item.setOnClickListener(v -> {
             menu.closeSubMenu();
-            StatusTrackController c = StatusTrackController.getInstance(account);
-            // a Start label built before the tracker loaded still starts (kept history included); only an
-            // already-tracked person opens history
-            if (showsHistory[0] || c.isTracking(userId)) {
-                fragment.presentFragment(page(fragment, userId));
-                return;
+            if (open(fragment, userId, showsHistory[0])) {
+                item.setText(label(true));
+                showsHistory[0] = true;
             }
-            c.setTracking(userId, true);
-            item.setText(getString(R.string.StatusTrackHistory));
-            showsHistory[0] = true;
-            // straight to the page: its switches (alerts, active tracking) are what a new tracker wants next
-            fragment.presentFragment(page(fragment, userId));
         });
+    }
+
+    /** Only other people have an online status worth tracking: no bots, service or deleted accounts, nor yourself. */
+    public static boolean available(int account, TLRPC.User user) {
+        return user != null && !user.bot && !user.self && !UserObject.isDeleted(user) && !UserObject.isService(user.id)
+                && !MessagesController.isSupportUser(user) && user.id != UserConfig.getInstance(account).getClientUserId();
+    }
+
+    /** Never waits for the tracker to load: false until then. */
+    public static boolean hasHistory(int account, long userId) {
+        StatusTrackController built = StatusTrackController.peek(account);
+        return built != null && built.hasEntry(userId);
+    }
+
+    public static String label(boolean showsHistory) {
+        return getString(showsHistory ? R.string.StatusTrackHistory : R.string.StatusTrackStart);
+    }
+
+    /** Does what {@link #label} said for the same {@code showsHistory}. Returns whether it started tracking. */
+    public static boolean open(BaseFragment fragment, long userId, boolean showsHistory) {
+        StatusTrackController c = StatusTrackController.getInstance(fragment.getCurrentAccount());
+        // a Start label built before the tracker loaded still starts (kept history included); only an
+        // already-tracked person opens history
+        boolean start = !showsHistory && !c.isTracking(userId);
+        if (start) c.setTracking(userId, true);
+        // straight to the page: its switches (alerts, active tracking) are what a new tracker wants next
+        fragment.presentFragment(page(fragment, userId));
+        return start;
     }
 
     /** chat headers whose last touch began on the last seen line: [down, up] uptime, up 0 until lifted */

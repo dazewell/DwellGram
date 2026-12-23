@@ -14,6 +14,7 @@ import com.dazewell.gram.chatprivacy.ChatPrivacySheet;
 import com.dazewell.gram.hidename.HideNameController;
 import com.dazewell.gram.hidename.HideNameHeader;
 import com.dazewell.gram.notifprofiles.NotificationProfilePicker;
+import com.dazewell.gram.statustrack.StatusTrackMenu;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
@@ -268,6 +269,11 @@ public class SpecialChatsActivity extends UniversalFragment {
             if (getParentActivity() == null) return;
             showDialog(NotificationProfilePicker.create(getParentActivity(), currentAccount, row.dialogId, getResourceProvider(), this::reload));
         }));
+        TLRPC.User user = row.peer instanceof TLRPC.User ? (TLRPC.User) row.peer : null;
+        if (StatusTrackMenu.available(currentAccount, user)) {
+            boolean history = StatusTrackMenu.hasHistory(currentAccount, user.id);
+            options.add(R.drawable.msg_online, StatusTrackMenu.label(history), whileUnlocked(() -> StatusTrackMenu.open(this, user.id, history)));
+        }
         // the time zone is set on the profile, which saves it to the contact's note; channels can't have one
         boolean channel = row.peer instanceof TLRPC.Chat && ChatObject.isChannelAndNotMegaGroup((TLRPC.Chat) row.peer);
         if (row.peer != null && !DialogObject.isEncryptedDialog(row.dialogId)) {
