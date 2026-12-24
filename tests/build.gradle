@@ -8,6 +8,7 @@ def gram = 'com/dazewell/gram'
 // Android or Telegram code: there is neither on this classpath, so a new dependency fails the compile here.
 def appClasses = [
         "$gram/composer/ComposerListEditing.java",
+        "$gram/messageimage/MessageImageText.java",
         "$gram/notifprofiles/NotificationProfileIds.java",
         "$gram/notifprofiles/NotificationSchedule.java",
         "$gram/search/DmSearchCriteria.java",

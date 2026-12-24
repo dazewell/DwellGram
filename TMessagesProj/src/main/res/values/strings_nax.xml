@@ -1168,6 +1168,7 @@
     <string name="ShareAsImageTooLong">Too long for one image. Select fewer messages.</string>
     <string name="ShareAsImageArticle">Articles can\'t be shared as an image</string>
     <string name="ShareAsImageFailed">Couldn\'t make the image</string>
+    <string name="ShareAsImagePartOnly">Selected text only</string>
     <string name="ShareAsImageSenderName">Sender name</string>
     <string name="ShareAsImageBackground">Background</string>
     <string name="ShareAsImageBackgroundWallpaper">Wallpaper</string>

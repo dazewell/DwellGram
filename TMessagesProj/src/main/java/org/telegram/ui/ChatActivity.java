@@ -4272,6 +4272,19 @@ public class ChatActivity extends BaseFragment implements
                 chatActivity.presentFragment(new RegexFilterEditActivity(chatActivity.getDialogId(), text));
             }
         }
+
+        @Override
+        protected boolean canShareImage() { // NagramX: #message-image, a picture of just the selected text
+            return NaConfig.INSTANCE.getShowShareAsImage().Bool() && chatActivity != null && selectedView != null && !isDescription && !isFactCheck && !isRich && !naxSelectedHeld()
+                && com.dazewell.gram.messageimage.MessageImagePreview.canShowPart(chatActivity, selectedView.getMessageObject(), selectionStart, getSelectedText());
+        }
+
+        @Override
+        protected void onShareImageClick() {
+            if (canShareImage()) {
+                com.dazewell.gram.messageimage.MessageImagePreview.showPart(chatActivity, selectedView.getMessageObject(), selectionStart, getSelectedText());
+            }
+        }
     }
 
     private Runnable justForTest;

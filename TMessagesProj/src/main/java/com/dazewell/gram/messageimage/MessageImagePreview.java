@@ -63,6 +63,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 
@@ -88,20 +89,56 @@ public class MessageImagePreview extends Dialog {
      * screen meanwhile (app backgrounded, another screen opened): a paused fragment still passes the other checks.
      */
     public static void showAfterMenu(ChatActivity chat, ArrayList<MessageObject> messages) {
+        showAfterMenu(chat, messages, null);
+    }
+
+    private static void showAfterMenu(ChatActivity chat, ArrayList<MessageObject> messages, MessageImagePart part) {
         AndroidUtilities.runOnUIThread(() -> {
             if (chat.getParentActivity() != null && !chat.isRemovingFromStack() && chat.getFragmentView() != null
                 && !chat.isPaused() && chat.isLastFragment()) {
-                show(chat, messages, null);
+                show(chat, messages, part, null);
             }
         }, 350);
     }
 
+    /** Entry point from the text selection toolbar: the message, or its whole album, with only the selected text. */
+    public static void showPart(ChatActivity chat, MessageObject message, int start, CharSequence text) {
+        MessageImagePart part = MessageImagePart.of(chat, message, start, text);
+        if (part != null) {
+            MessageObject.GroupedMessages album = chat.getValidGroupedMessage(message);
+            ArrayList<MessageObject> messages = new ArrayList<>();
+            if (album != null && !album.isDocuments) {
+                messages.addAll(album.messages);
+            } else {
+                messages.add(part.message);
+            }
+            showAfterMenu(chat, messages, part);
+        }
+    }
+
+    /** Whether the text selection toolbar offers {@link #showPart}. */
+    public static boolean canShowPart(ChatActivity chat, MessageObject message, int start, CharSequence text) {
+        return MessageImagePart.of(chat, message, start, text) != null;
+    }
+
     /** Entry point from the selection menu. Clears the selection only once something was copied, shared or sent. */
     public static void show(ChatActivity chat, ArrayList<MessageObject> selected, Runnable clearSelection) {
+        show(chat, selected, null, clearSelection);
+    }
+
+    private static void show(ChatActivity chat, ArrayList<MessageObject> selected, MessageImagePart part, Runnable clearSelection) {
         if (chat.getParentActivity() == null || selected.isEmpty()) {
             return;
         }
-        if (selected.size() > MAX_MESSAGES) {
+        // An album reads as one message, so it counts as one.
+        HashSet<Long> albums = new HashSet<>();
+        int count = 0;
+        for (MessageObject m : selected) {
+            if (m.getGroupId() == 0 || albums.add(m.getGroupId())) {
+                count++;
+            }
+        }
+        if (count > MAX_MESSAGES) {
             BulletinFactory.of(chat).createErrorBulletin(formatString(R.string.ShareAsImageTooMany, MAX_MESSAGES)).show();
             return;
         }
@@ -126,7 +163,7 @@ public class MessageImagePreview extends Dialog {
             blur[0] = background;
             options.recycle();
         });
-        chat.showDialog(new MessageImagePreview(chat, messages, blur[0], clearSelection));
+        chat.showDialog(new MessageImagePreview(chat, messages, part, blur[0], clearSelection));
     }
 
     private final ChatActivity chat;
@@ -151,7 +188,7 @@ public class MessageImagePreview extends Dialog {
     private boolean busy;
 
     @SuppressLint("ClickableViewAccessibility")
-    private MessageImagePreview(ChatActivity chat, ArrayList<MessageObject> messages, Bitmap blurBitmap, Runnable clearSelection) {
+    private MessageImagePreview(ChatActivity chat, ArrayList<MessageObject> messages, MessageImagePart part, Bitmap blurBitmap, Runnable clearSelection) {
         super(chat.getParentActivity(), R.style.TransparentDialog);
         this.chat = chat;
         this.messages = messages;
@@ -193,7 +230,8 @@ public class MessageImagePreview extends Dialog {
         }
         options.chatNames = named && MessageImageCard.isChatLike(chat);
         options.names = options.chatNames;
-        card = new MessageImageCard(getContext(), chat, messages, options, theme());
+        options.part = part;
+        card = new MessageImageCard(getContext(), chat, new MessageImageContent(messages, options), options, theme());
         cardHost = new ScaledHost(card);
 
         // The message long-press menu, as MessageSendPreview puts under its lifted bubble.
@@ -235,6 +273,19 @@ public class MessageImagePreview extends Dialog {
     /** Below a gap: a check row for each part that is in the picture and can be left out, then the look. */
     private void addOptionRows() {
         ActionBarMenuItem.addColoredGap(menu, chat.themeDelegate);
+        ArrayList<MessageObject> photos = new ArrayList<>();
+        for (MessageObject m : messages) {
+            if (m.type == MessageObject.TYPE_PHOTO || m.type == MessageObject.TYPE_VIDEO || m.type == MessageObject.TYPE_GIF) {
+                photos.add(m);
+            }
+        }
+        // Not for a photo that is all there is: nothing would be left without it.
+        if (!photos.isEmpty() && (messages.size() > 1 || MessageImageContent.hasText(photos.get(0)))) {
+            menu.addView(new MessageImagePhotoRow(getContext(), photos, this::togglePhoto, chat.themeDelegate), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
+        if (options.part != null) {
+            addCheckRow(R.drawable.menu_select_quote, getString(R.string.ShareAsImagePartOnly), options.partOnly, () -> options.partOnly = !options.partOnly);
+        }
         boolean reactions = false, replies = false;
         for (MessageObject m : messages) {
             TLRPC.TL_messageReactions r = m.messageOwner.reactions;
@@ -264,6 +315,22 @@ public class MessageImagePreview extends Dialog {
             }
         });
         updateOptionRows();
+    }
+
+    /** Takes a photo out of the picture or puts it back. False when nothing changed: the picture can't be left empty. */
+    private boolean togglePhoto(MessageObject photo) {
+        if (busy || dismissing) {
+            return false;
+        }
+        if (!options.unchecked.remove(photo)) {
+            options.unchecked.add(photo);
+            if (new MessageImageContent(messages, options).messages.isEmpty()) {
+                options.unchecked.remove(photo);
+                return false;
+            }
+        }
+        rebuildCard();
+        return true;
     }
 
     private MessageImageTheme theme() {
@@ -309,7 +376,7 @@ public class MessageImagePreview extends Dialog {
 
     /** A fresh card for the new options: cells bind their message once, so rebinding in place would leave stale layouts. */
     private void rebuildCard() {
-        card = new MessageImageCard(getContext(), chat, messages, options, theme());
+        card = new MessageImageCard(getContext(), chat, new MessageImageContent(messages, options), options, theme());
         cardHost.setCard(card);
     }
 
