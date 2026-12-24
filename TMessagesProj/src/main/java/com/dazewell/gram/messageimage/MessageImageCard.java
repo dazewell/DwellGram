@@ -245,7 +245,9 @@ class MessageImageCard extends FrameLayout {
                         return false;
                     }
                     MessageObject message = getMessageObject();
-                    if (forceNames && message != null && !pinnedTop && !message.shouldDrawWithoutBackground()) {
+                    MessageObject.GroupedMessagePosition position = getCurrentPosition();
+                    boolean top = position == null || (position.flags & MessageObject.POSITION_FLAG_TOP) != 0; // a file album pins none of its rows
+                    if (forceNames && message != null && top && !pinnedTop && !message.shouldDrawWithoutBackground()) {
                         return true;
                     }
                     return super.isNeedAuthorName();
