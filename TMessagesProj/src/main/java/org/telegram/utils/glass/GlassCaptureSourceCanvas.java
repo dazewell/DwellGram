@@ -104,6 +104,18 @@ public class GlassCaptureSourceCanvas {
     private int frostedGlassDownsample = 1;
     private int normalizationDownsample = 1;
 
+    private int coveredOverscan;
+
+    /**
+     * NagramX: for a frosted panel that reaches the screen's edges over a see-through source (the chat's header and
+     * composer). The frosted node is cut to whole downsampled pixels inside the root, which leaves a strip without blur
+     * at an edge. The content goes on {@code overscan} pixels past the root's top and bottom, so there the cut is made
+     * out of sight, and the node is widened over the rest at the right edge. 0 keeps the node inside the root.
+     */
+    public void setCoveredOverscan(int overscan) {
+        coveredOverscan = overscan;
+    }
+
     public void setAllowDownsample(boolean allowDownsample) {
         if (this.allowDownsample == allowDownsample) {
             return;
@@ -179,7 +191,7 @@ public class GlassCaptureSourceCanvas {
     public void invalidate() {
         for (int a = 0; a < positionsCount; a++) {
             final Position position = positions.get(a);
-            position.capture(capture, frostedFilteredRequested, rootView.getWidth(), rootView.getHeight());
+            position.capture(capture, frostedFilteredRequested, rootView.getWidth(), rootView.getHeight(), coveredOverscan);
         }
 
         debugRenderNode.setPosition(0, 0, rootView.getWidth(), rootView.getHeight());
@@ -225,7 +237,7 @@ public class GlassCaptureSourceCanvas {
                 canvas.translate(
                         normalizedPositionWithOffset.left,
                         normalizedPositionWithOffset.top);
-                canvas.scale(downsample, downsample);
+                canvas.scale(downsample * position.getFillX(index), downsample);
                 canvas.drawRenderNode(renderNode);
                 canvas.restore();
             }
@@ -264,9 +276,10 @@ public class GlassCaptureSourceCanvas {
                     (normalizedPositionWithOffset.top - targetOriginY) / targetDownsample
             );
 
-            if (sourceDownsample != targetDownsample) {
+            final float fillX = position.getFillX(index);
+            if (sourceDownsample != targetDownsample || fillX != 1f) {
                 final float scale = sourceDownsample / (float) targetDownsample;
-                canvas.scale(scale, scale);
+                canvas.scale(scale * fillX, scale);
             }
 
             canvas.drawRenderNode(position.getRenderNode(index));
@@ -367,6 +380,7 @@ public class GlassCaptureSourceCanvas {
         public int glassDownsample;
         public int frostedGlassDownsample;
         public int normalizationDownsample = 1;
+        private float frostedGlassFillX = 1f; // NagramX: see setCoveredOverscan.
 
         public Position(int index) {
             renderNode = new RenderNode("cap-" + index);
@@ -389,6 +403,10 @@ public class GlassCaptureSourceCanvas {
         public int getDownsample(@NonNull SourceIndex index) {
             return index.isFrosted()
                     ? frostedGlassDownsample : glassDownsample;
+        }
+
+        public float getFillX(@NonNull SourceIndex index) {
+            return index.isFrosted() ? frostedGlassFillX : 1f;
         }
 
         @NonNull
@@ -463,7 +481,7 @@ public class GlassCaptureSourceCanvas {
             originalPosition.set(position);
         }
 
-        public void capture(IBlur3Capture capture, boolean frostedFiltered, int rootWidth, int rootHeight) {
+        public void capture(IBlur3Capture capture, boolean frostedFiltered, int rootWidth, int rootHeight, int coveredOverscan) {
             final int padding = blurPadding(glassRadius, glassDownsample)
                     + blurPadding(frostedGlassRadius, frostedGlassDownsample)
                     + normalizationDownsample / 2 + 1;
@@ -477,7 +495,11 @@ public class GlassCaptureSourceCanvas {
             normalizedPositionFrostedGlassWithOffset.set(normalizedPosition);
             normalizedPositionFrostedGlassWithOffset.offset(
                     frostedGlassOffsetX, frostedGlassOffsetY);
-            clipToRoot(normalizedPositionFrostedGlassWithOffset, frostedGlassDownsample, rootWidth, rootHeight);
+            final float coveredRight = Math.min(normalizedPositionFrostedGlassWithOffset.right, rootWidth);
+            clipToRoot(normalizedPositionFrostedGlassWithOffset, frostedGlassDownsample, rootWidth, rootHeight, coveredOverscan);
+            final RectF frosted = normalizedPositionFrostedGlassWithOffset;
+            frostedGlassFillX = coveredOverscan > 0 && frosted.width() > 0 && coveredRight > frosted.right
+                    ? (coveredRight - frosted.left) / frosted.width() : 1f;
 
             glassWidth = normalizedPosition.width() / glassDownsample;
             glassHeight = normalizedPosition.height() / glassDownsample;
@@ -544,18 +566,18 @@ public class GlassCaptureSourceCanvas {
         }
 
         /** Shrinks the rect into the root by whole downsampled pixels, so it stays on the downsample grid. */
-        private static void clipToRoot(RectF rect, int downsample, int rootWidth, int rootHeight) {
+        private static void clipToRoot(RectF rect, int downsample, int rootWidth, int rootHeight, int overscan) {
             if (rect.left < 0) {
                 rect.left += (float) Math.ceil(-rect.left / downsample) * downsample;
             }
-            if (rect.top < 0) {
-                rect.top += (float) Math.ceil(-rect.top / downsample) * downsample;
+            if (rect.top < -overscan) {
+                rect.top += (float) Math.ceil((-overscan - rect.top) / downsample) * downsample;
             }
             if (rootWidth > 0 && rect.right > rootWidth) {
                 rect.right -= (float) Math.ceil((rect.right - rootWidth) / downsample) * downsample;
             }
-            if (rootHeight > 0 && rect.bottom > rootHeight) {
-                rect.bottom -= (float) Math.ceil((rect.bottom - rootHeight) / downsample) * downsample;
+            if (rootHeight > 0 && rect.bottom > rootHeight + overscan) {
+                rect.bottom -= (float) Math.ceil((rect.bottom - rootHeight - overscan) / downsample) * downsample;
             }
         }
     }

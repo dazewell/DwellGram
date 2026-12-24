@@ -37,6 +37,30 @@ showed fill alpha 191 with an eligible, attached GlassSourceRenderNode, and the
 
 *(Established 2026-12-12, `#blur-consistency-fix`; black band, scroll shimmer and navigation transparency confirmed on device 2026-12-15.)*
 
+## The chat's panels sample `GlassCaptureSourceCanvas`, not upstream's noise suppressor
+
+Every frosted or glass panel in a chat (header, composer, strips, buttons) draws
+one of two sources over one shared capture, refreshed in
+`invalidateBlurCaptures` (`ChatActivity.java:55095`). The fork swapped the capture
+class there (`ChatActivity.java:3014`): upstream's
+`DownscaleScrollableNoiseSuppressor` shrinks the list 4-8 times on a grid fixed
+to the screen, so the last slow pixels of a fling change which texels a bright
+bubble lands on and the whole blur pulses. `GlassCaptureSourceCanvas` moves its
+grid with the scroll (`GlassCaptureSourceCanvas.java:175`).
+
+An overscroll is a second cause. The system stretches the list as one picture
+with plain linear sampling, so shrinking it aliases, and the look jumps when the
+stretch ends and rows are drawn one by one again. Capturing in full size while
+an edge is stretched avoids both (`ChatActivity.java:55111`).
+
+The frosted node is cut to whole downsampled pixels inside the root. The chat
+has wallpaper under it, so the cut would show as a sharp strip at the edges;
+`setCoveredOverscan` moves it off screen
+(`GlassCaptureSourceCanvas.java:115`), which needs the list to go at least one
+downsampled pixel past the screen (`ChatActivity.java:3016`).
+
+*(Established 2026-12-24 from the code, `#blur-consistency-fix`.)*
+
 ## Interface Style writes the existing Liquid Glass flag and gates MD3 panels
 
 NagramX Settings → General's Interface Style row opens
