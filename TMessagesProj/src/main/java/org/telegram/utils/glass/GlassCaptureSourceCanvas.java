@@ -104,6 +104,23 @@ public class GlassCaptureSourceCanvas {
     private int frostedGlassDownsample = 1;
     private int normalizationDownsample = 1;
 
+    private @Nullable Runnable onDisplayListLost;
+
+    /**
+     * NagramX: a node that left the render tree (the chat was covered, a menu closed) loses its recording, and drawing it
+     * again shows nothing. Called while drawing such a node, to capture again in the same frame, as
+     * DownscaleScrollableNoiseSuppressor.hasLostDisplayLists does.
+     */
+    public void setOnDisplayListLost(@Nullable Runnable onDisplayListLost) {
+        this.onDisplayListLost = onDisplayListLost;
+    }
+
+    private void checkDisplayList(RenderNode node) {
+        if (onDisplayListLost != null && !node.hasDisplayList()) {
+            onDisplayListLost.run();
+        }
+    }
+
     private int coveredOverscan;
 
     /**
@@ -231,6 +248,7 @@ public class GlassCaptureSourceCanvas {
                         position.getNormalizedPositionWithOffset(index);
                 final int downsample = position.getDownsample(index);
                 final RenderNode renderNode = position.getRenderNode(index);
+                checkDisplayList(renderNode);
 
                 canvas.save();
                 canvas.clipRect(position.originalPosition);
@@ -282,6 +300,7 @@ public class GlassCaptureSourceCanvas {
                 canvas.scale(scale * fillX, scale);
             }
 
+            checkDisplayList(position.getRenderNode(index));
             canvas.drawRenderNode(position.getRenderNode(index));
             canvas.restore();
         }

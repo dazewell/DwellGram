@@ -4288,6 +4288,9 @@ public class ChatActivity extends BaseFragment implements
         final GlassEngine glassEngine = getGlassEngine();
         if (parentChatActivity == null) {
             glassEngine.setGlassInvalidationListener(this::invalidateBlurCaptures);
+            if (glassCaptureSourceCanvas != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                glassCaptureSourceCanvas.setOnDisplayListLost(glassEngine::invalidate);
+            }
 
             glassBackgroundDrawableFactory.setGlassEngine(glassEngine);
             glassBackgroundDrawableFactoryFrosted.setGlassEngine(glassEngine);
@@ -55107,8 +55110,11 @@ public class ChatActivity extends BaseFragment implements
         glassCaptureSourceCanvas.setCapture(contentView.mDrawList);
         glassCaptureSourceCanvas.setRootView(contentView);
         glassCaptureSourceCanvas.setCoveredOverscan(blurredViewTopOffset);
-        // NagramX: the system stretches the list as one picture, which a reduced capture samples unevenly.
-        glassCaptureSourceCanvas.setAllowDownsample(!glassEngine.hasScrollEdges());
+        // NagramX: the system stretches the list as one picture, which a reduced capture samples unevenly. The engine hears of a
+        // fling's stretch a frame late, so the list is asked too; only with flags that make the engine record the panels again.
+        if ((flags & (GlassEngine.FLAG_INVALIDATED_POSITIONS | GlassEngine.FLAG_INVALIDATED_SCROLL | GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES)) != 0) {
+            glassCaptureSourceCanvas.setAllowDownsample(!glassEngine.hasScrollEdges() && !chatListView.hasActiveEdgeEffects());
+        }
         // NagramX: only the vertical grid follows the scroll; one shifted sideways by the search pages would not start at the edge.
         glassCaptureSourceCanvas.setOffset(0, glassEngine.getScrollOffsetY());
         glassCaptureSourceCanvas.invalidate();

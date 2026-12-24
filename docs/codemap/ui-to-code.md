@@ -41,23 +41,28 @@ showed fill alpha 191 with an eligible, attached GlassSourceRenderNode, and the
 
 Every frosted or glass panel in a chat (header, composer, strips, buttons) draws
 one of two sources over one shared capture, refreshed in
-`invalidateBlurCaptures` (`ChatActivity.java:55095`). The fork swapped the capture
+`invalidateBlurCaptures` (`ChatActivity.java:55098`). The fork swapped the capture
 class there (`ChatActivity.java:3014`): upstream's
 `DownscaleScrollableNoiseSuppressor` shrinks the list 4-8 times on a grid fixed
 to the screen, so the last slow pixels of a fling change which texels a bright
 bubble lands on and the whole blur pulses. `GlassCaptureSourceCanvas` moves its
-grid with the scroll (`GlassCaptureSourceCanvas.java:175`).
+grid with the scroll (`GlassCaptureSourceCanvas.java:192`).
 
 An overscroll is a second cause. The system stretches the list as one picture
 with plain linear sampling, so shrinking it aliases, and the look jumps when the
 stretch ends and rows are drawn one by one again. Capturing in full size while
-an edge is stretched avoids both (`ChatActivity.java:55111`).
+an edge is stretched avoids both (`ChatActivity.java:55116`).
 
 The frosted node is cut to whole downsampled pixels inside the root. The chat
 has wallpaper under it, so the cut would show as a sharp strip at the edges;
 `setCoveredOverscan` moves it off screen
-(`GlassCaptureSourceCanvas.java:115`), which needs the list to go at least one
+(`GlassCaptureSourceCanvas.java:132`), which needs the list to go at least one
 downsampled pixel past the screen (`ChatActivity.java:3016`).
+
+A capture node that leaves the render tree loses its recording. The suppressor
+had its own recovery in `GlassEngine`; here the canvas reports it through
+`setOnDisplayListLost` (`GlassCaptureSourceCanvas.java:114`), or the panels could
+come back without blurred messages after a covered chat returns.
 
 *(Established 2026-12-24 from the code, `#blur-consistency-fix`.)*
 
