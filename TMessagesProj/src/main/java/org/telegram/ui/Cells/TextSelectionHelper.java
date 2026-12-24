@@ -1600,6 +1600,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
     private static final int TRANSLATE = 3;
     private static final int ADD_TO_FILTER = 4;
     private static final int CITE = 5;
+    private static final int SHARE_IMAGE = 6; // NagramX: #message-image
     private ActionMode.Callback createActionCallback() {
         final ActionMode.Callback callback = new ActionMode.Callback() {
             @Override
@@ -1612,6 +1613,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
                 menu.add(Menu.NONE, android.R.id.paste, 5, android.R.string.paste);
                 menu.add(Menu.NONE, android.R.id.selectAll, 6, android.R.string.selectAll);
                 menu.add(Menu.NONE, ADD_TO_FILTER, 7, getString(R.string.AddToFilter));
+                menu.add(Menu.NONE, SHARE_IMAGE, 8, getString(R.string.ShareAsImage));
                 return true;
             }
 
@@ -1655,6 +1657,10 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
                 MenuItem addToFilterItem = menu.findItem(ADD_TO_FILTER);
                 if (addToFilterItem != null) {
                     addToFilterItem.setVisible(canShowAddToFilter());
+                }
+                MenuItem shareImageItem = menu.findItem(SHARE_IMAGE);
+                if (shareImageItem != null) {
+                    shareImageItem.setVisible(canShareImage());
                 }
                 /*
                 if (onTranslateListener != null && LanguageDetector.hasSupport() && getSelectedText() != null) {
@@ -1762,6 +1768,11 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
                     return true;
                 } else if (itemId == ADD_TO_FILTER) {
                     addToFilter();
+                    return true;
+                } else if (itemId == SHARE_IMAGE) {
+                    onShareImageClick();
+                    hideActions();
+                    clear(true);
                     return true;
                 } else {
                     clear();
@@ -1930,6 +1941,13 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
     }
 
     protected void onAddToFilterClick(String text) {
+    }
+
+    protected boolean canShareImage() {
+        return false;
+    }
+
+    protected void onShareImageClick() {
     }
 
     protected CharSequence getSelectedText() {

@@ -18,7 +18,6 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -48,8 +47,9 @@ class MessageImageCard extends FrameLayout {
     private final MessageImageOptions options;
     private final MessageImageTheme theme; // null: the chat's own look
     private final Theme.ResourcesProvider resources;
-    private final ArrayList<MessageObject> messages; // oldest first, as bound
-    private final RecyclerListView listView;
+    private final MessageImageContent content;
+    private final ArrayList<MessageObject> messages; // content's, oldest first
+    private final MessageImageList listView;
     private final int pad = dp(16);
     private int contentLeft;
     private float cornerRadius;
@@ -57,27 +57,22 @@ class MessageImageCard extends FrameLayout {
     private final RectF rect = new RectF();
     private final Paint cornerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    MessageImageCard(Context context, ChatActivity chat, ArrayList<MessageObject> selected, MessageImageOptions options, MessageImageTheme theme) {
+    MessageImageCard(Context context, ChatActivity chat, MessageImageContent content, MessageImageOptions options, MessageImageTheme theme) {
         super(context);
         this.chat = chat;
         this.options = options;
         this.theme = theme;
         resources = theme != null ? theme : chat.themeDelegate;
-        messages = new ArrayList<>(selected.size());
-        for (MessageObject message : selected) {
-            messages.add(MessageImageOptions.bindable(message, !options.reactions, !options.reply));
-        }
+        this.content = content;
+        messages = content.messages;
         setWillNotDraw(false);
         // Antialiased on the export's software canvas too, which clipPath is not.
         cornerPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
 
-        listView = new RecyclerListView(context, resources);
+        listView = new MessageImageList(context, content, resources);
         listView.setItemAnimator(null);
         listView.setOverScrollMode(OVER_SCROLL_NEVER);
         listView.setVerticalScrollBarEnabled(false);
-        // Album items are bound without their group: a grouped cell leaves its caption, time and name to the chat
-        // list's own draw pass (ChatMessageCell forceNotDrawTime / shouldDrawCaptionLayout), which this list lacks.
-        listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, true));
         listView.setAdapter(new Adapter());
         addView(listView);
     }
@@ -262,6 +257,14 @@ class MessageImageCard extends FrameLayout {
                 }
 
                 @Override
+                public void invalidate() {
+                    super.invalidate();
+                    if (getCurrentMessagesGroup() != null) {
+                        listView.invalidate(); // it draws the album's bubble, caption, name and time
+                    }
+                }
+
+                @Override
                 protected void dispatchDraw(@NonNull Canvas canvas) {
                     // The chat list draws the side avatar, not the cell (ChatActivity drawChild), so draw it here,
                     // once per run like the chat does.
@@ -286,9 +289,20 @@ class MessageImageCard extends FrameLayout {
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             int i = messages.size() - 1 - position;
             MessageObject message = messages.get(i);
-            boolean pinnedTop = i > 0 && joins(messages.get(i - 1), message);
-            boolean pinnedBottom = i + 1 < messages.size() && joins(message, messages.get(i + 1));
-            ((ChatMessageCell) holder.itemView).setMessageObject(message, null, pinnedBottom, pinnedTop, false);
+            MessageObject.GroupedMessages group = content.group(message);
+            int first = i, last = i;
+            boolean insideTop = false, insideBottom = false;
+            if (group != null) {
+                // The album joins its neighbours as one bubble; between its own rows the photos always join.
+                first = i - group.messages.indexOf(message);
+                last = first + group.messages.size() - 1;
+                int flags = group.isDocuments ? MessageObject.POSITION_FLAG_TOP | MessageObject.POSITION_FLAG_BOTTOM : group.getPosition(message).flags;
+                insideTop = (flags & MessageObject.POSITION_FLAG_TOP) == 0;
+                insideBottom = (flags & MessageObject.POSITION_FLAG_BOTTOM) == 0;
+            }
+            boolean pinnedTop = insideTop || first > 0 && joins(messages.get(first - 1), message);
+            boolean pinnedBottom = insideBottom || last + 1 < messages.size() && joins(message, messages.get(last + 1));
+            ((ChatMessageCell) holder.itemView).setMessageObject(message, group, pinnedBottom, pinnedTop, false);
         }
 
         @Override

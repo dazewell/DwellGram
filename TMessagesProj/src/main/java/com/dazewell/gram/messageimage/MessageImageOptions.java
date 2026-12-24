@@ -6,7 +6,9 @@ import org.telegram.tgnet.TLRPC;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.WeakHashMap;
 
@@ -30,6 +32,10 @@ final class MessageImageOptions {
     boolean names;     // otherwise it starts off, and on names every bubble with a background, yours included
     boolean reactions = true;
     boolean reply = true;
+    /** The photos left out of the picture, by identity. */
+    final Set<MessageObject> unchecked = new HashSet<>();
+    MessageImagePart part;  // the text selected in the chat, null when whole messages were
+    boolean partOnly = true;
     int background = readBackground();
     int theme = readTheme();
 
@@ -66,18 +72,25 @@ final class MessageImageOptions {
     static final Set<MessageObject> copies = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     /**
-     * The message to bind: the original itself unless reactions or the reply have to go, or it carries the "edited"
-     * mark or a reply count, which the picture never shows; then a copy without them. Never mutates the original,
-     * which the chat is still drawing.
+     * The message to bind: the original itself unless something in it has to change, or it carries the "edited"
+     * mark or a reply count, which the picture never shows; then a copy. Never mutates the original, which the chat
+     * is still drawing.
+     *
+     * @param captionFrom   an unchecked album photo whose caption moves to this message, or null
+     * @param reactionsFrom the album's message that holds its reactions, or null
+     * @param textOnly      this message's own photo is unchecked: only its text stays
      */
-    static MessageObject bindable(MessageObject original, boolean dropReactions, boolean dropReply) {
+    MessageObject bindable(MessageObject original, MessageObject captionFrom, MessageObject reactionsFrom, boolean textOnly) {
         TLRPC.Message owner = original.messageOwner;
-        dropReactions &= owner.reactions != null;
-        dropReply &= owner.reply_to != null || owner.replyMessage != null || owner.replyStory != null;
+        boolean takeReactions = reactions && owner.reactions == null && reactionsFrom != null && reactionsFrom.messageOwner.reactions != null;
+        boolean dropReactions = !reactions && owner.reactions != null;
+        MessageObject textFrom = captionFrom != null ? captionFrom : original;
+        int[] range = partOnly && part != null && part.message == textFrom ? MessageImageText.trim(textFrom.messageOwner.message, part.start, part.end) : null;
+        boolean dropReply = !reply && (owner.reply_to != null || owner.replyMessage != null || owner.replyStory != null);
         boolean dropEdited = (owner.flags & TLRPC.MESSAGE_FLAG_EDITED) != 0;
         boolean dropReplies = owner.replies != null
             || com.dazewell.gram.personalreplies.PersonalRepliesController.getCount(original.currentAccount, original) > 0;
-        if (!dropReactions && !dropReply && !dropEdited && !dropReplies) {
+        if (!takeReactions && !dropReactions && !dropReply && !dropEdited && !dropReplies && captionFrom == null && range == null && !textOnly) {
             return original;
         }
         TLRPC.Message copy = shallowCopy(owner);
@@ -86,6 +99,23 @@ final class MessageImageOptions {
         }
         if (dropReactions) {
             copy.reactions = null;
+        } else if (takeReactions) {
+            copy.reactions = reactionsFrom.messageOwner.reactions;
+        }
+        if (captionFrom != null) {
+            copy.message = captionFrom.messageOwner.message;
+            copy.entities = captionFrom.messageOwner.entities;
+            copy.invert_media |= captionFrom.messageOwner.invert_media; // caption above the photos
+        }
+        if (range != null) {
+            copy.entities = clip(copy.entities, range);
+            copy.message = copy.message.substring(range[0], range[1]);
+        }
+        // A link preview describes the whole message, so a selected part goes without it.
+        if (textOnly || range != null && owner.media instanceof TLRPC.TL_messageMediaWebPage) {
+            copy.media = new TLRPC.TL_messageMediaEmpty();
+            copy.flags &= ~TLRPC.MESSAGE_FLAG_HAS_MEDIA;
+            copy.grouped_id = 0;
         }
         if (dropReply) {
             copy.reply_to = null;
@@ -106,7 +136,28 @@ final class MessageImageOptions {
         result.isMediaSpoilersRevealed = original.isMediaSpoilersRevealed;
         result.mediaExists = original.mediaExists;
         result.attachPathExists = original.attachPathExists;
+        if (captionFrom != null) {
+            result.isSpoilersRevealed = captionFrom.isSpoilersRevealed;
+        }
         copies.add(result);
+        return result;
+    }
+
+    /** The formatting that falls inside the kept range, moved to where it lands there. */
+    private static ArrayList<TLRPC.MessageEntity> clip(ArrayList<TLRPC.MessageEntity> entities, int[] range) {
+        ArrayList<TLRPC.MessageEntity> result = new ArrayList<>();
+        if (entities == null) {
+            return result;
+        }
+        for (TLRPC.MessageEntity entity : entities) {
+            int[] run = MessageImageText.clip(entity.offset, entity.length, range[0], range[1]);
+            TLRPC.MessageEntity copy = run == null ? null : shallowCopy(entity);
+            if (copy != null) {
+                copy.offset = run[0];
+                copy.length = run[1];
+                result.add(copy);
+            }
+        }
         return result;
     }
 
@@ -114,9 +165,10 @@ final class MessageImageOptions {
      * Every instance field, whatever the TL layer class, so a field upstream adds later still reaches the picture.
      * A hand-written list (MessageEntityView.copyMessage) is already missing fields the cell reads.
      */
-    private static TLRPC.Message shallowCopy(TLRPC.Message message) {
+    @SuppressWarnings("unchecked")
+    private static <T> T shallowCopy(T message) {
         try {
-            TLRPC.Message copy = message.getClass().getDeclaredConstructor().newInstance();
+            T copy = (T) message.getClass().getDeclaredConstructor().newInstance();
             for (Class<?> c = message.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
                 for (Field field : c.getDeclaredFields()) {
                     int modifiers = field.getModifiers();
