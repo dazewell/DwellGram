@@ -101,7 +101,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private ImageView starBgItem, starFgItem;
     private TimerDrawable timerDrawable;
     // Per-peer time-zone clock pill (next to the title); the unread count in scheduled mode.
-    private android.widget.TextView tzClockPill;
+    private com.dazewell.gram.headertext.HeaderPillView tzClockPill;
+    // NagramX: #seen-at, plays the status line's text changes, which a proportional font would otherwise show as a hop
+    private final com.dazewell.gram.headertext.HeaderTextTransition subtitleTransition = new com.dazewell.gram.headertext.HeaderTextTransition();
     // NagramX: last background color applied to tzClockPill, so updateTimeZonePill() can skip
     // recreating the round-rect Drawable when nothing actually changed (see updateTimeZonePill).
     private Integer tzPillBgColor;
@@ -191,6 +193,12 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 }
             }
             return super.setText(value);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            // NagramX: the title shares this class and never animates its text
+            if (this != subtitleTextView || !subtitleTransition.draw(canvas, this)) super.onDraw(canvas);
         }
     }
 
@@ -410,7 +418,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
 
         // Time-zone pill (initially hidden; populated by updateTimeZonePill()).
-        tzClockPill = new android.widget.TextView(context);
+        tzClockPill = new com.dazewell.gram.headertext.HeaderPillView(context);
         tzClockPill.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12);
         tzClockPill.setTypeface(AndroidUtilities.bold());
         tzClockPill.setIncludeFontPadding(false);
@@ -666,7 +674,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             if (show) {
                 String text = com.dazewell.gram.chattimezone.ChatTimeZoneRenderer.formatNow(tz);
                 if (!text.contentEquals(tzClockPill.getText())) {
-                    tzClockPill.setText(text);
+                    tzClockPill.setTextAnimated(text);
                     tzClockPill.setContentDescription(getString(R.string.ChatTimeZone) + ", " + text);
                     // Fixed pill width, but re-layout so the anchor tracks any title width change.
                     tzClockPill.requestLayout();
@@ -703,7 +711,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         // width-based re-centering.
         updateTimeZonePill();
         // NagramX: #seen-at's "2h ago" is relative to now, and nothing re-formats a status that hasn't changed
-        if (parentFragment != null && parentFragment.getCurrentChat() == null && parentFragment.getCurrentUser() != null && com.dazewell.gram.seenat.SeenRelative.applies()) updateSubtitle(false);
+        if (parentFragment != null && parentFragment.getCurrentChat() == null && parentFragment.getCurrentUser() != null && com.dazewell.gram.seenat.SeenRelative.applies()) updateSubtitle(true);
         scheduleTimeZonePillTick();
     }
 
@@ -1685,7 +1693,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         updateTimeZonePill();
         if (lastSubtitle == null) {
             if (subtitleTextView != null) {
-                subtitleTextView.setText(newSubtitle);
+                // NagramX: only between two plain statuses; "online" and typing have their own colour, and one paint draws both texts
+                final boolean plainStatus = lastSubtitleColorKey == Theme.key_actionBarDefaultSubtitle && java.util.Objects.equals(subtitleTextView.getTag(), lastSubtitleColorKey);
+                subtitleTransition.setText(subtitleTextView, newSubtitle, animated && plainStatus, isCentered());
                 if (overrideSubtitleColor == null) {
                     ThemeBind.textColor(subtitleTextView, lastSubtitleColorKey, subtitleResourcesProvider());
                     subtitleTextView.setTag(lastSubtitleColorKey);
