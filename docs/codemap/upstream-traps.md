@@ -3303,12 +3303,13 @@ then. `ChatAvatarContainer` re-checks the time-zone pill's anchor after every ti
 
 *(Established 2026-11-24, `#timezones-fix`, PR #659. Code-read; the fix was confirmed visually on device.)*
 
-## A `wrap_content` `TextView` in the chat header lays the whole chat out on every text change
+## A layout request from the header's time-zone pill shifts a long name
 
-`TextView.checkForRelayout` swaps the text in place only when the width is fixed, and equal min and max widths count as
-fixed; a min width alone does not. So the time-zone pill, pinned by its min width only, asked for a layout every minute,
-and a long faded name visibly shifted with it. It now sets both limits (`ChatAvatarContainer.java:438-439`).
-`ScheduledUnreadPill.install` lifts the max again, as a count has to grow. Why that layout moves the name was not traced.
+`requestLayout()` on the pill measures the whole header and chat again, and a long faded name visibly shifted with it.
+The fork's own call did that every minute until it was removed. It was never needed: a child added without layout params
+is `MATCH_PARENT` in a `FrameLayout` (`ChatAvatarContainer.java:459`), so `TextView.checkForRelayout` swaps the text in
+place while its height stays the same. `ScheduledUnreadPill.apply` does need its call, because a count changes width.
+Why a layout moves the name was not traced, so another one may still do it.
 
 *(Established 2026-12-24, `#timezones-fix`, PR #791. Read in the Android 36 source; the fix was confirmed on device.)*
 

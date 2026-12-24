@@ -432,8 +432,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         for (char c = '0'; c <= '9'; c++) {
             widestDigit = Math.max(widestDigit, pillPaint.measureText(String.valueOf(c)));
         }
-        // NagramX: with equal limits a TextView swaps its text without asking for a layout, so a new minute can't disturb
-        // the title or the chat. The spare pixel keeps rounding from ever wrapping the last digit.
+        // NagramX: the spare pixel keeps rounding from ever wrapping the last digit.
         int pillWidth = (int) Math.ceil(widestDigit * 4 + pillPaint.measureText(":")) + 1 + dp(7) * 2;
         tzClockPill.setMinWidth(pillWidth);
         tzClockPill.setMaxWidth(pillWidth);
@@ -678,6 +677,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             if (show) {
                 String text = com.dazewell.gram.chattimezone.ChatTimeZoneRenderer.formatNow(tz);
                 if (!text.contentEquals(tzClockPill.getText())) {
+                    // NagramX: no requestLayout() here. The width is pinned, and laying the header out every minute shifted long names.
                     tzClockPill.setTextAnimated(text);
                     tzClockPill.setContentDescription(getString(R.string.ChatTimeZone) + ", " + text);
                 }
@@ -708,9 +708,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
 
     private void tickTimeZonePill() {
         // NagramX: safe to call unconditionally every minute only because updateTimeZonePill()
-        // never requests layout without a real text or visibility change (the clock's width is
-        // also pinned by setMinWidth()) -- so this tick cannot repeatedly trigger PR #146's
-        // width-based re-centering.
+        // only requests layout when the clock shows or hides (its width is pinned in the constructor)
+        // -- so this tick cannot repeatedly trigger PR #146's width-based re-centering.
         updateTimeZonePill();
         // NagramX: #seen-at's "2h ago" is relative to now, and nothing re-formats a status that hasn't changed
         if (parentFragment != null && parentFragment.getCurrentChat() == null && parentFragment.getCurrentUser() != null && com.dazewell.gram.seenat.SeenRelative.applies()) updateSubtitle(true);
