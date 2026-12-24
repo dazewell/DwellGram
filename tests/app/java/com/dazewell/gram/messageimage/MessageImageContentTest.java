@@ -11,6 +11,7 @@ import com.dazewell.gram.AppTest;
 import org.junit.Before;
 import org.junit.Test;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
@@ -130,6 +131,31 @@ public class MessageImageContentTest extends AppTest {
 
         options.partOnly = false;
         assertEquals("one two three", content(message).messages.get(0).messageOwner.message);
+    }
+
+    /** A message the user translated by hand, shown translated. */
+    private static void translate(MessageObject message, String translation) {
+        message.messageOwner.translatedText = new TLRPC.TL_textWithEntities();
+        message.messageOwner.translatedText.text = translation;
+        MessagesController.getInstance(0).getTranslateController().addAsManualTranslate(message);
+        message.updateTranslation(true);
+    }
+
+    @Test
+    public void aSelectedPartIsNotReplacedByTheTranslation() {
+        MessageObject message = incoming(0, 5, 21, "one two three");
+        translate(message, "uno dos tres");
+        assertTrue(String.valueOf(message.messageText).contains("uno dos tres"));
+        options.part = new MessageImagePart(message, 4, 7);
+        assertEquals("two", String.valueOf(content(message).messages.get(0).messageText));
+    }
+
+    @Test
+    public void aMovedCaptionStaysTranslated() {
+        MessageObject a = photo(22, "all of us"), b = photo(23, "");
+        translate(a, "todos");
+        options.unchecked.add(a);
+        assertEquals(String.valueOf(a.caption), String.valueOf(content(a, b).messages.get(0).caption));
     }
 
     @Test

@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.WeakHashMap;
 
+import tw.nekomimi.nekogram.helpers.MessageHelper;
 import xyz.nextalone.nagram.NaConfig;
 
 /**
@@ -103,13 +104,24 @@ final class MessageImageOptions {
             copy.reactions = reactionsFrom.messageOwner.reactions;
         }
         if (captionFrom != null) {
-            copy.message = captionFrom.messageOwner.message;
-            copy.entities = captionFrom.messageOwner.entities;
+            // As the chat shows it: a translation is looked up by message id, so it wouldn't follow by itself.
+            boolean asShown = range == null && captionFrom.caption != null && (captionFrom.isTranslated() || captionFrom.summarized);
+            copy.message = asShown ? captionFrom.caption.toString() : captionFrom.messageOwner.message;
+            copy.entities = asShown ? MessageHelper.getEntitiesForText(captionFrom, copy.message, captionFrom.summarized) : captionFrom.messageOwner.entities;
             copy.invert_media |= captionFrom.messageOwner.invert_media; // caption above the photos
         }
         if (range != null) {
             copy.entities = clip(copy.entities, range);
             copy.message = copy.message.substring(range[0], range[1]);
+        }
+        if (captionFrom != null || range != null) {
+            // The constructor would put the whole translation or summary back over this text.
+            copy.translatedText = null;
+            copy.translatedMessage = null;
+            copy.translated = false;
+            copy.summarizedOpen = false;
+            copy.summaryText = null;
+            copy.translatedSummaryText = null;
         }
         // A link preview describes the whole message, so a selected part goes without it.
         if (textOnly || range != null && owner.media instanceof TLRPC.TL_messageMediaWebPage) {
