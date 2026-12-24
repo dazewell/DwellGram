@@ -1,6 +1,7 @@
 package com.dazewell.gram.messageimage;
 
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.UserObject;
 import org.telegram.ui.ChatActivity;
 
 /** The stretch of one message's text that was selected in the chat. */
@@ -19,7 +20,8 @@ final class MessageImagePart {
     static MessageImagePart of(ChatActivity chat, MessageObject touched, int start, CharSequence text) {
         if (touched == null || text == null || start < 0 || touched.type == MessageObject.TYPE_ARTICLE
             || chat.getCurrentEncryptedChat() != null || chat.isPeerNoForwards()
-            || chat.getChatMode() == ChatActivity.MODE_SCHEDULED || !touched.canForwardMessage()) {
+            || chat.getChatMode() == ChatActivity.MODE_SCHEDULED || chat.getChatMode() == ChatActivity.MODE_WELCOME_MESSAGES
+            || chat.getDialogId() == UserObject.VERIFY || !touched.canForwardMessage()) {
             return null;
         }
         MessageObject.GroupedMessages album = chat.getValidGroupedMessage(touched);
