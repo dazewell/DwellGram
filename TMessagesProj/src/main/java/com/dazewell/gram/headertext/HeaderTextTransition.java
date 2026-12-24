@@ -66,6 +66,8 @@ public final class HeaderTextTransition implements Drawable.Callback {
     }
 
     void start(View view, CharSequence from, CharSequence to, CharSequence target, TextPaint paint, boolean centered) {
+        // The globe's span is new on every refresh, so the same characters come back as a change and would cut a running roll
+        if (TextUtils.equals(from, to)) return;
         this.view = view;
         this.centered = centered;
         this.target = target;
