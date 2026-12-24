@@ -271,8 +271,7 @@ public class SpecialChatsActivity extends UniversalFragment {
         }));
         TLRPC.User user = row.peer instanceof TLRPC.User ? (TLRPC.User) row.peer : null;
         if (StatusTrackMenu.available(currentAccount, user)) {
-            boolean history = StatusTrackMenu.hasHistory(currentAccount, user.id);
-            options.add(R.drawable.msg_online, StatusTrackMenu.label(history), whileUnlocked(() -> StatusTrackMenu.open(this, user.id, history)));
+            options.add(R.drawable.msg_online, getString(R.string.StatusTrackHistory), whileUnlocked(() -> StatusTrackMenu.open(this, user.id)));
         }
         // the time zone is set on the profile, which saves it to the contact's note; channels can't have one
         boolean channel = row.peer instanceof TLRPC.Chat && ChatObject.isChannelAndNotMegaGroup((TLRPC.Chat) row.peer);
