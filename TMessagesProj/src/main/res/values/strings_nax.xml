@@ -1184,7 +1184,7 @@
     <string name="SimBindDiagnosticsInfo">When Telegram\'s servers ask, report whether a SIM is present, its slot, carrier code and network type. Telegram collects this to prepare SIM binding, which India requires. Off by default.</string>
     <!-- Online status history for one person #status-track -->
     <string name="StatusTrackStart">Track online status</string>
-    <string name="StatusTrackHistory">Online history</string>
+    <string name="StatusTrackHistory">Online tracking</string>
     <string name="StatusTrackNotify">Notify when online</string>
     <string name="StatusTrackNotifySettings">Notification settings</string>
     <string name="StatusTrackInfo">Recorded only while DwellGram is connected. Tracked people get %1$s on their avatar. Tap their last seen to open this page.</string>
