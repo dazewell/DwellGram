@@ -339,7 +339,7 @@ Telegram's forward API cannot forward a message that hasn't been sent yet. The s
 
 ### Share as image <!-- #message-image -->
 
-Select messages, then ⋯ → *Share as image* to lift them over the blurred chat as a picture of real bubbles, minus edited marks and reply counts. Toggle the sender name, reactions and reply; pick a wallpaper, rounded or transparent background, and the chat's theme, your other light/dark theme or Telegram's default. Then copy, send or share it. For the message menu, turn it on under N-Settings → Chat → Message Menu.
+Select messages, then ⋯ → *Share as image* for a picture of real bubbles, albums included. Tap a photo's thumbnail to leave it out. For part of a message, select its text and pick *Share as image* there. Toggle sender name, reactions and reply, choose background and theme, then copy, send or share. The message menu and text toolbar items are under N-Settings → Chat → Message Menu.
 
 ### Pin or number several messages at once <!-- #bulk-actions -->
 
