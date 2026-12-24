@@ -11,7 +11,7 @@ import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.BaseFragment;
 
-/** The profile ⋮ item (#status-track): starts tracking, then opens the history. */
+/** The menu item that opens a person's online page (#status-track), in the profile ⋮ and the per-chat settings. */
 public final class StatusTrackMenu {
 
     /** clear of ProfileActivity's own ids (up to 107), so hide/showSubItem can't hit another item */
@@ -24,33 +24,24 @@ public final class StatusTrackMenu {
         if (fragment == null || menu == null || userId <= 0) return;
         int account = fragment.getCurrentAccount();
         TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
-        if (user == null || user.bot || user.self || UserObject.isDeleted(user) || UserObject.isService(userId)
-                || MessagesController.isSupportUser(user) || userId == UserConfig.getInstance(account).getClientUserId()) {
-            return;
-        }
-        // the stage-queue timer builds the tracker within a second of startup; a menu built before that
-        // doesn't wait for the load: it says Start, and the tap (which may load) opens history if there is one
-        StatusTrackController built = StatusTrackController.peek(account);
-        // the item does what its label says, even if the history was cleared since the menu was built
-        final boolean[] showsHistory = {built != null && built.hasEntry(userId)};
-        ActionBarMenuSubItem item = menu.addSubItem(MENU_ID, R.drawable.msg_online,
-                getString(showsHistory[0] ? R.string.StatusTrackHistory : R.string.StatusTrackStart));
+        if (!available(account, user)) return;
+        ActionBarMenuSubItem item = menu.addSubItem(MENU_ID, R.drawable.msg_online, getString(R.string.StatusTrackHistory));
         // the default listener is what dismisses the popup, so this one closes it itself
         item.setOnClickListener(v -> {
             menu.closeSubMenu();
-            StatusTrackController c = StatusTrackController.getInstance(account);
-            // a Start label built before the tracker loaded still starts (kept history included); only an
-            // already-tracked person opens history
-            if (showsHistory[0] || c.isTracking(userId)) {
-                fragment.presentFragment(page(fragment, userId));
-                return;
-            }
-            c.setTracking(userId, true);
-            item.setText(getString(R.string.StatusTrackHistory));
-            showsHistory[0] = true;
-            // straight to the page: its switches (alerts, active tracking) are what a new tracker wants next
-            fragment.presentFragment(page(fragment, userId));
+            open(fragment, userId);
         });
+    }
+
+    /** Only other people have an online status worth tracking: no bots, service or deleted accounts, nor yourself. */
+    public static boolean available(int account, TLRPC.User user) {
+        return user != null && !user.bot && !user.self && !UserObject.isDeleted(user) && !UserObject.isService(user.id)
+                && !MessagesController.isSupportUser(user) && user.id != UserConfig.getInstance(account).getClientUserId();
+    }
+
+    /** Only opens the page; tracking starts and stops with the switch there. */
+    public static void open(BaseFragment fragment, long userId) {
+        fragment.presentFragment(page(fragment, userId));
     }
 
     /** chat headers whose last touch began on the last seen line: [down, up] uptime, up 0 until lifted */
