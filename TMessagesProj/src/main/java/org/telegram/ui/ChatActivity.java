@@ -306,7 +306,6 @@ import org.telegram.ui.Components.Reactions.ChatSelectionReactionMenuOverlay;
 import org.telegram.ui.Components.Reactions.ReactionsEffectOverlay;
 import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
-import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProviderThemed;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
@@ -553,7 +552,9 @@ public class ChatActivity extends BaseFragment implements
 
     private final ReferenceList<View> glassAttachedViews = new ReferenceList<>();
     private final ReferenceList<BlurredBackgroundDrawable> glassAttachedDrawables = new ReferenceList<>();
-    private final @Nullable DownscaleScrollableNoiseSuppressor scrollableViewNoiseSuppressor;
+    // NagramX: the capture the simple screens and the attach sheet use, in place of upstream's DownscaleScrollableNoiseSuppressor.
+    // Its grid moves with the scroll and it is taken in full size during an overscroll, so the header does not flicker as a scroll ends.
+    private final @Nullable org.telegram.utils.glass.GlassCaptureSourceCanvas glassCaptureSourceCanvas;
     private final int recommendedAdditionalSizeY;
 
     private final @Nullable GlassSourceRenderNode glassBackgroundSourceRenderNode;
@@ -3010,12 +3011,12 @@ public class ChatActivity extends BaseFragment implements
 
         navbarContentSourceWallpaper = new GlassSourceWrapped();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedConfig.chatBlurEnabled()) {
-            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
+            glassCaptureSourceCanvas = new org.telegram.utils.glass.GlassCaptureSourceCanvas();
 
-            recommendedAdditionalSizeY = Math.max(0, dp(48) - Math.min(AndroidUtilities.navigationBarHeight, AndroidUtilities.statusBarHeight));
+            recommendedAdditionalSizeY = Math.max(dp(8), dp(48) - Math.min(AndroidUtilities.navigationBarHeight, AndroidUtilities.statusBarHeight));
 
             glassBackgroundSourceFrostedRenderNode = new GlassSourceRenderNode(navbarContentSourceWallpaper);
-            glassBackgroundSourceFrostedRenderNode.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
+            glassBackgroundSourceFrostedRenderNode.setGlassCaptureSourceCanvas(glassCaptureSourceCanvas, org.telegram.utils.glass.GlassCaptureSourceCanvas.SourceIndex.FROSTED_GLASS);
             glassBackgroundSourceFrostedRenderNode.setUnderSource(navbarContentSourceWallpaper);
 
             glassBackgroundDrawableFactoryFrosted = new BlurredBackgroundDrawableViewFactory(glassBackgroundSourceFrostedRenderNode);
@@ -3023,7 +3024,7 @@ public class ChatActivity extends BaseFragment implements
 
             if (LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) {
                 glassBackgroundSourceRenderNode = new GlassSourceRenderNode(navbarContentSourceWallpaper);
-                glassBackgroundSourceRenderNode.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
+                glassBackgroundSourceRenderNode.setGlassCaptureSourceCanvas(glassCaptureSourceCanvas, org.telegram.utils.glass.GlassCaptureSourceCanvas.SourceIndex.GLASS);
                 glassBackgroundSourceRenderNode.setUnderSource(navbarContentSourceWallpaper);
                 glassBackgroundDrawableFactory = new BlurredBackgroundDrawableViewFactory(glassBackgroundSourceRenderNode);
                 glassBackgroundDrawableFactory.setLiquidGlassEffectAllowed(true);
@@ -3032,7 +3033,7 @@ public class ChatActivity extends BaseFragment implements
                 glassBackgroundDrawableFactory = glassBackgroundDrawableFactoryFrosted;
             }
         } else {
-            scrollableViewNoiseSuppressor = null;
+            glassCaptureSourceCanvas = null;
             recommendedAdditionalSizeY = 0;
 
             glassBackgroundSourceRenderNode = null;
@@ -4287,8 +4288,8 @@ public class ChatActivity extends BaseFragment implements
         final GlassEngine glassEngine = getGlassEngine();
         if (parentChatActivity == null) {
             glassEngine.setGlassInvalidationListener(this::invalidateBlurCaptures);
-            if (scrollableViewNoiseSuppressor != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                glassEngine.addNoiseSuppressor(scrollableViewNoiseSuppressor);
+            if (glassCaptureSourceCanvas != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                glassCaptureSourceCanvas.setOnDisplayListLost(glassEngine::invalidate);
             }
 
             glassBackgroundDrawableFactory.setGlassEngine(glassEngine);
@@ -7966,6 +7967,7 @@ public class ChatActivity extends BaseFragment implements
             }
         });
         glassEngine.addScrolledView(chatListView);
+        chatListView.addEdgeEffectListener(this::invalidateClipRectForBackgroundAndChatList); // NagramX: the capture of a stretched list drops the clip, see drawListImpl.
 
         contentView.addView(chatListView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
@@ -20599,11 +20601,35 @@ public class ChatActivity extends BaseFragment implements
         Paint backgroundPaint;
         int backgroundColor;
 
+        private final RectF pastListRect = new RectF();
+
         private void drawListImpl(Canvas blurCanvas, RectF position) {
+            // NagramX: a stretched list is captured as one picture, without its rows' parts past its bounds and, under its clip
+            // bounds, past the screen. The blur pulled that emptiness in: the top line of the header blinked at the bounce.
+            if (chatListView.hasActiveEdgeEffects() && chatListView.getOverScrollMode() != View.OVER_SCROLL_NEVER) {
+                chatListView.setClipBounds(null);
+                drawRowsPastList(blurCanvas, position, position.top, 0);
+                drawRowsPastList(blurCanvas, position, chatListView.getHeight(), position.bottom);
+            }
+            drawListImpl(blurCanvas, position, false);
+        }
+
+        private void drawRowsPastList(Canvas blurCanvas, RectF position, float top, float bottom) {
+            if (top >= bottom) {
+                return;
+            }
+            pastListRect.set(position.left, top, position.right, bottom);
+            blurCanvas.save();
+            blurCanvas.clipRect(pastListRect);
+            drawListImpl(blurCanvas, pastListRect, true);
+            blurCanvas.restore();
+        }
+
+        private void drawListImpl(Canvas blurCanvas, RectF position, boolean rowsOnly) {
             final long drawingTime = SystemClock.uptimeMillis();
 
             // with OVER_SCROLL_NEVER capture() only queues cells in drawReactionsAfter etc. and they get drawn again in the next frame
-            if (chatListView.hasActiveEdgeEffects() && chatListView.getOverScrollMode() != View.OVER_SCROLL_NEVER) {
+            if (!rowsOnly && chatListView.hasActiveEdgeEffects() && chatListView.getOverScrollMode() != View.OVER_SCROLL_NEVER) {
                 chatListView.capture(blurCanvas, position);
             } else {
                 chatListView.drawChatBackgroundElements(blurCanvas, position);
@@ -21724,7 +21750,7 @@ public class ChatActivity extends BaseFragment implements
             blurredViewTopOffset = 0;
             blurredViewBottomOffset = 0;
             if (SharedConfig.chatBlurEnabled() && !isInsideContainer) {
-                if (scrollableViewNoiseSuppressor != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (glassCaptureSourceCanvas != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     blurredViewTopOffset = recommendedAdditionalSizeY;
                     blurredViewBottomOffset = recommendedAdditionalSizeY;
                 }
@@ -55095,18 +55121,28 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void invalidateBlurCaptures(int flags) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || glassCaptureSourceCanvas == null) {
             return;
         }
 
-        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS)) {
+        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS) || BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES)) {
             GlassPositionsArray glassPositionsArray = glassEngine.getAllVisibleDrawablesWithDisplayListPositionsMerged();
             glassPositionsArray.outset(dp(48), dp(48));
             glassPositionsArray.clip(0, chatListView.getY(), chatListView.getWidth(), chatListView.getY() + chatListView.getHeight());
-            scrollableViewNoiseSuppressor.setupRenderNodes(glassPositionsArray);
+            glassCaptureSourceCanvas.setPositions(glassPositionsArray);
         }
 
-        scrollableViewNoiseSuppressor.invalidateResultRenderNodes(contentView.mDrawList, contentView.getWidth(), contentView.getHeight());
+        glassCaptureSourceCanvas.setCapture(contentView.mDrawList);
+        glassCaptureSourceCanvas.setRootView(contentView);
+        glassCaptureSourceCanvas.setCoveredOverscan(blurredViewTopOffset);
+        // NagramX: the system stretches the list as one picture, which a reduced capture samples unevenly. The engine hears of a
+        // fling's stretch a frame late, so the list is asked too; only with flags that make the engine record the panels again.
+        if ((flags & (GlassEngine.FLAG_INVALIDATED_POSITIONS | GlassEngine.FLAG_INVALIDATED_SCROLL | GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES)) != 0) {
+            glassCaptureSourceCanvas.setAllowDownsample(!glassEngine.hasScrollEdges() && !chatListView.hasActiveEdgeEffects());
+        }
+        // NagramX: only the vertical grid follows the scroll; one shifted sideways by the search pages would not start at the edge.
+        glassCaptureSourceCanvas.setOffset(0, glassEngine.getScrollOffsetY());
+        glassCaptureSourceCanvas.invalidate();
     }
 
     private final Rect clipBoundsTmp = new Rect();
