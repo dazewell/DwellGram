@@ -7967,6 +7967,7 @@ public class ChatActivity extends BaseFragment implements
             }
         });
         glassEngine.addScrolledView(chatListView);
+        chatListView.addEdgeEffectListener(this::invalidateClipRectForBackgroundAndChatList); // NagramX: the capture of a stretched list drops the clip, see drawListImpl.
 
         contentView.addView(chatListView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
@@ -20600,11 +20601,35 @@ public class ChatActivity extends BaseFragment implements
         Paint backgroundPaint;
         int backgroundColor;
 
+        private final RectF pastListRect = new RectF();
+
         private void drawListImpl(Canvas blurCanvas, RectF position) {
+            // NagramX: a stretched list is captured as one picture, without its rows' parts past its bounds and, under its clip
+            // bounds, past the screen. The blur pulled that emptiness in: the top line of the header blinked at the bounce.
+            if (chatListView.hasActiveEdgeEffects() && chatListView.getOverScrollMode() != View.OVER_SCROLL_NEVER) {
+                chatListView.setClipBounds(null);
+                drawRowsPastList(blurCanvas, position, position.top, 0);
+                drawRowsPastList(blurCanvas, position, chatListView.getHeight(), position.bottom);
+            }
+            drawListImpl(blurCanvas, position, false);
+        }
+
+        private void drawRowsPastList(Canvas blurCanvas, RectF position, float top, float bottom) {
+            if (top >= bottom) {
+                return;
+            }
+            pastListRect.set(position.left, top, position.right, bottom);
+            blurCanvas.save();
+            blurCanvas.clipRect(pastListRect);
+            drawListImpl(blurCanvas, pastListRect, true);
+            blurCanvas.restore();
+        }
+
+        private void drawListImpl(Canvas blurCanvas, RectF position, boolean rowsOnly) {
             final long drawingTime = SystemClock.uptimeMillis();
 
             // with OVER_SCROLL_NEVER capture() only queues cells in drawReactionsAfter etc. and they get drawn again in the next frame
-            if (chatListView.hasActiveEdgeEffects() && chatListView.getOverScrollMode() != View.OVER_SCROLL_NEVER) {
+            if (!rowsOnly && chatListView.hasActiveEdgeEffects() && chatListView.getOverScrollMode() != View.OVER_SCROLL_NEVER) {
                 chatListView.capture(blurCanvas, position);
             } else {
                 chatListView.drawChatBackgroundElements(blurCanvas, position);

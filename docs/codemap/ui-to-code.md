@@ -41,7 +41,7 @@ showed fill alpha 191 with an eligible, attached GlassSourceRenderNode, and the
 
 Every frosted or glass panel in a chat (header, composer, strips, buttons) draws
 one of two sources over one shared capture, refreshed in
-`invalidateBlurCaptures` (`ChatActivity.java:55098`). The fork swapped the capture
+`invalidateBlurCaptures` (`ChatActivity.java:55123`). The fork swapped the capture
 class there (`ChatActivity.java:3014`): upstream's
 `DownscaleScrollableNoiseSuppressor` shrinks the list 4-8 times on a grid fixed
 to the screen, so the last slow pixels of a fling change which texels a bright
@@ -51,7 +51,13 @@ grid with the scroll (`GlassCaptureSourceCanvas.java:192`).
 An overscroll is a second cause. The system stretches the list as one picture
 with plain linear sampling, so shrinking it aliases, and the look jumps when the
 stretch ends and rows are drawn one by one again. Capturing in full size while
-an edge is stretched avoids both (`ChatActivity.java:55116`).
+an edge is stretched avoids both (`ChatActivity.java:55141`).
+
+The stretched picture also ends at the list's bounds, and at the screen's top
+while the list has clip bounds. Rows drawn one by one go on past both, so a long
+bubble under the header blinked dark along the status bar at each bounce.
+`drawListImpl` drops the clip and adds the rows' outer parts
+(`ChatActivity.java:20606`).
 
 The frosted node is cut to whole downsampled pixels inside the root. The chat
 has wallpaper under it, so the cut would show as a sharp strip at the edges;
@@ -64,7 +70,7 @@ had its own recovery in `GlassEngine`; here the canvas reports it through
 `setOnDisplayListLost` (`GlassCaptureSourceCanvas.java:114`), or the panels could
 come back without blurred messages after a covered chat returns.
 
-*(Established 2026-12-24 from the code, `#blur-consistency-fix`.)*
+*(Established 2026-12-24, `#blur-consistency-fix`; the steady header confirmed on device the same day, the bounce blink from the code.)*
 
 ## Interface Style writes the existing Liquid Glass flag and gates MD3 panels
 
