@@ -3303,6 +3303,16 @@ then. `ChatAvatarContainer` re-checks the time-zone pill's anchor after every ti
 
 *(Established 2026-11-24, `#timezones-fix`, PR #659. Code-read; the fix was confirmed visually on device.)*
 
+## A layout request from the header's time-zone pill shifts a long name
+
+`requestLayout()` on the pill measures the whole header and chat again, and a long faded name visibly shifted with it.
+The fork's own call did that every minute until it was removed. It was never needed: a child added without layout params
+is `MATCH_PARENT` in a `FrameLayout` (`ChatAvatarContainer.java:459`), so `TextView.checkForRelayout` swaps the text in
+place while its height stays the same. `ScheduledUnreadPill.apply` does need its call, because a count changes width.
+Why a layout moves the name was not traced, so another one may still do it.
+
+*(Established 2026-12-24, `#timezones-fix`, PR #791. Read in the Android 36 source; the fix was confirmed on device.)*
+
 ## In a private chat, a reaction moves an edited message's `edit_date` to the reaction time
 
 When anyone reacts to a DM message that was edited before, the server resends the message (`updateEditMessage`, live, in
