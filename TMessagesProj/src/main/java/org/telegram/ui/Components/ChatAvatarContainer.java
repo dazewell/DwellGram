@@ -432,7 +432,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         for (char c = '0'; c <= '9'; c++) {
             widestDigit = Math.max(widestDigit, pillPaint.measureText(String.valueOf(c)));
         }
-        tzClockPill.setMinWidth((int) Math.ceil(widestDigit * 4 + pillPaint.measureText(":")) + dp(7) * 2);
+        // NagramX: with equal limits a TextView swaps its text without asking for a layout, so a new minute can't disturb
+        // the title or the chat. The spare pixel keeps rounding from ever wrapping the last digit.
+        int pillWidth = (int) Math.ceil(widestDigit * 4 + pillPaint.measureText(":")) + 1 + dp(7) * 2;
+        tzClockPill.setMinWidth(pillWidth);
+        tzClockPill.setMaxWidth(pillWidth);
         tzClockPill.setVisibility(GONE);
         // Tapping the pill opens the hour-comparison sheet (local vs peer time zone).
         tzClockPill.setOnClickListener(v -> {
@@ -676,8 +680,6 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 if (!text.contentEquals(tzClockPill.getText())) {
                     tzClockPill.setTextAnimated(text);
                     tzClockPill.setContentDescription(getString(R.string.ChatTimeZone) + ", " + text);
-                    // Fixed pill width, but re-layout so the anchor tracks any title width change.
-                    tzClockPill.requestLayout();
                 }
                 int bg = getThemedColor(Theme.key_actionBarDefaultSubtitle);
                 // NagramX: this now runs every minute via the tick (not just on rare events),

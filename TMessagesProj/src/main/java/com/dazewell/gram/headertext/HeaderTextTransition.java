@@ -50,7 +50,7 @@ public final class HeaderTextTransition implements Drawable.Callback {
     /** False when nothing is playing and the line has to draw itself. */
     public boolean draw(Canvas canvas, SimpleTextView line) {
         // getTextStartX() is in the parent's coordinates
-        return isPlaying(line.getText()) && line.getSideDrawablesSize() == 0
+        return isPlaying(line.getText()) && fits(line)
                 && draw(canvas, line.getTextStartX() - (int) line.getX(), line.getPaddingTop(), line.getPaint().getColor());
     }
 

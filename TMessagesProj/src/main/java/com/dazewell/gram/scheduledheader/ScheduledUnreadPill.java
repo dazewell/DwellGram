@@ -39,6 +39,7 @@ public final class ScheduledUnreadPill {
         pill.setPadding(dp(6), dp(2), dp(6), dp(2));
         // The time-zone pill is pinned to the width of "00:00"; a count wants a circle that grows with its digits
         pill.setMinWidth(dp(18));
+        pill.setMaxWidth(Integer.MAX_VALUE);
         pill.setMinHeight(dp(18));
 
         int account = fragment.getCurrentAccount();
