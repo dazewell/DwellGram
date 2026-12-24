@@ -98,9 +98,9 @@ Clear Message Database now removes only the media this install has database rows
 
 Each chat's Notifications screen (open a chat → its name → Notifications) has a **Show on Watch** switch under Message Preview, on by default. Turn it off and that chat's message notifications stop reaching a paired Wear OS watch, while the phone notification is unaffected. It isn't available on secret chats — set it on a forum's main chat to cover every topic.
 
-### Chats with special settings <!-- #special-chats -->
+### Per-chat settings <!-- #special-chats -->
 
-N-Settings → *Chats with special settings* lists this account's chats that have a password, a hidden name or last message, disguised notifications, a notification profile or a time zone, with what is set under each name. Tap one to open it or change its settings. Chats that are only muted aren't listed. With an app passcode set, the page asks for it first.
+N-Settings → *Per-chat settings* lists this account's chats that have a password, a hidden name or last message, disguised notifications, a notification profile or a time zone, with what is set under each name. Tap one to open it, change its settings or open a person's online tracking. Chats that are only muted aren't listed. With an app passcode set, the page asks for it first.
 
 ### Notification profile per chat <!-- #notification-profiles --> <!-- #notif-profile-muted -->
 
@@ -138,9 +138,9 @@ Bots can send interactive HTML widgets inside messages, and their code runs on y
 
 Telegram can ask the app to report whether a SIM is present, its slot, carrier code and network type, to prepare SIM-bound accounts in countries such as India. DwellGram never sends these unless you turn on N-Settings → Experimental → Connection → **Send SIM-binding diagnostics** (off by default). When on, Telegram's server still decides whether reports are sent.
 
-### Online status history <!-- #status-track -->
+### Online tracking <!-- #status-track -->
 
-Track when someone is online: profile ⋮ → **Track online status**; once tracked, tap their last seen in a chat header for the history: it shows each day's time online and sessions (switch days with ‹ ›) and a 7-day chart. An eye on their avatar marks who you track. **Active tracking** checks contacts every minute, even in the background, always on in Ghost Mode. Tracking never sets you online.
+Track when someone is online: profile ⋮ → **Online tracking** opens their page, where you switch it on. It shows each day's time online, sessions and a 7-day chart. Once tracked, tapping their last seen in a chat opens it too. An eye on their avatar marks who you track. **Active tracking** checks contacts every minute, even in the background, always on in Ghost Mode. Tracking never sets you online.
 
 ## Composer and input
 
