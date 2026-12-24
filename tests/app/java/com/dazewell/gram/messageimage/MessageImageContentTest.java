@@ -1,6 +1,7 @@
 package com.dazewell.gram.messageimage;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -151,6 +152,25 @@ public class MessageImageContentTest extends AppTest {
     }
 
     @Test
+    public void aSelectedPartIsNotReplacedByATranslationFromNews() {
+        MessageObject post = incoming(0, 5, 24, "one two three"), message = incoming(0, 5, 24, "one two three");
+        String to = MessagesController.getInstance(0).getTranslateController().getDialogTranslateTo(message.getDialogId());
+        translate(post, "uno dos tres");
+        post.messageOwner.translatedToLanguage = to;
+        MessagesController.getInstance(0).getTranslateController().openedNewsTranslation(post, "xx", to);
+        options.part = new MessageImagePart(message, 4, 7);
+        assertEquals("two", String.valueOf(content(message).messages.get(0).messageText));
+    }
+
+    @Test
+    public void onlyTheMessagesOwnTextCanBeAPart() {
+        MessageObject message = incoming(0, 5, 25, "Alice is here");
+        assertTrue(MessageImagePart.showsOwnText(message));
+        translate(message, "Alice est ici");
+        assertFalse(MessageImagePart.showsOwnText(message));
+    }
+
+    @Test
     public void aMovedCaptionStaysTranslated() {
         MessageObject a = photo(22, "all of us"), b = photo(23, "");
         translate(a, "todos");
@@ -163,6 +183,8 @@ public class MessageImageContentTest extends AppTest {
         MessageObject a = photo(2, "one two three"), b = photo(3, "");
         options.part = new MessageImagePart(a, 4, 7);
         options.unchecked.add(a);
-        assertEquals("two", content(a, b).messages.get(0).messageOwner.message);
+        MessageObject bound = content(a, b).messages.get(0);
+        assertEquals("two", bound.messageOwner.message);
+        assertEquals("two", String.valueOf(bound.caption));
     }
 }

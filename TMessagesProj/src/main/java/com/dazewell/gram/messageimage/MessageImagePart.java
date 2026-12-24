@@ -26,12 +26,22 @@ final class MessageImagePart {
         }
         MessageObject.GroupedMessages album = chat.getValidGroupedMessage(touched);
         MessageObject message = album != null && !album.isDocuments ? album.captionMessage : touched;
-        // What's on screen can be something else than the message's own text (a translation, a transcript, a summary),
-        // and then the selection's offsets mean nothing here.
-        if (message == null || message.messageOwner.message == null || !message.messageOwner.message.startsWith(text.toString(), start)) {
+        if (message == null || message.messageOwner.message == null || !showsOwnText(message) || !message.messageOwner.message.startsWith(text.toString(), start)) {
             return null;
         }
         int[] range = MessageImageText.trim(message.messageOwner.message, start, start + text.length());
         return range == null ? null : new MessageImagePart(message, range[0], range[1]);
+    }
+
+    /**
+     * What's on screen can be something else than the message's own text (a translation, a transcript, a summary), and
+     * then the selection's offsets mean nothing here. A translation shown below the original leaves them right.
+     */
+    static boolean showsOwnText(MessageObject message) {
+        if (message.isVoiceTranscriptionOpen()) {
+            return false;
+        }
+        CharSequence shown = message.caption != null ? message.caption : message.messageText;
+        return !message.isTranslated() && !message.summarized || String.valueOf(shown).startsWith(message.messageOwner.message);
     }
 }

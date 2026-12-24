@@ -114,15 +114,6 @@ final class MessageImageOptions {
             copy.entities = clip(copy.entities, range);
             copy.message = copy.message.substring(range[0], range[1]);
         }
-        if (captionFrom != null || range != null) {
-            // The constructor would put the whole translation or summary back over this text.
-            copy.translatedText = null;
-            copy.translatedMessage = null;
-            copy.translated = false;
-            copy.summarizedOpen = false;
-            copy.summaryText = null;
-            copy.translatedSummaryText = null;
-        }
         // A link preview describes the whole message, so a selected part goes without it.
         if (textOnly || range != null && owner.media instanceof TLRPC.TL_messageMediaWebPage) {
             copy.media = new TLRPC.TL_messageMediaEmpty();
@@ -139,6 +130,17 @@ final class MessageImageOptions {
         copy.replies = null; // a group thread's reply count by the time (MessageObject.hasReplies); the private-chat one is below
         // checkMediaExists false: the original already knows, and the check is disk work on the main thread.
         MessageObject result = new MessageObject(original.currentAccount, copy, null, null, null, null, null, true, false, 0, false, false, original.isSaved, original.searchType);
+        if (captionFrom != null || range != null) {
+            // The constructor puts the whole translation or summary over this text, and can fetch a translation the
+            // message didn't carry (TranslateController.applyNewsTranslation), so they go only now.
+            copy.translatedText = null;
+            copy.translatedMessage = null;
+            copy.translated = false;
+            copy.summarizedOpen = false;
+            copy.summaryText = null;
+            copy.translatedSummaryText = null;
+            result.updateTranslation(true);
+        }
         result.copyStableParams(original); // spoilers as revealed in the chat; also puts replyStory back
         if (dropReply) {
             copy.replyStory = null;

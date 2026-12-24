@@ -4275,7 +4275,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         protected boolean canShareImage() { // NagramX: #message-image, a picture of just the selected text
-            return chatActivity != null && selectedView != null && !isDescription && !isFactCheck && !isRich && !naxSelectedHeld()
+            return NaConfig.INSTANCE.getShowShareAsImage().Bool() && chatActivity != null && selectedView != null && !isDescription && !isFactCheck && !isRich && !naxSelectedHeld()
                 && com.dazewell.gram.messageimage.MessageImagePreview.canShowPart(chatActivity, selectedView.getMessageObject(), selectionStart, getSelectedText());
         }
 

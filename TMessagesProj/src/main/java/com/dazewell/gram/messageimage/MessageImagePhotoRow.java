@@ -66,6 +66,7 @@ class MessageImagePhotoRow extends HorizontalScrollView {
         Thumb(Context context, MessageObject photo, Utilities.CallbackReturn<MessageObject, Boolean> toggle, Theme.ResourcesProvider resources) {
             super(context);
             BackupImageView image = new BackupImageView(context);
+            image.getImageReceiver().setCurrentAccount(photo.currentAccount);
             image.setRoundRadius(dp(8));
             // Under a spoiler the chat hides the photo, so this shows it just as blurred.
             boolean hidden = photo.hasMediaSpoilers() && !photo.isMediaSpoilersRevealed;
