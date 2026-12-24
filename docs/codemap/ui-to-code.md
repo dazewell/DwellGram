@@ -39,7 +39,9 @@ showed fill alpha 191 with an eligible, attached GlassSourceRenderNode, and the
 
 ## The chat's panels sample `GlassCaptureSourceCanvas`, not upstream's noise suppressor
 
-Every frosted or glass panel in a chat (header, composer, strips, buttons) draws
+On Android 12 and later with chat blur on (otherwise the panels draw the
+wallpaper source and nothing is captured), every frosted or glass panel in a
+chat (header, composer, strips, buttons) draws
 one of two sources over one shared capture, refreshed in
 `invalidateBlurCaptures` (`ChatActivity.java:55123`). The fork swapped the capture
 class there (`ChatActivity.java:3014`): upstream's
@@ -61,7 +63,8 @@ bubble under the header blinked dark along the status bar at each bounce.
 
 The frosted node is cut to whole downsampled pixels inside the root. The chat
 has wallpaper under it, so the cut would show as a sharp strip at the edges;
-`setCoveredOverscan` moves it off screen
+`setCoveredOverscan` moves the top and bottom cuts off screen and widens the
+node over the rest at the right edge
 (`GlassCaptureSourceCanvas.java:132`), which needs the list to go at least one
 downsampled pixel past the screen (`ChatActivity.java:3016`).
 
