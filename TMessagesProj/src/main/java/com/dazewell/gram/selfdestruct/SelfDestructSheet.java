@@ -64,11 +64,15 @@ public final class SelfDestructSheet {
     private final boolean canReplace;
     private final boolean media;
 
-    private boolean onReaction = true;
-    private boolean onReply = true;
+    private boolean onReaction;
+    private boolean onReply;
     /** epoch millis, 0 for no timeout */
     private long deadlineMs;
     private boolean untilMode;
+    /** {@link #deadlineMs} of a message that was armed already, 0 for none */
+    private long armedDeadlineMs;
+    /** the timeout as it was picked on the For tab, 0 if it wasn't; kept while the timeout is off, to pick it again */
+    private long durationMs;
     private int delay;
     private boolean replace;
     private String text;
@@ -95,7 +99,19 @@ public final class SelfDestructSheet {
             replace = armed.replace && canReplace;
             if (armed.replace) text = armed.text;
             if (armed.deadline > 0) deadlineMs = System.currentTimeMillis() + (armed.deadline - SelfDestructController.now(account)) * 1000L;
+            armedDeadlineMs = deadlineMs;
             untilMode = true;
+        } else {
+            SelfDestructSetup last = SelfDestructStore.lastSetup(account);
+            onReaction = last.onReaction;
+            onReply = last.onReply;
+            delay = last.delay;
+            durationMs = last.durationMs;
+            untilMode = durationMs <= 0;
+            deadlineMs = last.deadlineMs(System.currentTimeMillis());
+            replace = last.replace && canReplace;
+            // no caption is fine under a photo, but a message can't be left without any text
+            if (last.text != null && (media || !last.text.isEmpty())) text = last.text;
         }
     }
 
@@ -283,7 +299,7 @@ public final class SelfDestructSheet {
 
             @Override
             public long lastDurationMs() {
-                return -1;
+                return durationMs > 0 ? durationMs : -1;
             }
 
             @Override
@@ -304,6 +320,7 @@ public final class SelfDestructSheet {
             @Override
             public boolean pick(boolean until, boolean preset, long millis) {
                 untilMode = until;
+                durationMs = until ? 0 : millis;
                 deadlineMs = until ? millis : System.currentTimeMillis() + millis;
                 refresh.run();
                 return true;
@@ -389,10 +406,27 @@ public final class SelfDestructSheet {
             }
         }
         if (SelfDestructController.arm(account, generation, entry)) {
+            remember();
             done(R.raw.fire_on, R.string.SelfDestructArmed);
         } else {
             sheet.dismiss();
         }
+    }
+
+    /** For the next message. A choice this message didn't offer stays as it was. */
+    private void remember() {
+        SelfDestructSetup last = SelfDestructStore.lastSetup(account);
+        last.onReaction = onReaction;
+        last.onReply = onReply;
+        if (onReaction || onReply) last.delay = delay;
+        // what an armed message has left of its time isn't what was picked for it
+        if (deadlineMs == 0 || deadlineMs != armedDeadlineMs) {
+            last.durationMs = deadlineMs > 0 && !untilMode ? durationMs : 0;
+            last.untilMs = deadlineMs > 0 && untilMode ? deadlineMs : 0;
+        }
+        if (canReplace) last.replace = replace;
+        if (replace) last.text = text;
+        SelfDestructStore.putLastSetup(account, generation, last);
     }
 
     private void done(int icon, int text) {

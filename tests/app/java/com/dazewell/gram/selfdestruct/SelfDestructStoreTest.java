@@ -73,4 +73,58 @@ public class SelfDestructStoreTest extends AppTest {
         entry.metReaction = 1990;
         assertEquals(2050, entry.dueAt());
     }
+
+    @Test
+    public void theLastSetupIsOfferedAgainOnItsAccountOnly() throws Exception {
+        SelfDestructSetup used = new SelfDestructSetup();
+        used.onReaction = false;
+        used.delay = 60;
+        used.durationMs = 3600_000;
+        used.replace = true;
+        used.text = "";
+        SelfDestructStore.putLastSetup(1, SelfDestructStore.generation(1), used);
+        restart();
+        // it shares a file with the armed messages, and is not one
+        assertFalse(SelfDestructStore.hasAny(1));
+        SelfDestructSetup read = SelfDestructStore.lastSetup(1);
+        assertFalse(read.onReaction);
+        assertTrue(read.onReply);
+        assertEquals(60, read.delay);
+        assertEquals(5000 + 3600_000, read.deadlineMs(5000));
+        assertTrue(read.replace);
+        assertEquals("", read.text);
+        assertTrue(SelfDestructStore.lastSetup(2).onReaction);
+        assertNull(SelfDestructStore.lastSetup(2).text);
+    }
+
+    @Test
+    public void aLogoutForgetsTheLastSetup() {
+        int generation = SelfDestructStore.generation(1);
+        SelfDestructSetup used = new SelfDestructSetup();
+        used.replace = true;
+        SelfDestructStore.putLastSetup(1, generation, used);
+        SelfDestructStore.clear(1);
+        assertFalse(SelfDestructStore.lastSetup(1).replace);
+        // from a sheet that was still open
+        SelfDestructStore.putLastSetup(1, generation, used);
+        assertFalse(SelfDestructStore.lastSetup(1).replace);
+    }
+
+    @Test
+    public void aDateIsOfferedOnlyUntilItPasses() {
+        SelfDestructSetup used = new SelfDestructSetup();
+        assertEquals(0, used.deadlineMs(5000));
+        used.untilMs = 9000;
+        assertEquals(9000, used.deadlineMs(5000));
+        assertEquals(0, used.deadlineMs(9000));
+    }
+
+    @Test
+    public void aLastSetupThatCanNotBeReadFallsBackToTheDefaults() {
+        SelfDestructSetup read = SelfDestructSetup.fromJson("not json");
+        assertTrue(read.onReaction && read.onReply);
+        read = SelfDestructSetup.fromJson("{\"delay\":999999,\"duration\":-5}");
+        assertTrue(read.delay < 999999);
+        assertEquals(0, read.durationMs);
+    }
 }
