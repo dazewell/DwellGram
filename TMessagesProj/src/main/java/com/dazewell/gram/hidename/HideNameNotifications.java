@@ -10,6 +10,7 @@ import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 
 import androidx.annotation.Nullable;
+import androidx.collection.LongSparseArray;
 import androidx.core.app.Person;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.drawable.IconCompat;
@@ -22,14 +23,17 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
 
+import java.util.ArrayList;
 import java.util.Collection;
 
 /**
@@ -61,20 +65,39 @@ public final class HideNameNotifications {
         int account = message.currentAccount;
         long dialogId = message.getDialogId();
         if (text == null || DialogObject.isEncryptedDialog(dialogId) || !HideNameController.isHidden(account, dialogId)) return text;
+        boolean isChat = DialogObject.isChatDialog(dialogId);
+        if (message.isStoryPush) return text; // made of shown names
         String label = HideNameController.label(account, dialogId);
         String[] real = realNames(account, dialogId);
         if (!message.isFcmMessage()) {
-            return message.messageOwner instanceof TLRPC.TL_messageService ? HideNameText.inServiceText(text, label, real) : text;
+            return hasRealName(message, text) ? HideNameText.inServiceText(text, label, real) : text;
         }
         // A pin in a group carries who pinned it where every other push has the chat's name.
-        boolean pinnedBy = DialogObject.isChatDialog(dialogId) && message.localUserName == null && !message.localChannel;
+        boolean pinnedBy = isChat && message.localUserName == null && !message.localChannel && message.getFromChatId() != dialogId;
+        if (pinnedBy && real[0] == null) {
+            // The push came before the chat was loaded, and says nowhere else which part is the title.
+            TLRPC.Chat chat = MessagesStorage.getInstance(account).getChatSync(-dialogId);
+            if (chat != null) real[0] = chat.title;
+        }
+        // With no message of its own the text is all Telegram's wording, and what it quotes may name the chat again.
+        boolean wording = TextUtils.equals(message.messageOwner.message, message.messageText);
         if (senderName != null) {
             if (!pinnedBy && senderName[0] != null && senderName[0].equals(message.localName)) senderName[0] = label;
             // The message alone, without the name in front of it.
-            if (withPreview && !TextUtils.equals(message.messageOwner.message, message.messageText)) return text;
+            if (withPreview && !wording && !pinnedBy) return text;
         }
-        String sender = pinnedBy ? message.localName : DialogObject.isChatDialog(dialogId) ? message.localUserName : null;
-        return HideNameText.inPush(text, sender, label, pinnedBy ? null : message.localName, real[0], real[1]);
+        // A reaction in a private chat doesn't name the person, any mention is in what it quotes.
+        if (!isChat && (message.isReactionPush || message.isStoryReactionPush) && TextUtils.equals(text, message.messageText)) return text;
+        String sender = pinnedBy ? message.localName : isChat ? message.localUserName : null;
+        return HideNameText.inPush(text, sender, label, isChat && (wording || pinnedBy), pinnedBy ? null : message.localName, real[0], real[1]);
+    }
+
+    /** Whether this text was not put together from the shown name: it is Telegram's ready one, or carries a title in the action. */
+    private static boolean hasRealName(MessageObject message, String text) {
+        if (!(message.messageOwner instanceof TLRPC.TL_messageService)) return false;
+        TLRPC.MessageAction action = message.messageOwner.action;
+        return TextUtils.equals(text, message.messageText) || action instanceof TLRPC.TL_messageActionChatEditTitle
+                || action instanceof TLRPC.TL_messageActionChannelMigrateFrom;
     }
 
     /** The full name and the first name; a group or channel has only the first of the two. */
@@ -162,11 +185,26 @@ public final class HideNameNotifications {
         return true;
     }
 
-    /** After a change: rewrites what is in the shade now, and the names Android settings and a long press show for these chats' own sounds. */
+    /** After a change: rewrites what is in the shade now. */
     static void refresh(int account, Collection<Long> dialogIds) {
+        ArrayList<Long> changed = new ArrayList<>(dialogIds);
+        Utilities.globalQueue.postRunnable(() -> renameChannels(account, changed));
+        NotificationsController.getInstance(account).showNotifications();
+    }
+
+    /** On every rebuild, for chats hidden before notifications followed the setting: their channels were made with the real name. */
+    public static void renameChannels(int account, LongSparseArray<ArrayList<MessageObject>> byDialog) {
+        ArrayList<Long> hidden = new ArrayList<>();
+        for (int i = 0; i < byDialog.size(); i++) {
+            if (HideNameController.isHidden(account, byDialog.keyAt(i))) hidden.add(byDialog.keyAt(i));
+        }
+        renameChannels(account, hidden);
+    }
+
+    /** A chat with its own sound has a channel named after it, which Android settings and a long press show. */
+    private static void renameChannels(int account, Collection<Long> dialogIds) {
         NotificationCoverController.renameChatChannels(account, dialogIds, dialogId ->
                 NotificationCoverController.isCovered(account, dialogId) || DialogObject.isEncryptedDialog(dialogId)
                         ? null : name(account, dialogId, realNames(account, dialogId)[0]));
-        NotificationsController.getInstance(account).showNotifications();
     }
 }

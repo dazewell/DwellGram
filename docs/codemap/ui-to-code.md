@@ -1286,12 +1286,13 @@ instead (`:706`).
 
 Notifications always use the shown name and photo, whatever the scope
 (`com/dazewell/gram/hidename/HideNameNotifications.java`). In `NotificationsController`
-the name is filled in at its sources: `getTitle` for chats (`org/telegram/messenger/NotificationsController.java:6868`)
+the name is filled in at its sources: `getTitle` for chats (`org/telegram/messenger/NotificationsController.java:6871`)
 and the sender in both message-text methods (`:1989`, `:2698`). A push and most service messages
 arrive with the real name already inside the text, so both methods return through
 `HideNameNotifications.text` (`:1919`, `:2622`). Android draws a conversation from its shortcut,
 so that gets a person of its own (`:3759`): the cached one is keyed by user id
-(`:5705`), and a group both are in leaves the real name and photo there.
+(`:5708`), and a group both are in leaves the real name and photo there. In a push
+the title's place varies: a group pin carries the pinner in `localName`.
 Calls are not covered, and disguised chats never reach this code.
 
 *(Established 2026-12-21, notifications 2026-12-25, `#hide-name`.)*

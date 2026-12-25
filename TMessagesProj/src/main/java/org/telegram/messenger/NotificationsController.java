@@ -4294,6 +4294,7 @@ public class NotificationsController extends BaseController implements Notificat
             java.util.HashSet<Long> naxCoveredSet = com.dazewell.gram.chatprivacy.NotificationCoverController.collectCovered(currentAccount, naxMessagesByDialogs);
             // NagramX: per-chat notification profiles, read once per rebuild so the summary and the children agree
             LongSparseArray<Integer> naxProfiles = com.dazewell.gram.notifprofiles.NotificationProfiles.collect(currentAccount, naxMessagesByDialogs);
+            com.dazewell.gram.hidename.HideNameNotifications.renameChannels(currentAccount, naxMessagesByDialogs); // NagramX: #hide-name
             if (!naxCoveredSet.isEmpty()) {
                 AndroidUtilities.runOnUIThread(() -> {
                     boolean popupChanged = false;
@@ -5664,7 +5665,9 @@ public class NotificationsController extends BaseController implements Notificat
                         personName = senderName[0];
                     }
 
-                    if (person == null || !TextUtils.equals(person.getName(), personName)) {
+                    // NagramX: #hide-name, the cache is keyed by user and name, which a group both are in may share: keep the stand-in photo out of it, and the real one out of here
+                    final boolean naxStandIn = naxPhoto != null && (DialogObject.isUserDialog(dialogId) || isChannel);
+                    if (naxStandIn || person == null || !TextUtils.equals(person.getName(), personName)) {
                         Person.Builder personBuilder = new Person.Builder().setName(personName);
                         if (preview[0] && !DialogObject.isEncryptedDialog(dialogId) && Build.VERSION.SDK_INT >= 28) {
                             File avatar = null;
@@ -5697,12 +5700,12 @@ public class NotificationsController extends BaseController implements Notificat
                                 }
                             }
                             loadRoundAvatar(dialogId, avatar, personBuilder);
-                            if (DialogObject.isUserDialog(dialogId) || isChannel) {
+                            if (naxStandIn) {
                                 com.dazewell.gram.hidename.HideNameNotifications.setPhoto(personBuilder, naxPhoto); // NagramX: #hide-name
                             }
                         }
                         person = personBuilder.build();
-                        personCache.put(uid, person);
+                        if (!naxStandIn) personCache.put(uid, person);
                     }
 
 
@@ -6202,9 +6205,9 @@ public class NotificationsController extends BaseController implements Notificat
             }
             // NagramX: #hide-name
             Bitmap naxPhoto = com.dazewell.gram.hidename.HideNameNotifications.photo(currentAccount, notification.dialogId);
-            if (naxPhoto != null) {
+            if (com.dazewell.gram.hidename.HideNameController.isHidden(currentAccount, notification.dialogId)) {
                 names.add(com.dazewell.gram.hidename.HideNameController.label(currentAccount, notification.dialogId));
-                avatars.add(naxPhoto);
+                if (naxPhoto != null) avatars.add(naxPhoto);
                 continue;
             }
             String username;

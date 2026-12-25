@@ -157,6 +157,55 @@ public class HideNameNotificationsTest extends AppTest {
         assertFalse(shade, shade.contains("Smith"));
     }
 
+    private static MessageObject pin(boolean inChannel, String text, String firstName) {
+        TLRPC.Message owner = incoming(0, ANN, 1, text).messageOwner;
+        owner.dialog_id = -CLUB;
+        owner.peer_id = new TLRPC.TL_peerChannel();
+        owner.peer_id.channel_id = CLUB;
+        if (inChannel) owner.from_id = owner.peer_id;
+        owner.action = new TLRPC.TL_messageActionPinMessage();
+        return new MessageObject(0, owner, text, firstName, null, false, false, !inChannel, false);
+    }
+
+    @Test
+    public void aPinnedMessagePushHidesTheTitle() throws Exception {
+        HideNameController.setHidden(0, -CLUB, true);
+        NotificationsController controller = NotificationsController.getInstance(0);
+        assertEquals("S. C. pinned a message", controller.getShortStringForMessage(
+                pin(true, "Secret club pinned a message", "Secret club"), new String[1], new boolean[1]));
+        assertEquals("Ann pinned a message in the group S. C.", controller.getShortStringForMessage(
+                pin(false, "Ann pinned a message in the group Secret club", "Ann"), new String[1], new boolean[1]));
+    }
+
+    @Test
+    public void aReactionKeepsWhatItQuotes() throws Exception {
+        HideNameController.setHidden(0, ANN, true);
+        TLRPC.Message owner = incoming(0, ANN, 1, "\u2764 to your \"Ann, dinner?\"").messageOwner;
+        owner.dialog_id = ANN;
+        MessageObject push = new MessageObject(0, owner, owner.message, "Ann Smith", null, false, false, false, false);
+        push.isReactionPush = true;
+        String[] sender = new String[1];
+        assertEquals(owner.message, NotificationsController.getInstance(0).getShortStringForMessage(push, sender, new boolean[1]));
+        assertEquals("A. S.", sender[0]);
+        MessagesController.getNotificationsSettings(0).edit().putBoolean("content_preview_" + ANN, false).commit();
+        String shade = shade(push);
+        assertFalse(shade, shade.contains("Ann"));
+    }
+
+    /** With "First name" a contact saved in one word has the same shown and real name, so only the photo tells them apart. */
+    @Test
+    public void theStandInPhotoStaysOutOfASharedGroup() throws Exception {
+        MessagesController.getInstance(0).getUser(ANN).last_name = null;
+        HideNameController.setHidden(0, ANN, true);
+        HideNameController.setMode(0, ANN, HideNameController.MODE_FIRST_NAME);
+        for (int groupFirst = 0; groupFirst < 2; groupFirst++) {
+            pushed().clear();
+            MessageObject inGroup = inClub(2, "hello"), inPrivate = incoming(0, ANN, 1, "hi");
+            String shade = groupFirst == 1 ? shade(inGroup, inPrivate) : shade(inPrivate, inGroup);
+            assertTrue(shade, shade.contains("Ann: hello") && shade.contains("Ann+photo: hi"));
+        }
+    }
+
     @Test
     public void onlyAHiddenChatHasAStandInPhoto() {
         HideNameController.setHidden(0, ANN, true);
