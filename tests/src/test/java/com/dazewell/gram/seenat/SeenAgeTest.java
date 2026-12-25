@@ -14,13 +14,13 @@ public class SeenAgeTest {
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
     private static final LocalDate DAY = LocalDate.of(2026, 6, 10);
 
-    private static String sameDay(long seconds) {
-        return SeenAge.format(seconds, DAY, DAY);
+    private static String sameDay(long minutes) {
+        return SeenAge.format(minutes, DAY, DAY);
     }
 
     private static String age(String seen, String now) {
         LocalDateTime from = LocalDateTime.parse(seen), to = LocalDateTime.parse(now);
-        return SeenAge.format(to.atZone(BERLIN).toEpochSecond() - from.atZone(BERLIN).toEpochSecond(),
+        return SeenAge.format((to.atZone(BERLIN).toEpochSecond() - from.atZone(BERLIN).toEpochSecond()) / 60,
                 from.toLocalDate(), to.toLocalDate());
     }
 
@@ -31,25 +31,43 @@ public class SeenAgeTest {
     }
 
     @Test
-    public void minutesAreCutNotRounded() {
+    public void theFirstHourIsInMinutes() {
         assertEquals("now", sameDay(0));
-        assertEquals("now", sameDay(59));
-        assertEquals("1m ago", sameDay(60));
-        assertEquals("59m ago", sameDay(59 * 60 + 59));
+        assertEquals("1m ago", sameDay(1));
+        assertEquals("59m ago", sameDay(59));
+    }
+
+    @Test
+    public void theAgeChangesWithTheClockMinute() {
+        String status = "seen at 14:05", seen = "2026-06-10T14:05:40";
+        assertEquals("seen now 14:05", insert(status, seen, "2026-06-10T14:05:59"));
+        assertEquals("seen 1m ago 14:05", insert(status, seen, "2026-06-10T14:06:00"));
+        assertEquals("seen 1m ago 14:05", insert(status, seen, "2026-06-10T14:06:59"));
+        assertEquals("seen 2m ago 14:05", insert(status, seen, "2026-06-10T14:07:00"));
+    }
+
+    @Test
+    public void theDeviceClockCountsUnlessItIsWrong() {
+        assertEquals(1000, SeenAge.now(1000, 1000));
+        assertEquals(1059, SeenAge.now(1000, 1059));
+        assertEquals(941, SeenAge.now(1000, 941));
+        assertEquals(1000, SeenAge.now(1000, 1060));
+        assertEquals(1000, SeenAge.now(1000, 940));
     }
 
     @Test
     public void hoursGoToTheNearestHalf() {
-        assertEquals("1h ago", sameDay(60 * 60));
-        assertEquals("1h ago", sameDay(74 * 60 + 59));
-        assertEquals("1½h ago", sameDay(75 * 60));
-        assertEquals("1½h ago", sameDay(104 * 60 + 59));
-        assertEquals("2h ago", sameDay(105 * 60));
+        assertEquals("1h ago", sameDay(60));
+        assertEquals("1h ago", sameDay(74));
+        assertEquals("1½h ago", sameDay(75));
+        assertEquals("1½h ago", sameDay(104));
+        assertEquals("2h ago", sameDay(105));
     }
 
     @Test
     public void aFutureMomentHasNoAge() {
-        assertNull(sameDay(-1));
+        assertEquals("now", sameDay(-1));
+        assertNull(sameDay(-2));
     }
 
     @Test

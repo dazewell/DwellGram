@@ -29,12 +29,11 @@ public final class SeenRelative {
         if (status == null || "LOC_ERR".equals(status) || !applies()) {
             return status;
         }
-        // Server-synced time, the clock formatUserStatus judges online/offline by, so a wrong device clock
-        // can't skew the age. Every account syncs to the same server time, so the selected one will do.
-        int now = org.telegram.tgnet.ConnectionsManager.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getCurrentTime();
+        // Every account syncs to the same server time, so the selected one will do.
+        int server = org.telegram.tgnet.ConnectionsManager.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getCurrentTime();
         ZoneId zone = ZoneId.systemDefault();
         // The device's date, because formatDateOnlineNax picks "yesterday" by it
         LocalDate today = LocalDate.now(zone);
-        return SeenAge.insert(status, unixSec, now, zone, today);
+        return SeenAge.insert(status, unixSec, SeenAge.now(server, System.currentTimeMillis() / 1000), zone, today);
     }
 }
