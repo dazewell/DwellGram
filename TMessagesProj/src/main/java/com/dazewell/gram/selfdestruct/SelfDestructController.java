@@ -105,9 +105,14 @@ public final class SelfDestructController {
                 entry.sinceReply = was.sinceReply;
                 entry.metReply = was.metReply;
             }
+            if (!was.signed.isEmpty()) {
+                entry.signed = was.signed;
+                entry.signedId = was.signedId;
+            }
             SelfDestructStore.remove(account, was);
         }
         SelfDestructStore.put(account, entry);
+        SelfDestructSigner.update(account, entry, false);
         // the delay may be longer than the one that was running
         if (entry.isMet()) stayAwake(entry.delay * 1000L + WAKE_LOCK_MS);
         polledAtMs[account] = 0;
@@ -117,6 +122,8 @@ public final class SelfDestructController {
 
     static void disarm(int account, SelfDestructEntry entry) {
         SelfDestructStore.remove(account, entry);
+        // unless its replacement is on the way, which an edit of the old text could undo
+        if (!entry.fired) SelfDestructSigner.update(account, entry, true);
         sync(account);
     }
 
@@ -301,7 +308,7 @@ public final class SelfDestructController {
     }
 
     /** {@code done} gets null when the server didn't answer. Not called at all once the chat is closed to the user. */
-    private static void getMessages(int account, long dialogId, boolean channel, ArrayList<Integer> ids, Utilities.Callback<ArrayList<TLRPC.Message>> done) {
+    static void getMessages(int account, long dialogId, boolean channel, ArrayList<Integer> ids, Utilities.Callback<ArrayList<TLRPC.Message>> done) {
         TLObject req;
         if (channel) {
             TLRPC.TL_channels_getMessages r = new TLRPC.TL_channels_getMessages();
@@ -458,7 +465,7 @@ public final class SelfDestructController {
         entry.retryAt = SystemClock.elapsedRealtime() + CONFIRM_AFTER_MS;
         SelfDestructStore.put(account, entry);
         // takes it off the screen at once and drops the server's refusal, hence the check that follows
-        MessagesController.getInstance(account).deleteMessages(ids, null, null, entry.dialogId, 0, true, 0);
+        MessagesController.getInstance(account).deleteMessages(ids, null, null, entry.dialogId, 0, entry.forAll, 0);
         sync(account);
     }
 
@@ -536,6 +543,7 @@ public final class SelfDestructController {
             if (connected(account)) entry.attempts++;
             if (entry.attempts >= MAX_ATTEMPTS) {
                 SelfDestructStore.remove(account, entry);
+                SelfDestructSigner.update(account, entry, true);
                 EventScheduleNotifier.notifySelfDestructFailed(account, entry.dialogId);
             } else {
                 entry.retryAt = SystemClock.elapsedRealtime() + (5000L << entry.attempts);
@@ -548,7 +556,7 @@ public final class SelfDestructController {
      * {@code run} gets false when the chat isn't known, and nothing may be sent then: without it a supergroup reads as
      * a basic group, and its message ids would hit other chats' messages.
      */
-    private static void withPeer(int account, SelfDestructEntry entry, Utilities.Callback<Boolean> run) {
+    static void withPeer(int account, SelfDestructEntry entry, Utilities.Callback<Boolean> run) {
         if (hasPeer(account, entry)) {
             run.run(true);
             return;
@@ -632,7 +640,8 @@ public final class SelfDestructController {
                 if (connected) fire(account, entry);
             } else if (entry.fired) {
                 hold = true;
-                if (connected && entry.busyUntil <= now && entry.retryAt <= now) execute(account, entry);
+                if (connected && entry.busyUntil <= now && entry.retryAt <= now
+                        && !(entry.replace && SelfDestructSigner.isEditing(account, entry))) execute(account, entry);
             } else if (entry.onInteraction()) {
                 hold = true;
                 ask = true;

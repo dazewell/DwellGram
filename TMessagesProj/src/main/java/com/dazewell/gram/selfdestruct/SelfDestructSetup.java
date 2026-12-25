@@ -18,18 +18,30 @@ final class SelfDestructSetup {
     /** one set as a date, in epoch millis, is only good until it passes; 0 for none */
     long untilMs;
     boolean replace;
+    boolean forAll = true;
     /** null until one was used; empty for a photo left without a caption */
     String text;
+    boolean sign;
+    /** null until one was used */
+    String signature;
 
-    /** Takes over what a message was just armed with. A choice that message didn't offer stays as it was. */
-    void take(SelfDestructEntry entry, long deadlineMs, boolean canReplace, boolean keepText) {
+    /**
+     * Takes over what a message was just armed with. A choice that message didn't offer stays as it was, and so do the
+     * texts if its chat is {@code locked}: they must not show up in another one.
+     */
+    void take(SelfDestructEntry entry, long deadlineMs, boolean canReplace, boolean canSign, boolean locked) {
         onReaction = entry.onReaction;
         onReply = entry.onReply;
         if (entry.onInteraction()) delay = entry.delay;
         durationMs = entry.durationMs;
         untilMs = durationMs > 0 ? 0 : deadlineMs;
         if (canReplace) replace = entry.replace;
-        if (entry.replace && !keepText) text = entry.text;
+        if (entry.replace && !locked) text = entry.text;
+        if (!entry.replace && !entry.channel) forAll = entry.forAll;
+        if (canSign && (entry.replace || entry.forAll)) {
+            sign = !entry.signature.isEmpty();
+            if (sign && !locked) signature = entry.signature;
+        }
     }
 
     String toJson() {
@@ -41,7 +53,10 @@ final class SelfDestructSetup {
             o.put("duration", durationMs);
             o.put("until", untilMs);
             o.put("replace", replace);
+            o.put("for_all", forAll);
             if (text != null) o.put("text", text);
+            o.put("sign", sign);
+            if (signature != null) o.put("signature", signature);
             return o.toString();
         } catch (Exception e) {
             FileLog.e(e);
@@ -61,7 +76,10 @@ final class SelfDestructSetup {
             setup.durationMs = Math.max(0, Math.min(o.optLong("duration"), MAX_DURATION_MS));
             setup.untilMs = Math.max(0, o.optLong("until"));
             setup.replace = o.optBoolean("replace");
+            setup.forAll = o.optBoolean("for_all", true);
             setup.text = o.has("text") ? o.optString("text") : null;
+            setup.sign = o.optBoolean("sign");
+            setup.signature = o.has("signature") ? o.optString("signature") : null;
         } catch (Exception e) {
             FileLog.e(e);
         }

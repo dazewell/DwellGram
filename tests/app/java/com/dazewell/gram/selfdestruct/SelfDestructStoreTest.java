@@ -108,13 +108,13 @@ public class SelfDestructStoreTest extends AppTest {
         first.durationMs = 3600_000;
         first.replace = true;
         first.text = "gone";
-        last.take(first, 9000, true, false);
+        last.take(first, 9000, true, true, false);
         assertEquals(3600_000, last.durationMs);
         assertEquals(0, last.untilMs);
         // an album until a date, which can only be deleted and has no delay
         SelfDestructEntry album = entry(700, 12, 13);
         album.onReply = false;
-        last.take(album, 9000, false, false);
+        last.take(album, 9000, false, true, false);
         assertFalse(last.onReply);
         assertEquals(60, last.delay);
         assertEquals(0, last.durationMs);
@@ -122,14 +122,43 @@ public class SelfDestructStoreTest extends AppTest {
         assertTrue(last.replace);
         assertEquals("gone", last.text);
         // the first one is saved again
-        last.take(first, 9000, true, false);
+        last.take(first, 9000, true, true, false);
         assertTrue(last.onReply);
         assertEquals(3600_000, last.durationMs);
         assertEquals(0, last.untilMs);
         // armed in a locked chat
         first.text = "secret";
-        last.take(first, 9000, true, true);
+        last.take(first, 9000, true, true, true);
         assertEquals("gone", last.text);
+    }
+
+    @Test
+    public void whoItIsDeletedForAndTheSignatureAreOfferedAgain() {
+        SelfDestructSetup last = SelfDestructSetup.fromJson(null);
+        assertTrue(last.forAll);
+        assertFalse(last.sign);
+        SelfDestructEntry signed = entry(700, 11);
+        signed.signature = "!";
+        last.take(signed, 0, true, true, false);
+        assertTrue(last.sign);
+        assertEquals("!", last.signature);
+        // deleted only for the user, where no signature is offered
+        SelfDestructEntry own = entry(700, 12);
+        own.forAll = false;
+        last.take(own, 0, true, true, false);
+        last = SelfDestructSetup.fromJson(last.toJson());
+        assertFalse(last.forAll);
+        assertTrue(last.sign);
+        // a supergroup has no say in it
+        SelfDestructEntry group = entry(-700, 13);
+        group.channel = true;
+        last.take(group, 0, true, true, false);
+        assertFalse(last.forAll);
+        assertFalse(last.sign);
+        assertEquals("!", last.signature);
+        // armed by a version that didn't know either
+        assertTrue(SelfDestructEntry.fromJson(entry(700, 14).toJson().replace("\"for_all\":true,", "")).forAll);
+        assertFalse(SelfDestructEntry.fromJson(own.toJson()).forAll);
     }
 
     @Test

@@ -34,11 +34,19 @@ final class SelfDestructEntry {
     /** others' reactions by message id when armed, as the server had them; none until it was asked */
     final Map<Integer, Integer> baselines = new ConcurrentHashMap<>();
 
-    /** false: delete for everyone */
+    /** false: delete */
     boolean replace;
+    /** false: delete only for the user. A supergroup knows no such thing, and what can't be replaced goes for everyone */
+    boolean forAll = true;
     String text = "";
     /** size of the image to put in place of the media, 0 for a text message */
     int width, height;
+
+    /** the line at the end of the message that tells others, empty for none */
+    String signature = "";
+    /** what {@link SelfDestructSigner} has put there, and in which message of an album */
+    String signed = "";
+    int signedId;
 
     /** a condition was met. Stored before anything is sent, so a killed app finishes the job on its next start */
     boolean fired;
@@ -101,9 +109,13 @@ final class SelfDestructEntry {
             for (Map.Entry<Integer, Integer> e : baselines.entrySet()) b.put(String.valueOf(e.getKey()), e.getValue().intValue());
             o.put("baselines", b);
             o.put("replace", replace);
+            o.put("for_all", forAll);
             o.put("text", text);
             o.put("w", width);
             o.put("h", height);
+            o.put("signature", signature);
+            o.put("signed", signed);
+            o.put("signed_id", signedId);
             o.put("fired", fired);
             o.put("delete_sent", deleteSent);
             return o.toString();
@@ -138,9 +150,13 @@ final class SelfDestructEntry {
                 if (b != null && b.has(String.valueOf(id))) e.baselines.put(id, b.getInt(String.valueOf(id)));
             }
             e.replace = o.optBoolean("replace");
+            e.forAll = o.optBoolean("for_all", true);
             e.text = o.optString("text", "");
             e.width = o.optInt("w");
             e.height = o.optInt("h");
+            e.signature = o.optString("signature", "");
+            e.signed = o.optString("signed", "");
+            e.signedId = o.optInt("signed_id");
             e.fired = o.optBoolean("fired");
             e.deleteSent = o.optBoolean("delete_sent");
             if (e.dialogId == 0 || e.ids.isEmpty() || !e.fired && !e.onInteraction() && e.dueAt() <= 0) return null;

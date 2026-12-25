@@ -51,6 +51,7 @@ import tw.nekomimi.nekogram.helpers.PopupHelper;
 public final class SelfDestructSheet {
 
     private static final int DEFAULT_SIDE = 800;
+    private static final String BOMB = "\uD83D\uDCA3";
 
     private final ChatActivity fragment;
     private final Context context;
@@ -64,6 +65,10 @@ public final class SelfDestructSheet {
     private final SelfDestructEntry armed;
     private final boolean canReplace;
     private final boolean media;
+    /** the message the signature goes into, or null when it can't be edited */
+    private final MessageObject signable;
+    /** a supergroup deletes for everyone, always */
+    private final boolean channel;
 
     private boolean onReaction;
     private boolean onReply;
@@ -74,6 +79,9 @@ public final class SelfDestructSheet {
     private long durationMs;
     private int delay;
     private boolean replace;
+    private boolean forAll = true;
+    private boolean sign;
+    private String signature = BOMB;
     private String text;
     /** the remembered text doesn't fit this message, and nothing was picked instead */
     private boolean textSubstituted;
@@ -92,6 +100,9 @@ public final class SelfDestructSheet {
         this.armed = SelfDestructController.find(message);
         this.canReplace = canReplace(message, group);
         this.media = isReplaceableMedia(message);
+        this.signable = signable(message, group);
+        long dialogId = message.getDialogId();
+        this.channel = dialogId < 0 && ChatObject.isChannel(MessagesController.getInstance(account).getChat(-dialogId));
         this.text = getString(R.string.SelfDestructPresetFire);
         if (armed != null) {
             onReaction = armed.onReaction;
@@ -99,6 +110,9 @@ public final class SelfDestructSheet {
             delay = armed.delay;
             replace = armed.replace && canReplace;
             if (armed.replace) text = armed.text;
+            forAll = armed.forAll;
+            sign = !armed.signature.isEmpty();
+            if (sign) signature = armed.signature;
             if (armed.deadline > 0) deadlineMs = System.currentTimeMillis() + (armed.deadline - SelfDestructController.now(account)) * 1000L;
             durationMs = armed.durationMs;
             untilMode = durationMs <= 0;
@@ -113,6 +127,9 @@ public final class SelfDestructSheet {
             // only a date was set, and it has passed
             if (!onReaction && !onReply && deadlineMs <= 0) onReaction = onReply = true;
             replace = last.replace && canReplace;
+            forAll = last.forAll || channel;
+            sign = last.sign;
+            if (!TextUtils.isEmpty(last.signature)) signature = last.signature;
             // no caption is fine under a photo, but a message can't be left without any text
             textSubstituted = !media && last.text != null && last.text.isEmpty();
             if (last.text != null && !textSubstituted) text = last.text;
@@ -153,6 +170,32 @@ public final class SelfDestructSheet {
         return media == null || media instanceof TLRPC.TL_messageMediaEmpty || media instanceof TLRPC.TL_messageMediaWebPage;
     }
 
+    /** Of an album the message with the caption, so that it stays the only one with a text. */
+    private static MessageObject signable(MessageObject message, MessageObject.GroupedMessages group) {
+        MessageObject target = message;
+        if (group != null && group.messages.size() > 1) {
+            target = group.messages.get(0);
+            for (int i = 0; i < group.messages.size(); i++) {
+                if (!TextUtils.isEmpty(group.messages.get(i).messageOwner.message)) {
+                    target = group.messages.get(i);
+                    break;
+                }
+            }
+        } else if (message.messageOwner.grouped_id != 0) {
+            return null;
+        }
+        if (target.messageOwner.rich_message != null) return null;
+        long dialogId = target.getDialogId();
+        if (!target.canEditMessage(dialogId < 0 ? MessagesController.getInstance(target.currentAccount).getChat(-dialogId) : null)) return null;
+        TLRPC.MessageMedia media = MessageObject.getMedia(target.messageOwner);
+        return isReplaceableMedia(target) || media == null || media instanceof TLRPC.TL_messageMediaEmpty || media instanceof TLRPC.TL_messageMediaWebPage ? target : null;
+    }
+
+    /** Whoever keeps the message would keep a line that says it goes away. */
+    private boolean offersSignature() {
+        return signable != null && (replace || forAll);
+    }
+
     /** {@code onChanged} lays out again the messages its test accepts. */
     public static void show(ChatActivity fragment, MessageObject message, MessageObject.GroupedMessages group, Utilities.Callback<Utilities.CallbackReturn<MessageObject, Boolean>> onChanged) {
         if (fragment == null || fragment.getParentActivity() == null || !canArm(message)) return;
@@ -189,9 +232,21 @@ public final class SelfDestructSheet {
         content.addView(actionCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         TextSettingsCell textCell = newRow();
         CollapsibleFrame textFrame = addFolded(content, textCell);
+        TextCheckCell bothCell = newSwitch();
+        bothCell.setTextAndCheck(getString(message.getDialogId() > 0 ? R.string.SelfDestructForBoth : R.string.SelfDestructDelete), forAll, false);
+        CollapsibleFrame bothFrame = addFolded(content, bothCell);
         CollapsibleFrame limitFrame = addFolded(content, newInfo(R.string.SelfDestructReplaceLimit));
         limitFrame.setTag(RecyclerListView.TAG_NOT_SECTION);
         if (!canReplace) addInfo(content, R.string.SelfDestructDeleteOnly);
+        HeaderCell signHeader = new HeaderCell(context, rp);
+        signHeader.setText(getString(R.string.SelfDestructUntilThen));
+        CollapsibleFrame signHeaderFrame = addFolded(content, signHeader);
+        signHeaderFrame.setTag(RecyclerListView.TAG_NOT_SECTION);
+        TextCheckCell signCell = newSwitch();
+        signCell.setTextAndValueAndCheck(getString(R.string.SelfDestructSign), getString(R.string.SelfDestructSignInfo), sign, true, true);
+        CollapsibleFrame signFrame = addFolded(content, signCell);
+        TextSettingsCell signatureCell = newRow();
+        CollapsibleFrame signatureFrame = addFolded(content, signatureCell);
         addInfo(content, R.string.SelfDestructInfo);
 
         Runnable refresh = () -> {
@@ -203,11 +258,19 @@ public final class SelfDestructSheet {
             deadlineFrame.setExpanded(deadlineMs > 0, true);
             // a time is exact
             delayFrame.setExpanded(onReaction || onReply, true);
-            actionCell.setTextAndValue(getString(R.string.SelfDestructAction), getString(replace ? R.string.SelfDestructReplace : R.string.SelfDestructDelete), replace);
+            actionCell.setTextAndValue(getString(R.string.SelfDestructAction), getString(replace ? R.string.SelfDestructReplace : deleteTitle()), replace || !channel);
             textCell.setTextAndValue(getString(media ? R.string.SelfDestructCaption : R.string.SelfDestructText),
                     TextUtils.isEmpty(text) ? getString(R.string.SelfDestructNoCaption) : text, false);
             textFrame.setExpanded(replace, true);
             limitFrame.setExpanded(replace, true);
+            bothCell.setChecked(forAll);
+            bothFrame.setExpanded(!replace && !channel, true);
+            boolean offersSignature = offersSignature();
+            signHeaderFrame.setExpanded(offersSignature, true);
+            signCell.setChecked(sign);
+            signFrame.setExpanded(offersSignature, true);
+            signatureCell.setTextAndValue(getString(R.string.SelfDestructSignature), signature, false);
+            signatureFrame.setExpanded(offersSignature && sign, true);
         };
 
         reactionCell.setOnClickListener(v -> {
@@ -234,6 +297,19 @@ public final class SelfDestructSheet {
         actionCell.setOnClickListener(v -> pickAction(refresh));
         textCell.setOnClickListener(v -> {
             if (replace) pickText(refresh);
+        });
+        bothCell.setOnClickListener(v -> {
+            if (replace) return;
+            forAll = !forAll;
+            refresh.run();
+        });
+        signCell.setOnClickListener(v -> {
+            if (!offersSignature()) return;
+            sign = !sign;
+            refresh.run();
+        });
+        signatureCell.setOnClickListener(v -> {
+            if (sign && offersSignature()) pickSignature(refresh);
         });
         refresh.run();
 
@@ -335,12 +411,38 @@ public final class SelfDestructSheet {
     private void pickAction(Runnable refresh) {
         ArrayList<String> titles = new ArrayList<>();
         ArrayList<String> infos = new ArrayList<>();
-        titles.add(getString(R.string.SelfDestructDelete));
+        titles.add(getString(deleteTitle()));
         infos.add(getString(R.string.SelfDestructDeleteInfo));
         titles.add(getString(R.string.SelfDestructReplace));
         infos.add(getString(media ? R.string.SelfDestructReplaceMediaInfo : R.string.SelfDestructReplaceTextInfo));
         LockedChatDialogs.track(PopupHelper.show(getString(R.string.SelfDestructThen), titles, infos, replace ? 1 : 0, context, which -> {
             replace = which == 1;
+            refresh.run();
+        }, rp));
+    }
+
+    private int deleteTitle() {
+        return channel ? R.string.SelfDestructDelete : R.string.Delete;
+    }
+
+    private void pickSignature(Runnable refresh) {
+        ArrayList<String> options = new ArrayList<>();
+        options.add(BOMB);
+        options.add(getString(R.string.SelfDestructSignaturePreset));
+        final int custom = options.size();
+        options.add(getString(R.string.SelfDestructCustom));
+        int checked = options.subList(0, custom).indexOf(signature);
+        String title = getString(R.string.SelfDestructSignature);
+        LockedChatDialogs.track(PopupHelper.show(options, title, checked < 0 ? custom : checked, context, which -> {
+            if (which == custom) {
+                HideLastMessageDialog.showTextEditor(fragment, title, title, checked < 0 ? signature : "", value -> {
+                    if (value.trim().isEmpty()) return;
+                    signature = value.trim();
+                    refresh.run();
+                });
+                return;
+            }
+            signature = options.get(which);
             refresh.run();
         }, rp));
     }
@@ -392,7 +494,7 @@ public final class SelfDestructSheet {
         }
         SelfDestructEntry entry = new SelfDestructEntry();
         entry.dialogId = message.getDialogId();
-        entry.channel = entry.dialogId < 0 && ChatObject.isChannel(MessagesController.getInstance(account).getChat(-entry.dialogId));
+        entry.channel = channel;
         if (group != null && group.messages.size() > 1) {
             for (int i = 0; i < group.messages.size(); i++) entry.ids.add(group.messages.get(i).getId());
         } else {
@@ -404,6 +506,15 @@ public final class SelfDestructSheet {
         entry.deadline = deadlineMs > 0 ? SelfDestructController.now(account) + (int) (left / 1000) : 0;
         entry.durationMs = deadlineMs > 0 && !untilMode ? durationMs : 0;
         entry.replace = replace;
+        entry.forAll = replace || forAll || channel;
+        if (signable != null) {
+            entry.signature = sign && offersSignature() ? signature : "";
+            entry.signedId = signable.getId();
+        } else if (armed != null) {
+            // too late to change
+            entry.signature = armed.signature;
+            entry.signedId = armed.signedId;
+        }
         if (replace) {
             entry.text = text;
             if (media) {
@@ -414,8 +525,9 @@ public final class SelfDestructSheet {
         }
         if (SelfDestructController.arm(account, generation, entry)) {
             SelfDestructSetup last = SelfDestructStore.lastSetup(account);
-            // what was written in a locked chat must not show up in another one
-            last.take(entry, deadlineMs, canReplace, textSubstituted || ChatLockController.isFlagged(account, entry.dialogId));
+            String lastText = last.text;
+            last.take(entry, deadlineMs, canReplace, signable != null, ChatLockController.isFlagged(account, entry.dialogId));
+            if (textSubstituted) last.text = lastText;
             SelfDestructStore.putLastSetup(account, generation, last);
             done(R.raw.fire_on, R.string.SelfDestructArmed);
         } else {
@@ -444,9 +556,14 @@ public final class SelfDestructSheet {
         content.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
     }
 
-    private TextCheckCell addSwitch(LinearLayout content) {
+    private TextCheckCell newSwitch() {
         TextCheckCell cell = new TextCheckCell(context, 21, true, rp);
         cell.setBackground(Theme.getSelectorDrawable(false, rp));
+        return cell;
+    }
+
+    private TextCheckCell addSwitch(LinearLayout content) {
+        TextCheckCell cell = newSwitch();
         content.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         return cell;
     }
