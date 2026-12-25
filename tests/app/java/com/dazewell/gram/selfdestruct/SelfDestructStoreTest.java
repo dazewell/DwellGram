@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import com.dazewell.gram.AppTest;
 
 import org.junit.Test;
+import org.telegram.messenger.ApplicationLoader;
 
 import java.util.List;
 
@@ -107,13 +108,13 @@ public class SelfDestructStoreTest extends AppTest {
         first.durationMs = 3600_000;
         first.replace = true;
         first.text = "gone";
-        last.take(first, 9000, true);
+        last.take(first, 9000, true, false);
         assertEquals(3600_000, last.durationMs);
         assertEquals(0, last.untilMs);
         // an album until a date, which can only be deleted and has no delay
         SelfDestructEntry album = entry(700, 12, 13);
         album.onReply = false;
-        last.take(album, 9000, false);
+        last.take(album, 9000, false, false);
         assertFalse(last.onReply);
         assertEquals(60, last.delay);
         assertEquals(0, last.durationMs);
@@ -121,10 +122,14 @@ public class SelfDestructStoreTest extends AppTest {
         assertTrue(last.replace);
         assertEquals("gone", last.text);
         // the first one is saved again
-        last.take(first, 9000, true);
+        last.take(first, 9000, true, false);
         assertTrue(last.onReply);
         assertEquals(3600_000, last.durationMs);
         assertEquals(0, last.untilMs);
+        // armed in a locked chat
+        first.text = "secret";
+        last.take(first, 9000, true, true);
+        assertEquals("gone", last.text);
     }
 
     @Test
@@ -151,6 +156,8 @@ public class SelfDestructStoreTest extends AppTest {
 
     @Test
     public void aLastSetupThatCanNotBeReadFallsBackToTheDefaults() {
+        ApplicationLoader.applicationContext.getSharedPreferences("selfdestruct_1", 0).edit().putInt("last_setup", 5).commit();
+        assertTrue(SelfDestructStore.lastSetup(1).onReaction);
         SelfDestructSetup read = SelfDestructSetup.fromJson("not json");
         assertTrue(read.onReaction && read.onReply);
         read = SelfDestructSetup.fromJson("{\"delay\":999999,\"duration\":-5}");

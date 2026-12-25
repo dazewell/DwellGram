@@ -91,7 +91,8 @@ final class SelfDestructStore {
     }
 
     static SelfDestructSetup lastSetup(int account) {
-        return SelfDestructSetup.fromJson(prefs(account).getString(LAST_SETUP, null));
+        Object json = prefs(account).getAll().get(LAST_SETUP);
+        return SelfDestructSetup.fromJson(json instanceof String ? (String) json : null);
     }
 
     static synchronized void putLastSetup(int account, int generation, SelfDestructSetup setup) {

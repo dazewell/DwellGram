@@ -13,6 +13,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.dazewell.gram.chatlock.ChatLockController;
 import com.dazewell.gram.chatlock.LockedChatDialogs;
 import com.dazewell.gram.hidelastmessage.HideLastMessageDialog;
 import com.dazewell.gram.privacyprofiles.PrivacyProfileDurationSheet;
@@ -74,6 +75,8 @@ public final class SelfDestructSheet {
     private int delay;
     private boolean replace;
     private String text;
+    /** the remembered text doesn't fit this message, and nothing was picked instead */
+    private boolean textSubstituted;
 
     private BottomSheet sheet;
 
@@ -111,7 +114,8 @@ public final class SelfDestructSheet {
             if (!onReaction && !onReply && deadlineMs <= 0) onReaction = onReply = true;
             replace = last.replace && canReplace;
             // no caption is fine under a photo, but a message can't be left without any text
-            if (last.text != null && (media || !last.text.isEmpty())) text = last.text;
+            textSubstituted = !media && last.text != null && last.text.isEmpty();
+            if (last.text != null && !textSubstituted) text = last.text;
         }
     }
 
@@ -358,11 +362,13 @@ public final class SelfDestructSheet {
                     // a message can't be left without any text
                     if (trimmed.isEmpty() && !media) return;
                     text = trimmed;
+                    textSubstituted = false;
                     refresh.run();
                 });
                 return;
             }
             text = which < 3 ? options.get(which) : "";
+            textSubstituted = false;
             refresh.run();
         }, rp));
     }
@@ -408,7 +414,8 @@ public final class SelfDestructSheet {
         }
         if (SelfDestructController.arm(account, generation, entry)) {
             SelfDestructSetup last = SelfDestructStore.lastSetup(account);
-            last.take(entry, deadlineMs, canReplace);
+            // what was written in a locked chat must not show up in another one
+            last.take(entry, deadlineMs, canReplace, textSubstituted || ChatLockController.isFlagged(account, entry.dialogId));
             SelfDestructStore.putLastSetup(account, generation, last);
             done(R.raw.fire_on, R.string.SelfDestructArmed);
         } else {

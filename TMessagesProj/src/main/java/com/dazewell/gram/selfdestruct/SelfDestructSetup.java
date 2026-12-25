@@ -22,14 +22,14 @@ final class SelfDestructSetup {
     String text;
 
     /** Takes over what a message was just armed with. A choice that message didn't offer stays as it was. */
-    void take(SelfDestructEntry entry, long deadlineMs, boolean canReplace) {
+    void take(SelfDestructEntry entry, long deadlineMs, boolean canReplace, boolean keepText) {
         onReaction = entry.onReaction;
         onReply = entry.onReply;
         if (entry.onInteraction()) delay = entry.delay;
         durationMs = entry.durationMs;
         untilMs = durationMs > 0 ? 0 : deadlineMs;
         if (canReplace) replace = entry.replace;
-        if (entry.replace) text = entry.text;
+        if (entry.replace && !keepText) text = entry.text;
     }
 
     String toJson() {
