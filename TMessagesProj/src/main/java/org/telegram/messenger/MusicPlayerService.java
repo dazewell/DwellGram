@@ -424,6 +424,11 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                 }
             }
 
+            // NagramX: #hide-name, a voice message shows its sender in the player's notification
+            if (senderId == messageObject.getDialogId() && com.dazewell.gram.hidename.HideNameController.isHidden(messageObject.currentAccount, senderId)) {
+                contentTitle = com.dazewell.gram.hidename.HideNameController.label(messageObject.currentAccount, senderId);
+                fullAlbumArt = albumArt = com.dazewell.gram.hidename.HideNameNotifications.photo(messageObject.currentAccount, senderId);
+            }
             if (fullAlbumArt == null && albumArt != null) {
                 fullAlbumArt = albumArt;
             }

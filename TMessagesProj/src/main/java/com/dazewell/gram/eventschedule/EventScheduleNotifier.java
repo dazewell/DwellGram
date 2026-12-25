@@ -8,6 +8,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
 import com.dazewell.gram.chatprivacy.NotificationCoverController;
+import com.dazewell.gram.hidename.HideNameNotifications;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -102,10 +103,10 @@ public final class EventScheduleNotifier {
         MessagesController controller = MessagesController.getInstance(account);
         if (dialogId > 0) {
             TLRPC.User user = controller.getUser(dialogId);
-            if (user != null) return UserObject.getUserName(user);
+            if (user != null) return HideNameNotifications.name(account, dialogId, UserObject.getUserName(user));
         } else if (!DialogObject.isEncryptedDialog(dialogId)) {
             TLRPC.Chat chat = controller.getChat(-dialogId);
-            if (chat != null) return chat.title;
+            if (chat != null) return HideNameNotifications.name(account, dialogId, chat.title);
         }
         return LocaleController.getString(R.string.NagramX);
     }

@@ -1263,9 +1263,9 @@ placeholder, and shows the existing enabled bulletin (`ChatPrivacySheet.java:197
 ## Hide name and photo is applied at each place the header and list draw a name
 
 `HideNameController` stores scope, mode and custom name per dialog; a change is
-broadcast as a rename plus a photo change (`com/dazewell/gram/hidename/HideNameController.java:278`),
+broadcast as a rename plus a photo change (`com/dazewell/gram/hidename/HideNameController.java:315`),
 and again as exactly `UPDATE_MASK_CHAT`, the only mask the topic list's header
-listens for (`:281`; `org/telegram/ui/TopicsFragment.java:2835`).
+listens for (`:318`; `org/telegram/ui/TopicsFragment.java:2835`).
 
 Header: `ChatActivity.updateTitle` (`org/telegram/ui/ChatActivity.java:22988`),
 `ChatAvatarContainer.checkAndUpdateAvatar` (`org/telegram/ui/Components/ChatAvatarContainer.java:1819`),
@@ -1284,7 +1284,17 @@ can't tell them apart: a picker's folder tabs switch to the plain list's types
 (`org/telegram/ui/DialogsActivity.java:7114-7121`), so the cell asks the fragment
 instead (`:706`).
 
-*(Established 2026-12-21, `#hide-name`.)*
+Notifications always use the shown name and photo, whatever the scope
+(`com/dazewell/gram/hidename/HideNameNotifications.java`). In `NotificationsController`
+the name is filled in at its sources: `getTitle` for chats (`org/telegram/messenger/NotificationsController.java:6868`)
+and the sender in both message-text methods (`:1989`, `:2698`). A push and most service messages
+arrive with the real name already inside the text, so both methods return through
+`HideNameNotifications.text` (`:1919`, `:2622`). Android draws a conversation from its shortcut,
+so that gets a person of its own (`:3759`): the cached one is keyed by user id
+(`:5705`), and a group both are in leaves the real name and photo there.
+Calls are not covered, and disguised chats never reach this code.
+
+*(Established 2026-12-21, notifications 2026-12-25, `#hide-name`.)*
 
 ## Hide last message is a chat-list override, not a search-result override
 

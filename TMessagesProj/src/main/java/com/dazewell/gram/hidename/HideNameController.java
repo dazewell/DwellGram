@@ -23,8 +23,8 @@ import java.util.Map;
 
 /**
  * Local, per-dialog store for "hide name and photo": the chat's name is replaced by a label and its
- * photo by a plain stand-in, in the open chat's header, the chat list, or both. Never synced, and
- * never read by the notification code, which has its own cover (NotificationCoverController).
+ * photo by a plain stand-in, in the open chat's header, the chat list, or both, and always in its
+ * notifications (HideNameNotifications). Never synced.
  *
  * <p>Storage is a {@code hidename_<account>} SharedPreferences file mapping {@code dialogId} to
  * {@code scope,photo,everyday name|mode|custom name}. Presence of a key means hidden; a part that is missing or
@@ -279,6 +279,7 @@ public final class HideNameController {
             editor.apply();
         }
         notifyChanged(account);
+        HideNameNotifications.refresh(account, java.util.Collections.singleton(dialogId));
     }
 
     private static String serialize(Entry entry) {
@@ -305,6 +306,7 @@ public final class HideNameController {
             editor.apply();
         }
         notifyChanged(account);
+        HideNameNotifications.refresh(account, values.keySet());
     }
 
     private static void notifyChanged(int account) {
@@ -317,7 +319,7 @@ public final class HideNameController {
         center.postNotificationName(NotificationCenter.dialogsNeedReload);
     }
 
-    private static TLRPC.User user(int account, long dialogId) {
+    static TLRPC.User user(int account, long dialogId) {
         MessagesController controller = MessagesController.getInstance(account);
         if (DialogObject.isEncryptedDialog(dialogId)) {
             TLRPC.EncryptedChat encryptedChat = controller.getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));

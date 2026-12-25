@@ -117,6 +117,7 @@ public class LocationSharingService extends Service implements NotificationCente
                 }
                 str = LocaleController.getString(R.string.AttachLiveLocationIsSharingChat);
             }
+            param = com.dazewell.gram.hidename.HideNameNotifications.name(currentAccount, dialogId, param); // NagramX: #hide-name
         } else {
             param = LocaleController.formatPluralString("Chats", infos.size());
             str = LocaleController.getString(R.string.AttachLiveLocationIsSharingChats);

@@ -708,6 +708,11 @@ public final class NotificationCoverController {
     // The id format "<account>channel_<dialogId>_<random>" is private to NotificationsController.validateChannelId.
     // A rename keeps every other setting and does not change upstream's settings hash, so nothing is recreated.
     private static void renameChatChannels(int account, java.util.Collection<Long> dialogIds) {
+        renameChatChannels(account, dialogIds, did -> activePersonaLabel(account, did));
+    }
+
+    /** A dialog whose label is null or empty keeps its channels' names. Also used by #hide-name. */
+    public static void renameChatChannels(int account, java.util.Collection<Long> dialogIds, java.util.function.LongFunction<String> labels) {
         if (Build.VERSION.SDK_INT < 26 || dialogIds.isEmpty()) return;
         NotificationManager nm = systemManager();
         if (nm == null) return;
@@ -715,7 +720,8 @@ public final class NotificationCoverController {
             List<NotificationChannel> channels = nm.getNotificationChannels();
             for (Long did : dialogIds) {
                 String prefix = account + "channel_" + did + "_";
-                String label = activePersonaLabel(account, did);
+                String label = labels.apply(did);
+                if (TextUtils.isEmpty(label)) continue;
                 for (int i = 0; i < channels.size(); i++) {
                     NotificationChannel channel = channels.get(i);
                     if (channel.getId().startsWith(prefix) && !label.contentEquals(channel.getName())) {
