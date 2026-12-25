@@ -24,7 +24,7 @@ import java.util.List;
  */
 public final class FolderMenuPinning {
 
-    private static final int FADE_DP = 28;
+    private static final int FADE_DP = 14; // short, so the half-cut row stays readable
     // below this the folders get no useful room (a phone on its side), so the actions scroll with them
     private static final int MIN_FOLDERS_DP = 120;
 
