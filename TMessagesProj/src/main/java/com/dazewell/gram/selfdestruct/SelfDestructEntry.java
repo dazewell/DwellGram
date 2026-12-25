@@ -54,6 +54,7 @@ final class SelfDestructEntry {
     boolean deleteSent;
 
     // --- this process only ---
+    boolean signOffTried;
     /** elapsedRealtime until which a request is taken to be under way */
     long busyUntil;
     long retryAt;

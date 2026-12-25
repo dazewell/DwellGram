@@ -641,7 +641,8 @@ public final class SelfDestructController {
             } else if (entry.fired) {
                 hold = true;
                 if (connected && entry.busyUntil <= now && entry.retryAt <= now
-                        && !(entry.replace && SelfDestructSigner.isEditing(account, entry))) execute(account, entry);
+                        && !(entry.replace ? SelfDestructSigner.isEditing(account, entry)
+                        : !entry.forAll && !entry.deleteSent && SelfDestructSigner.isSigningOff(account, entry))) execute(account, entry);
             } else if (entry.onInteraction()) {
                 hold = true;
                 ask = true;

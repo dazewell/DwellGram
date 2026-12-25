@@ -19,8 +19,8 @@ import java.util.List;
 
 /**
  * Keeps the signature of an armed message as its entry wants it, by editing the message. One edit at a time per message:
- * a change made meanwhile is picked up when the running one is answered. Not repeated after a failure or a restart, as
- * the message self-destructs with or without it.
+ * a change made meanwhile is picked up when the running one is answered. Not repeated after a failure or a restart: the
+ * message self-destructs with or without its signature, and a disarmed one may keep it.
  *
  * <p>Main thread only.
  */
@@ -35,7 +35,8 @@ final class SelfDestructSigner {
         final String key;
         final int account;
         final int generation;
-        final long startedMs = SystemClock.elapsedRealtime();
+        /** when it started, then when its edit went out: what comes before that waits for the connection */
+        long sinceMs = SystemClock.elapsedRealtime();
         /** the message as it was set up last */
         SelfDestructEntry entry;
         /** disarmed */
@@ -54,10 +55,10 @@ final class SelfDestructSigner {
             return remove ? "" : entry.signature;
         }
 
-        /** A replaced message must not get its old text back, and one that is gone needs nothing. */
+        /** A replaced message must not get its old text back. One that others keep is signed off before it goes. */
         boolean outdated() {
             return JOBS.get(key) != this || SelfDestructStore.generation(account) != generation
-                    || !remove && (entry.fired || !SelfDestructStore.holds(account, entry));
+                    || !remove && (entry.fired && (entry.replace || entry.forAll) || !SelfDestructStore.holds(account, entry));
         }
     }
 
@@ -81,6 +82,7 @@ final class SelfDestructSigner {
             job.remove = remove;
             return;
         }
+        if (job != null) drop(job);
         if ((remove ? "" : entry.signature).equals(entry.signed)) return;
         job = new Job(key, account, entry);
         job.remove = remove;
@@ -93,13 +95,27 @@ final class SelfDestructSigner {
         Job job = JOBS.get(key(account, entry));
         if (job == null || job.request == 0) return false;
         if (!isStuck(job)) return true;
-        ConnectionsManager.getInstance(account).cancelRequest(job.request, true);
-        JOBS.remove(job.key);
+        drop(job);
         return false;
     }
 
+    /** Whether to wait before the message goes only for the user: the others would keep the signature. Tried once. */
+    static boolean isSigningOff(int account, SelfDestructEntry entry) {
+        if (!entry.signOffTried && !entry.signed.isEmpty()) {
+            entry.signOffTried = true;
+            update(account, entry, false);
+        }
+        Job job = JOBS.get(key(account, entry));
+        return job != null && !isStuck(job);
+    }
+
+    private static void drop(Job job) {
+        if (job.request != 0) ConnectionsManager.getInstance(job.account).cancelRequest(job.request, true);
+        JOBS.remove(job.key);
+    }
+
     private static boolean isStuck(Job job) {
-        return SystemClock.elapsedRealtime() - job.startedMs > STUCK_MS;
+        return SystemClock.elapsedRealtime() - job.sinceMs > STUCK_MS;
     }
 
     private static void step(Job job) {
@@ -138,6 +154,11 @@ final class SelfDestructSigner {
         final String text = SelfDestructSignature.apply(current, was, signature);
         TLRPC.MessageMedia media = MessageObject.getMedia(message);
         if (text.equals(current)) {
+            if (was.isEmpty()) {
+                // the user wrote the very same line, which is theirs to keep
+                end(job, false);
+                return;
+            }
             setSigned(job, signature);
             step(job);
             return;
@@ -168,6 +189,7 @@ final class SelfDestructSigner {
         }
         // before the answer: if the app is killed meanwhile, disarming still knows what to look for
         setSigned(job, signature);
+        job.sinceMs = SystemClock.elapsedRealtime();
         job.request = ConnectionsManager.getInstance(job.account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (SelfDestructStore.generation(job.account) != job.generation) {
                 end(job, false);
@@ -177,7 +199,8 @@ final class SelfDestructSigner {
             if (response instanceof TLRPC.Updates) {
                 Utilities.stageQueue.postRunnable(() -> MessagesController.getInstance(job.account).processUpdates((TLRPC.Updates) response, false));
             } else if (error == null || !"MESSAGE_NOT_MODIFIED".equals(error.text)) {
-                setSigned(job, was);
+                // after anything but a refusal it may have been changed all the same
+                if (error != null && error.code >= 400 && error.code < 500) setSigned(job, was);
                 end(job, error == null || !"MESSAGE_ID_INVALID".equals(error.text));
                 return;
             }
