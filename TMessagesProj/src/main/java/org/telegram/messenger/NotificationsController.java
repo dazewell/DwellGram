@@ -5291,6 +5291,7 @@ public class NotificationsController extends BaseController implements Notificat
                     } else {
                         name = storyPushMessages.get(0).localName;
                     }
+                    name = com.dazewell.gram.hidename.HideNameNotifications.name(currentAccount, dialogId, name); // NagramX: #hide-name, the conversation title before Android 9
                 } else {
                     name = LocaleController.formatPluralString("Stories", storyPushMessages.size());
                 }
