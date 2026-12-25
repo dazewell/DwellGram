@@ -291,7 +291,7 @@ Schedule a message with *Cancel on reply* on, and it is not sent if they answer 
 
 ### Self-destruct on interaction <!-- #self-destruct -->
 
-*Self-destruct*, in your own message's menu in private chats and groups, deletes it once someone reacts, replies directly, or a time runs out. It can also wait up to 5 minutes, replace the text or photo, delete only for you, or add a signature like 💣 that others see (off by default). It remembers your last setup. Tap an armed message's line to change it. Your phone must be connected.
+*Self-destruct*, in your own message's menu in private chats and groups, deletes it once someone reacts, replies directly, or time runs out. It can wait up to 5 minutes, replace the text or photo, delete only for you, or add a signature others see (off by default). Tap its line to change it. Chats nav ⋯ → *Self-Destruct Messages* lists armed ones to disarm or delete. Needs a connection.
 
 ### Upcoming scheduled message banner <!-- #scheduled-message-banner -->
 
