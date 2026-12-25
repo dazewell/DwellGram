@@ -615,7 +615,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
         if (filters == null || filters.size() <= 1) return false;
 
-        final ItemOptions o = ItemOptions.makeOptions(this, anchor);
+        final ItemOptions o = ItemOptions.makeOptions(this, anchor, false, true); // NagramX: FolderMenuPinning brings the scroll view
         for (int i = 0; i < filters.size(); i++) {
             final MessagesController.DialogFilter folder = filters.get(i);
             final ActionBarMenuSubItem folderItem = new ActionBarMenuSubItem(getParentActivity(), 2, false, false, getResourceProvider());
@@ -662,7 +662,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         addChatsMenuItems(o, anchor);
         o.setBlur(SharedConfig.chatBlurEnabled()); // NagramX: upstream left the folder menu unblurred; match the other tab menus
         o.translate(-dp(8), -dp(4));
-        o.setMaxHeight(Math.min(dp(560), Math.max(dp(320), AndroidUtilities.displaySize.y - dp(120))));
+        // NagramX: only the folders scroll; the cap alone cut the menu between two rows, hiding that there was more
+        com.dazewell.gram.chatsmenu.FolderMenuPinning.apply(o, Math.min(dp(560), Math.max(dp(320), AndroidUtilities.displaySize.y - dp(120))));
         final ShapeDrawable bg = naxTabScrimBackground(); // NagramX
         bg.getPaint().setShadowLayer(dp(6), 0, dp(1), Theme.multAlpha(0xFF000000, 0.15f));
         o.setScrimViewBackground(bg);

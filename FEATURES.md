@@ -126,6 +126,10 @@ In the profile picker (long-press the header bell, ⋮ Alerts, or the Notificati
 
 Swiping up at the end of a channel normally jumps to the next unread channel, and once the current folder runs out it moves on to other folders and the archive. N-Settings → Chat → Channels → *Swipe to Next Within Folder* keeps it in the folder you opened the channel from. Off by default.
 
+### Pinned actions in the folder menu <!-- #folder-menu-pin -->
+
+Long-press the *Chats* button to pick a folder or use an action such as *Saved Messages* or *Message Triggers*. The actions stay in place at the bottom, and only the folders above them scroll. When there are more folders than fit, the list ends halfway through a row and fades out.
+
 ### Count an album as one message <!-- #album-unread-count -->
 
 An unread album of photos, videos or files adds one to your unread numbers instead of one per item: in the chat list, topics, notifications, the app icon badge, home-screen widgets and memo screens. Turn it on in N-Settings → General → Chats → **Count Album as One Message** (off by default).
