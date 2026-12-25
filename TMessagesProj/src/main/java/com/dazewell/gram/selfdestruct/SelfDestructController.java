@@ -339,7 +339,7 @@ public final class SelfDestructController {
         }));
     }
 
-    /** The user was removed from the group, so nothing there can be watched or deleted any more, nor disarmed by hand. */
+    /** The user was removed from the group, so nothing there can be watched or deleted any more. */
     private static void giveUp(int account, long dialogId) {
         boolean any = false;
         for (SelfDestructEntry entry : SelfDestructStore.all(account)) {

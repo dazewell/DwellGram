@@ -42,6 +42,7 @@ import org.telegram.ui.Components.UniversalRecyclerView;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -55,6 +56,7 @@ import tw.nekomimi.nekogram.helpers.PasscodeHelper;
 public class SelfDestructListActivity extends UniversalFragment {
 
     private static final int BUTTON_DISARM_ALL = 1;
+    private static final int QUOTE_LENGTH = 120;
 
     private static final class Row {
         final SelfDestructEntry entry;
@@ -73,12 +75,13 @@ public class SelfDestructListActivity extends UniversalFragment {
     }
 
     private final ArrayList<Row> rows = new ArrayList<>();
-    /** by {@link SelfDestructEntry#key}: a message id alone may belong to several chats */
-    private final Map<String, MessageObject> messages = new HashMap<>();
+    /** by the entry itself, whose key changes when the first message of an album is deleted */
+    private final Map<SelfDestructEntry, MessageObject> messages = new IdentityHashMap<>();
     /** chats asked for since the page was opened or came back */
     private final Set<Long> requested = new HashSet<>();
     private final Set<Long> loading = new HashSet<>();
     private final Runnable onArmedChanged = this::reload;
+    private ItemOptions menu;
 
     /** The row in the Chats button's menu, while a message is armed in this account or in another one that isn't hidden. */
     public static void addTo(ItemOptions o, BaseFragment fragment) {
@@ -136,11 +139,19 @@ public class SelfDestructListActivity extends UniversalFragment {
     public void onPause() {
         super.onPause();
         if (SelfDestructStore.listener == onArmedChanged) SelfDestructStore.listener = null;
+        dismissMenu();
+    }
+
+    private void dismissMenu() {
+        if (menu != null) menu.dismiss();
+        menu = null;
     }
 
     // --- rows ---
 
     private void reload() {
+        // it highlights a row's view, which may show another message once the rows move
+        dismissMenu();
         rows.clear();
         Map<Long, List<SelfDestructEntry>> missing = new HashMap<>();
         for (SelfDestructEntry entry : SelfDestructStore.all(currentAccount)) {
@@ -183,7 +194,7 @@ public class SelfDestructListActivity extends UniversalFragment {
                 || ChatLockController.isLocked(currentAccount, entry.dialogId) && !ChatLockController.isUnlocked(currentAccount, entry.dialogId)) {
             return getString(R.string.SelfDestructListHidden);
         }
-        MessageObject message = messages.get(entry.key());
+        MessageObject message = messages.get(entry);
         CharSequence text = message == null ? null : TextUtils.isEmpty(message.caption) ? message.messageText : message.caption;
         if (TextUtils.isEmpty(text)) return getString(loading.contains(entry.dialogId) ? R.string.Loading : R.string.MessageTriggersUnavailable);
         return AndroidUtilities.replaceNewLines(text);
@@ -210,8 +221,8 @@ public class SelfDestructListActivity extends UniversalFragment {
         final int generation = SelfDestructStore.generation(account);
         final long dialogId = entries.get(0).dialogId;
         final boolean channel = entries.get(0).channel;
-        final Map<String, List<Integer>> wanted = new HashMap<>();
-        for (SelfDestructEntry entry : entries) wanted.put(entry.key(), new ArrayList<>(entry.ids));
+        final Map<SelfDestructEntry, List<Integer>> wanted = new IdentityHashMap<>();
+        for (SelfDestructEntry entry : entries) wanted.put(entry, new ArrayList<>(entry.ids));
         SelfDestructController.withPeer(account, entries.get(0), ready -> Utilities.globalQueue.postRunnable(() -> {
             MessagesStorage storage = MessagesStorage.getInstance(account);
             Map<Integer, TLRPC.Message> found = new HashMap<>();
@@ -225,24 +236,24 @@ public class SelfDestructListActivity extends UniversalFragment {
             }
             AndroidUtilities.runOnUIThread(() -> {
                 if (SelfDestructStore.generation(account) != generation) return;
-                if (absent.isEmpty() || !ready) {
-                    loaded(dialogId, wanted, found);
-                    return;
-                }
+                boolean ask = ready && !absent.isEmpty();
+                // what is here already doesn't wait for a connection
+                loaded(dialogId, wanted, found, !ask);
+                if (!ask) return;
                 SelfDestructController.getMessages(account, dialogId, channel, absent, answer -> {
                     for (int i = 0; answer != null && i < answer.size(); i++) {
                         TLRPC.Message message = answer.get(i);
                         if (!(message instanceof TLRPC.TL_messageEmpty) && MessageObject.getDialogId(message) == dialogId) found.put(message.id, message);
                     }
-                    loaded(dialogId, wanted, found);
+                    loaded(dialogId, wanted, found, true);
                 });
             });
         }));
     }
 
-    private void loaded(long dialogId, Map<String, List<Integer>> wanted, Map<Integer, TLRPC.Message> found) {
-        loading.remove(dialogId);
-        for (Map.Entry<String, List<Integer>> e : wanted.entrySet()) {
+    private void loaded(long dialogId, Map<SelfDestructEntry, List<Integer>> wanted, Map<Integer, TLRPC.Message> found, boolean done) {
+        if (done) loading.remove(dialogId);
+        for (Map.Entry<SelfDestructEntry, List<Integer>> e : wanted.entrySet()) {
             MessageObject shown = null;
             for (Integer id : e.getValue()) {
                 TLRPC.Message message = found.get(id);
@@ -297,11 +308,14 @@ public class SelfDestructListActivity extends UniversalFragment {
         if (row.peer != null) options.add(R.drawable.msg_message, getString(R.string.ShowInChat), () -> openChat(row.entry));
         options.add(R.drawable.msg_cancel, getString(R.string.SelfDestructDisarm), () -> {
             if (row.entry.deleteSent || !SelfDestructStore.holds(currentAccount, row.entry)) return;
+            // its replacement may be with the server already, so nothing is promised
+            boolean sure = !row.entry.fired;
             SelfDestructController.disarm(currentAccount, row.entry);
-            BulletinFactory.of(this).createSimpleBulletin(R.raw.fire_off, getString(R.string.SelfDestructDisarmed)).show();
+            if (sure) BulletinFactory.of(this).createSimpleBulletin(R.raw.fire_off, getString(R.string.SelfDestructDisarmed)).show();
         });
         // one that went off is on its way already
-        if (!row.entry.fired) options.add(R.drawable.msg_delete, getString(R.string.SelfDestructListDelete), true, () -> confirmDelete(row.entry));
+        if (!row.entry.fired) options.add(R.drawable.msg_delete, getString(R.string.SelfDestructListDelete), true, () -> confirmDelete(row));
+        menu = options;
         options.show();
     }
 
@@ -337,11 +351,14 @@ public class SelfDestructListActivity extends UniversalFragment {
                 .create());
     }
 
-    private void confirmDelete(SelfDestructEntry entry) {
+    private void confirmDelete(Row row) {
         if (getParentActivity() == null) return;
+        SelfDestructEntry entry = row.entry;
+        // the list may move behind the question, so it says which message it means
+        String text = row.text.length() > QUOTE_LENGTH ? row.text.subSequence(0, QUOTE_LENGTH) + "…" : row.text.toString();
         showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
                 .setTitle(getString(R.string.DeleteSingleMessagesTitle))
-                .setMessage(getString(entry.forAll ? R.string.SelfDestructListDeleteForAll : R.string.SelfDestructListDeleteForMe))
+                .setMessage(row.chat + ": " + text + "\n\n" + getString(entry.forAll ? R.string.SelfDestructListDeleteForAll : R.string.SelfDestructListDeleteForMe))
                 .setNegativeButton(getString(R.string.Cancel), null)
                 .setPositiveButton(getString(R.string.Delete), (dialog, which) -> SelfDestructController.deleteNow(currentAccount, entry))
                 .makeRed(DialogInterface.BUTTON_POSITIVE)
@@ -349,7 +366,7 @@ public class SelfDestructListActivity extends UniversalFragment {
     }
 
     private void openChat(SelfDestructEntry entry) {
-        MessageObject message = messages.get(entry.key());
+        MessageObject message = messages.get(entry);
         Bundle args = new Bundle();
         if (entry.dialogId > 0) args.putLong("user_id", entry.dialogId);
         else args.putLong("chat_id", -entry.dialogId);
