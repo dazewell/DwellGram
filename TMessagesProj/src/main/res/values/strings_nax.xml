@@ -1283,5 +1283,6 @@
     <string name="SelfDestructListDisarmAll">Disarm all</string>
     <string name="SelfDestructListDisarmCount_one">Disarm %1$d message?</string>
     <string name="SelfDestructListDisarmCount_other">Disarm %1$d messages?</string>
+    <string name="SelfDestructListDisarmedSome">Disarmed %1$d of %2$d. The rest had gone off or changed already.</string>
     <string name="SelfDestructListDisarmConfirm">They stay in their chats and won\'t self-destruct.</string>
 </resources>

@@ -317,6 +317,11 @@ public final class SelfDestructController {
 
     /** {@code done} gets null when the server didn't answer. Not called at all once the chat is closed to the user. */
     static void getMessages(int account, long dialogId, boolean channel, ArrayList<Integer> ids, Utilities.Callback<ArrayList<TLRPC.Message>> done) {
+        getMessages(account, dialogId, channel, ids, true, done);
+    }
+
+    /** Without {@code giveUp} a closed chat is only another missing answer, and what is armed there stays armed. */
+    static void getMessages(int account, long dialogId, boolean channel, ArrayList<Integer> ids, boolean giveUp, Utilities.Callback<ArrayList<TLRPC.Message>> done) {
         TLObject req;
         if (channel) {
             TLRPC.TL_channels_getMessages r = new TLRPC.TL_channels_getMessages();
@@ -331,7 +336,7 @@ public final class SelfDestructController {
         final int generation = SelfDestructStore.generation(account);
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (SelfDestructStore.generation(account) != generation) return;
-            if (error != null && ("CHANNEL_PRIVATE".equals(error.text) || "CHANNEL_INVALID".equals(error.text))) {
+            if (giveUp && error != null && ("CHANNEL_PRIVATE".equals(error.text) || "CHANNEL_INVALID".equals(error.text))) {
                 giveUp(account, dialogId);
                 return;
             }

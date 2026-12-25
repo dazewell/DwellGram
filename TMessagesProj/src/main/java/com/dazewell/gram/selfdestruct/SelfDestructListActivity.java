@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.MotionEvent;
 import android.view.View;
 
 import com.dazewell.gram.chatlock.ChatLockController;
@@ -80,7 +81,10 @@ public class SelfDestructListActivity extends UniversalFragment {
     /** chats asked for since the page was opened or came back */
     private final Set<Long> requested = new HashSet<>();
     private final Set<Long> loading = new HashSet<>();
-    private final Runnable onArmedChanged = this::reload;
+    private final Utilities.Callback<Integer> onArmedChanged = this::onArmedChanged;
+    /** goes up each time the page comes back, so an answer from before can't put an old text over a new one */
+    private int cycle;
+    private boolean othersShown;
     private ItemOptions menu;
 
     /** The row in the Chats button's menu, while a message is armed in this account or in another one that isn't hidden. */
@@ -132,6 +136,7 @@ public class SelfDestructListActivity extends UniversalFragment {
         SelfDestructStore.listener = onArmedChanged;
         // the texts may have been edited meanwhile
         requested.clear();
+        cycle++;
         reload();
     }
 
@@ -145,6 +150,11 @@ public class SelfDestructListActivity extends UniversalFragment {
     private void dismissMenu() {
         if (menu != null) menu.dismiss();
         menu = null;
+    }
+
+    private void onArmedChanged(int account) {
+        // of the others only the note about them is here
+        if (account == currentAccount || othersHaveAny(currentAccount) != othersShown) reload();
     }
 
     // --- rows ---
@@ -219,6 +229,7 @@ public class SelfDestructListActivity extends UniversalFragment {
     private void load(List<SelfDestructEntry> entries) {
         final int account = currentAccount;
         final int generation = SelfDestructStore.generation(account);
+        final int cycle = this.cycle;
         final long dialogId = entries.get(0).dialogId;
         final boolean channel = entries.get(0).channel;
         final Map<SelfDestructEntry, List<Integer>> wanted = new IdentityHashMap<>();
@@ -235,12 +246,13 @@ public class SelfDestructListActivity extends UniversalFragment {
                 }
             }
             AndroidUtilities.runOnUIThread(() -> {
-                if (SelfDestructStore.generation(account) != generation) return;
+                if (SelfDestructStore.generation(account) != generation || cycle != this.cycle) return;
                 boolean ask = ready && !absent.isEmpty();
                 // what is here already doesn't wait for a connection
                 loaded(dialogId, wanted, found, !ask);
                 if (!ask) return;
-                SelfDestructController.getMessages(account, dialogId, channel, absent, answer -> {
+                SelfDestructController.getMessages(account, dialogId, channel, absent, false, answer -> {
+                    if (cycle != this.cycle) return;
                     for (int i = 0; answer != null && i < answer.size(); i++) {
                         TLRPC.Message message = answer.get(i);
                         if (!(message instanceof TLRPC.TL_messageEmpty) && MessageObject.getDialogId(message) == dialogId) found.put(message.id, message);
@@ -271,7 +283,8 @@ public class SelfDestructListActivity extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        String others = othersHaveAny(currentAccount) ? getString(R.string.SelfDestructListOtherAccounts) : null;
+        othersShown = othersHaveAny(currentAccount);
+        String others = othersShown ? getString(R.string.SelfDestructListOtherAccounts) : null;
         if (rows.isEmpty()) {
             items.add(UItem.asCenterShadow(others != null ? others : getString(R.string.SelfDestructListEmpty)));
             return;
@@ -343,10 +356,15 @@ public class SelfDestructListActivity extends UniversalFragment {
                 .setMessage(getString(R.string.SelfDestructListDisarmConfirm))
                 .setNegativeButton(getString(R.string.Cancel), null)
                 .setPositiveButton(getString(R.string.SelfDestructDisarm), (dialog, which) -> {
+                    int disarmed = 0;
                     for (SelfDestructEntry entry : entries) {
-                        if (!entry.fired && SelfDestructStore.holds(currentAccount, entry)) SelfDestructController.disarm(currentAccount, entry);
+                        // it may have gone off behind the question
+                        if (entry.fired || !SelfDestructStore.holds(currentAccount, entry)) continue;
+                        SelfDestructController.disarm(currentAccount, entry);
+                        disarmed++;
                     }
-                    BulletinFactory.of(this).createSimpleBulletin(R.raw.fire_off, getString(R.string.SelfDestructDisarmed)).show();
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.fire_off, disarmed == entries.size() ? getString(R.string.SelfDestructDisarmed)
+                            : formatString(R.string.SelfDestructListDisarmedSome, disarmed, entries.size())).show();
                 })
                 .create());
     }
@@ -393,6 +411,12 @@ public class SelfDestructListActivity extends UniversalFragment {
         void set(Row row, boolean divider) {
             rowDialogId = row.entry.dialogId;
             setData(row.peer, row.text, row.status, 0, divider);
+        }
+
+        /** Or a tap on the photo opens the chat's stories, with the name and the photo that may be hidden here. */
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent ev) {
+            return true;
         }
 
         @Override
