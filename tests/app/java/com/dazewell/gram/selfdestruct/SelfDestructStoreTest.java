@@ -27,6 +27,7 @@ public class SelfDestructStoreTest extends AppTest {
     public void anArmedAlbumSurvivesARestart() throws Exception {
         SelfDestructEntry saved = entry(700, 11, 12);
         saved.delay = 60;
+        saved.durationMs = 3600_000;
         saved.replace = true;
         saved.text = "gone";
         saved.baselines.put(12, 3);
@@ -39,6 +40,7 @@ public class SelfDestructStoreTest extends AppTest {
         assertFalse(read.onReaction);
         assertEquals(1000, read.sinceReply);
         assertEquals(60, read.delay);
+        assertEquals(3600_000, read.durationMs);
         assertTrue(read.replace);
         assertEquals("gone", read.text);
         assertEquals(Integer.valueOf(3), read.baselines.get(12));
@@ -95,6 +97,34 @@ public class SelfDestructStoreTest extends AppTest {
         assertEquals("", read.text);
         assertTrue(SelfDestructStore.lastSetup(2).onReaction);
         assertNull(SelfDestructStore.lastSetup(2).text);
+    }
+
+    @Test
+    public void theSetupComesFromOneMessageExceptForWhatItDidNotOffer() {
+        SelfDestructSetup last = new SelfDestructSetup();
+        SelfDestructEntry first = entry(700, 11);
+        first.delay = 60;
+        first.durationMs = 3600_000;
+        first.replace = true;
+        first.text = "gone";
+        last.take(first, 9000, true);
+        assertEquals(3600_000, last.durationMs);
+        assertEquals(0, last.untilMs);
+        // an album until a date, which can only be deleted and has no delay
+        SelfDestructEntry album = entry(700, 12, 13);
+        album.onReply = false;
+        last.take(album, 9000, false);
+        assertFalse(last.onReply);
+        assertEquals(60, last.delay);
+        assertEquals(0, last.durationMs);
+        assertEquals(9000, last.untilMs);
+        assertTrue(last.replace);
+        assertEquals("gone", last.text);
+        // the first one is saved again
+        last.take(first, 9000, true);
+        assertTrue(last.onReply);
+        assertEquals(3600_000, last.durationMs);
+        assertEquals(0, last.untilMs);
     }
 
     @Test

@@ -21,6 +21,17 @@ final class SelfDestructSetup {
     /** null until one was used; empty for a photo left without a caption */
     String text;
 
+    /** Takes over what a message was just armed with. A choice that message didn't offer stays as it was. */
+    void take(SelfDestructEntry entry, long deadlineMs, boolean canReplace) {
+        onReaction = entry.onReaction;
+        onReply = entry.onReply;
+        if (entry.onInteraction()) delay = entry.delay;
+        durationMs = entry.durationMs;
+        untilMs = durationMs > 0 ? 0 : deadlineMs;
+        if (canReplace) replace = entry.replace;
+        if (entry.replace) text = entry.text;
+    }
+
     String toJson() {
         try {
             JSONObject o = new JSONObject();

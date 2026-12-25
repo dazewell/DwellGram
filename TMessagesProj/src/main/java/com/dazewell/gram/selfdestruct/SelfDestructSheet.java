@@ -69,8 +69,6 @@ public final class SelfDestructSheet {
     /** epoch millis, 0 for no timeout */
     private long deadlineMs;
     private boolean untilMode;
-    /** {@link #deadlineMs} of a message that was armed already, 0 for none */
-    private long armedDeadlineMs;
     /** the timeout as it was picked on the For tab, 0 if it wasn't; kept while the timeout is off, to pick it again */
     private long durationMs;
     private int delay;
@@ -99,8 +97,8 @@ public final class SelfDestructSheet {
             replace = armed.replace && canReplace;
             if (armed.replace) text = armed.text;
             if (armed.deadline > 0) deadlineMs = System.currentTimeMillis() + (armed.deadline - SelfDestructController.now(account)) * 1000L;
-            armedDeadlineMs = deadlineMs;
-            untilMode = true;
+            durationMs = armed.durationMs;
+            untilMode = durationMs <= 0;
         } else {
             SelfDestructSetup last = SelfDestructStore.lastSetup(account);
             onReaction = last.onReaction;
@@ -109,6 +107,8 @@ public final class SelfDestructSheet {
             durationMs = last.durationMs;
             untilMode = durationMs <= 0;
             deadlineMs = last.deadlineMs(System.currentTimeMillis());
+            // only a date was set, and it has passed
+            if (!onReaction && !onReply && deadlineMs <= 0) onReaction = onReply = true;
             replace = last.replace && canReplace;
             // no caption is fine under a photo, but a message can't be left without any text
             if (last.text != null && (media || !last.text.isEmpty())) text = last.text;
@@ -396,6 +396,7 @@ public final class SelfDestructSheet {
         entry.onReply = onReply;
         entry.delay = onReaction || onReply ? delay : 0;
         entry.deadline = deadlineMs > 0 ? SelfDestructController.now(account) + (int) (left / 1000) : 0;
+        entry.durationMs = deadlineMs > 0 && !untilMode ? durationMs : 0;
         entry.replace = replace;
         if (replace) {
             entry.text = text;
@@ -406,27 +407,13 @@ public final class SelfDestructSheet {
             }
         }
         if (SelfDestructController.arm(account, generation, entry)) {
-            remember();
+            SelfDestructSetup last = SelfDestructStore.lastSetup(account);
+            last.take(entry, deadlineMs, canReplace);
+            SelfDestructStore.putLastSetup(account, generation, last);
             done(R.raw.fire_on, R.string.SelfDestructArmed);
         } else {
             sheet.dismiss();
         }
-    }
-
-    /** For the next message. A choice this message didn't offer stays as it was. */
-    private void remember() {
-        SelfDestructSetup last = SelfDestructStore.lastSetup(account);
-        last.onReaction = onReaction;
-        last.onReply = onReply;
-        if (onReaction || onReply) last.delay = delay;
-        // what an armed message has left of its time isn't what was picked for it
-        if (deadlineMs == 0 || deadlineMs != armedDeadlineMs) {
-            last.durationMs = deadlineMs > 0 && !untilMode ? durationMs : 0;
-            last.untilMs = deadlineMs > 0 && untilMode ? deadlineMs : 0;
-        }
-        if (canReplace) last.replace = replace;
-        if (replace) last.text = text;
-        SelfDestructStore.putLastSetup(account, generation, last);
     }
 
     private void done(int icon, int text) {

@@ -23,6 +23,8 @@ final class SelfDestructEntry {
     boolean onReply;
     /** server time in seconds, 0 for none */
     int deadline;
+    /** what the deadline was picked as, 0 for a date or none. Only for the sheet to offer again */
+    long durationMs;
     /** server time each condition was turned on at: what happened before doesn't count */
     int sinceReaction, sinceReply;
     /** seconds between a reaction or a reply and the action. A deadline is exact */
@@ -89,6 +91,7 @@ final class SelfDestructEntry {
             o.put("reaction", onReaction);
             o.put("reply", onReply);
             o.put("deadline", deadline);
+            o.put("duration", durationMs);
             o.put("since_reaction", sinceReaction);
             o.put("since_reply", sinceReply);
             o.put("delay", delay);
@@ -124,6 +127,7 @@ final class SelfDestructEntry {
             e.onReaction = o.optBoolean("reaction");
             e.onReply = o.optBoolean("reply");
             e.deadline = o.optInt("deadline");
+            e.durationMs = Math.max(0, Math.min(o.optLong("duration"), SelfDestructSetup.MAX_DURATION_MS));
             e.sinceReaction = o.getInt("since_reaction");
             e.sinceReply = o.getInt("since_reply");
             e.delay = Math.max(0, Math.min(o.optInt("delay"), DelaySliderView.MAX_SECONDS));
