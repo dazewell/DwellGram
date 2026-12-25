@@ -1269,4 +1269,19 @@
     <string name="SelfDestructNeedsCondition">Choose at least one condition</string>
     <string name="SelfDestructTimePassed">That time has passed. Choose a later one.</string>
     <string name="SelfDestructFailedNotification">A message couldn\'t self-destruct. Check the chat.</string>
+    <string name="SelfDestructList">Self-Destruct Messages</string>
+    <string name="SelfDestructListEmpty">No armed messages. To arm one, choose Self-destruct in the menu of your own message.</string>
+    <string name="SelfDestructListInfo">While a message waits for a reaction or a reply, DwellGram stays connected in the background, which uses battery.</string>
+    <string name="SelfDestructListOtherAccounts">Another account has armed messages too. Switch to it to see them.</string>
+    <string name="SelfDestructListHidden">Hidden message</string>
+    <string name="SelfDestructListNow">Self-destructing now</string>
+    <string name="SelfDestructListReaction">reaction</string>
+    <string name="SelfDestructListReply">reply</string>
+    <string name="SelfDestructListDelete">Delete now</string>
+    <string name="SelfDestructListDeleteForAll">Delete this message for everyone now?</string>
+    <string name="SelfDestructListDeleteForMe">Delete this message now, only for you? The others keep it.</string>
+    <string name="SelfDestructListDisarmAll">Disarm all</string>
+    <string name="SelfDestructListDisarmCount_one">Disarm %1$d message?</string>
+    <string name="SelfDestructListDisarmCount_other">Disarm %1$d messages?</string>
+    <string name="SelfDestructListDisarmConfirm">They stay in their chats and won\'t self-destruct.</string>
 </resources>

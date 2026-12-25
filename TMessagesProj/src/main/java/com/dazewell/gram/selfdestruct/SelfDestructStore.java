@@ -2,6 +2,7 @@ package com.dazewell.gram.selfdestruct;
 
 import android.content.SharedPreferences;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.UserConfig;
 
@@ -21,7 +22,16 @@ final class SelfDestructStore {
     /** next to the armed messages, whose keys start with a dialog id; {@link #load} skips it as it names no message */
     private static final String LAST_SETUP = "last_setup";
 
+    /** the page that lists them, while it is on the screen */
+    static volatile Runnable listener;
+
     private SelfDestructStore() {}
+
+    private static void changed() {
+        Runnable page = listener;
+        // later, so that it doesn't run in the middle of what changed them
+        if (page != null) AndroidUtilities.runOnUIThread(page);
+    }
 
     private static SharedPreferences prefs(int account) {
         return ApplicationLoader.applicationContext.getSharedPreferences("selfdestruct_" + account, 0);
@@ -78,6 +88,7 @@ final class SelfDestructStore {
         if (json == null) return;
         map(account).put(entry.key(), entry);
         prefs(account).edit().putString(entry.key(), json).apply();
+        changed();
     }
 
     static synchronized void remove(int account, SelfDestructEntry entry) {
@@ -88,6 +99,7 @@ final class SelfDestructStore {
             editor.remove(e.getKey());
         }
         editor.apply();
+        changed();
     }
 
     static SelfDestructSetup lastSetup(int account) {
@@ -106,5 +118,6 @@ final class SelfDestructStore {
         GENERATION.incrementAndGet(account);
         CACHE.set(account, new ConcurrentHashMap<>());
         prefs(account).edit().clear().apply();
+        changed();
     }
 }

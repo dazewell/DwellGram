@@ -127,6 +127,14 @@ public final class SelfDestructController {
         sync(account);
     }
 
+    /** Deletes the message without waiting for its condition, for whom it was set up. Offline, once connected again. */
+    static void deleteNow(int account, SelfDestructEntry entry) {
+        // its replacement may be on the way
+        if (entry.fired || !SelfDestructStore.holds(account, entry)) return;
+        entry.replace = false;
+        fire(account, entry);
+    }
+
     static int now(int account) {
         return ConnectionsManager.getInstance(account).getCurrentTime();
     }
