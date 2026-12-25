@@ -12,7 +12,15 @@ final class SeenAge {
     private SeenAge() {
     }
 
-    /** {@code today} is passed in because the caller's day comes from the device clock while {@code now} is server time. */
+    /**
+     * The device clock, which the header's time zone pill shows, so both change in the same moment. A device clock
+     * that is a minute or more off would skew the age, so then it is server time, which the last seen comes from.
+     */
+    static long now(long server, long device) {
+        return Math.abs(server - device) < 60 ? device : server;
+    }
+
+    /** {@code today} is passed in because the caller's day always comes from the device clock while {@code now} can be server time. */
     static String insert(String status, long unixSec, long now, ZoneId zone, LocalDate today) {
         // The age goes right after "seen", so a status without that prefix has nowhere to put it.
         if (!status.startsWith("seen ")) {
@@ -25,7 +33,7 @@ final class SeenAge {
             rest = rest.substring("at ".length());
         }
         LocalDate seenDay = Instant.ofEpochSecond(unixSec).atZone(zone).toLocalDate();
-        String age = format(now - unixSec, seenDay, today);
+        String age = format(Math.floorDiv(now, 60L) - Math.floorDiv(unixSec, 60L), seenDay, today);
         // "1d ago yesterday" says the same thing twice
         if (age == null || "1d ago".equals(age) && rest.startsWith("yesterday")) {
             return "seen " + rest;
@@ -35,14 +43,15 @@ final class SeenAge {
 
     /**
      * "now", "36m ago", "1½h ago", "3d ago", "2mo ago", "1y 3mo ago"; null for a future instant (clock skew).
+     * {@code minutes} counts clock minutes, not full 60 seconds: 14:05:40 to 14:07:00 is 2, as the printed times say.
+     * One minute ahead is still "now", as the device clock may run just behind the server.
      * The exact time is printed next to the age, so the two must not disagree: hours go to the nearest half,
      * and from 24 hours on the age counts calendar days and whole calendar months instead of rounding.
      */
-    static String format(long seconds, LocalDate seenDay, LocalDate today) {
-        if (seconds < 0) {
+    static String format(long minutes, LocalDate seenDay, LocalDate today) {
+        if (minutes < -1) {
             return null;
         }
-        long minutes = seconds / 60;
         if (minutes < 1) {
             return "now";
         }
