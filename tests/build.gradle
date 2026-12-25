@@ -15,6 +15,7 @@ def appClasses = [
         "$gram/search/DmSearchDates.java",
         "$gram/search/DmSearchSession.java",
         "$gram/seenat/SeenAge.java",
+        "$gram/selfdestruct/SelfDestructSignature.java",
         "$gram/videonote/SegmentTimestamps.java",
 ]
 

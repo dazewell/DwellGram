@@ -18,6 +18,9 @@ final class SelfDestructStore {
     /** bumped on logout, so an answer or a sheet that outlived the account can't write into its slot */
     private static final AtomicIntegerArray GENERATION = new AtomicIntegerArray(UserConfig.MAX_ACCOUNT_COUNT);
 
+    /** next to the armed messages, whose keys start with a dialog id; {@link #load} skips it as it names no message */
+    private static final String LAST_SETUP = "last_setup";
+
     private SelfDestructStore() {}
 
     private static SharedPreferences prefs(int account) {
@@ -85,6 +88,17 @@ final class SelfDestructStore {
             editor.remove(e.getKey());
         }
         editor.apply();
+    }
+
+    static SelfDestructSetup lastSetup(int account) {
+        Object json = prefs(account).getAll().get(LAST_SETUP);
+        return SelfDestructSetup.fromJson(json instanceof String ? (String) json : null);
+    }
+
+    static synchronized void putLastSetup(int account, int generation, SelfDestructSetup setup) {
+        String json = setup.toJson();
+        if (json == null || generation(account) != generation) return;
+        prefs(account).edit().putString(LAST_SETUP, json).apply();
     }
 
     /** On logout. */

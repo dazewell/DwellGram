@@ -59,7 +59,7 @@ import tw.nekomimi.nekogram.helpers.PasscodeHelper;
  * mention keeps its settings.
  *
  * <p>Left out on purpose: secret chats (their ids mean nothing on another phone), armed triggers, running timers, the
- * people whose online status is tracked, and the memo recipient.
+ * people whose online status is tracked, the memo recipient, and what self-destruct was last set to.
  */
 public final class ChatSettingsBackup {
 

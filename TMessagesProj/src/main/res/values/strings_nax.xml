@@ -1232,8 +1232,7 @@
     <string name="SelfDestructLabelTime">Self-destructs %1$s</string>
     <string name="SelfDestructWhen">When</string>
     <string name="SelfDestructOnReaction">Someone reacts</string>
-    <string name="SelfDestructOnReply">Someone replies</string>
-    <string name="SelfDestructOnReplyInfo">Only a direct reply to this message</string>
+    <string name="SelfDestructOnReply">Someone replies directly to it</string>
     <string name="SelfDestructOnTime">Time runs out</string>
     <string name="SelfDestructTime">At</string>
     <string name="SelfDestructSetFor">Set for %1$s from now</string>
@@ -1242,6 +1241,7 @@
     <string name="SelfDestructDelay">Delay after a reaction or reply</string>
     <string name="SelfDestructAction">Action</string>
     <string name="SelfDestructDelete">Delete for everyone</string>
+    <string name="SelfDestructForBoth">Delete for both</string>
     <string name="SelfDestructDeleteInfo">The message disappears from the chat</string>
     <string name="SelfDestructReplace">Replace</string>
     <string name="SelfDestructReplaceTextInfo">The message stays, with another text</string>
@@ -1253,9 +1253,15 @@
     <string name="SelfDestructPresetRemoved">Message removed</string>
     <string name="SelfDestructPresetDots" translatable="false">…</string>
     <string name="SelfDestructCustom">Custom…</string>
-    <string name="SelfDestructReplaceLimit">Telegram stops most edits after about 48 hours. If it is too late to replace the message, it is deleted.</string>
+    <string name="SelfDestructReplaceLimit">Telegram stops most edits after about 48 hours. If it is too late to replace the message, it is deleted for everyone.</string>
     <string name="SelfDestructDeleteOnly">This message can only be deleted, not replaced.</string>
-    <string name="SelfDestructInfo">Your phone does this, so it happens when DwellGram is running and connected. Only you see the mark on the message.</string>
+    <string name="SelfDestructSign">Add a signature</string>
+    <string name="SelfDestructSignInfo">A line at the end that everyone sees. The message shows as edited.</string>
+    <string name="SelfDestructSignature">Signature</string>
+    <string name="SelfDestructSignaturePreset">💣 This message will self-destruct</string>
+    <string name="SelfDestructSignFailed">Couldn\'t add the signature. The message is still armed.</string>
+    <string name="SelfDestructUnsignFailed">Couldn\'t remove the signature from the message.</string>
+    <string name="SelfDestructInfo">Your phone does this, so it happens when DwellGram is running and connected. Only you see the mark next to its time.</string>
     <string name="SelfDestructArm">Arm</string>
     <string name="SelfDestructDisarm">Disarm</string>
     <string name="SelfDestructArmed">Self-destruct armed</string>

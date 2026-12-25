@@ -106,7 +106,7 @@ public final class DelaySliderView extends FrameLayout {
         return step / (float) (STEPS.length - 1);
     }
 
-    private static String label(int seconds) {
+    public static String label(int seconds) {
         if (seconds <= 0) return getString(R.string.EventScheduleNoDelay);
         if (seconds < 60 || seconds % 60 != 0) return formatPluralString("Seconds", seconds);
         return formatPluralString("Minutes", seconds / 60);
