@@ -67,6 +67,10 @@ public final class ComposerMd3Surface {
     private static final int STRIP_RADIUS = 10;
     private static final int STRIP_ACCENT = 3;
     private static final int STRIP_ACCENT_INSET = 6;
+    // The gap kept between the end of the reply text and the strip's end edge.
+    private static final int STRIP_TEXT_END_GAP = 8;
+    // The end margin ChatActivity lays the reply text out with; its edit controls keep their own margins from there.
+    private static final int REPLY_TEXT_END_MARGIN = 52;
     // The strip's gap to the island edge above it and to the field below it, kept equal. Docked it matches the
     // field's own gap under the panel top. The reply row is moved onto the strip's centre by topViewContentShift().
     private static final int STRIP_GAP = 5;
@@ -346,6 +350,18 @@ public final class ComposerMd3Surface {
             }
             layout.icon.setTranslationX(Math.round(Math.max(0, accentRight - columnLeft) / 2f));
         }
+    }
+
+    // The strip ends where the send column begins, which moves with the Send size and with a wide paid-message button,
+    // while the reply row's end margins are fixed, so a long reply ran past the strip. Runs after centerReplyIcon,
+    // which finds the container; the layout pass this asks for only happens when the strip's edge really moved.
+    private void keepReplyInsideStrip(float stripRight) {
+        if (replyContainer == null || !(replyContainer.getParent() instanceof ChatActivityEnterTopView)) {
+            return;
+        }
+        final ChatActivityEnterTopView topView = (ChatActivityEnterTopView) replyContainer.getParent();
+        final float stripEnd = enterView.getLeft() + topView.getRight() - stripRight;
+        topView.setContentEndReserve(Math.max(0, (int) Math.ceil(stripEnd) + dp(STRIP_TEXT_END_GAP) - dp(REPLY_TEXT_END_MARGIN)));
     }
 
     private int islandPadding() {
@@ -841,6 +857,7 @@ public final class ComposerMd3Surface {
             fillPaint.setColor(Theme.multAlpha(primaryColor(), stripAlpha));
             canvas.drawRoundRect(rect, rect.width() / 2f, rect.width() / 2f, fillPaint);
             centerReplyIcon(rect.right);
+            keepReplyInsideStrip(columnRight);
         }
 
         if (drawPill && inputFactor > 0) {

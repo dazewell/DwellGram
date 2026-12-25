@@ -18,6 +18,32 @@ public class ChatActivityEnterTopView extends FrameLayout {
         super(context);
     }
 
+    // NagramX (#reply-strip-fix): extra room kept at the end of the reply row and the edit controls, on top of their own
+    // margins, so they stay inside the MD3 reply strip. The close button keeps its place over the send column.
+    private int contentEndReserve;
+
+    public void setContentEndReserve(int reserve) {
+        if (contentEndReserve != reserve) {
+            contentEndReserve = reserve;
+            requestLayout();
+        }
+    }
+
+    @Override
+    protected void measureChildWithMargins(View child, int widthSpec, int widthUsed, int heightSpec, int heightUsed) {
+        final boolean content = child == replyView || child == editView;
+        super.measureChildWithMargins(child, widthSpec, content ? widthUsed + contentEndReserve : widthUsed, heightSpec, heightUsed);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        // Beside a suggested post the edit controls are a fixed width held to the end, so they move rather than shrink.
+        if (contentEndReserve != 0 && editView != null && ((LayoutParams) editView.getLayoutParams()).gravity == android.view.Gravity.RIGHT) {
+            editView.offsetLeftAndRight(-contentEndReserve);
+        }
+    }
+
     public void addReplyView(View replyView, LayoutParams layoutParams) {
         if (this.replyView == null) {
             addView(this.replyView = replyView, layoutParams);
