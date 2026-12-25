@@ -1232,8 +1232,7 @@
     <string name="SelfDestructLabelTime">Self-destructs %1$s</string>
     <string name="SelfDestructWhen">When</string>
     <string name="SelfDestructOnReaction">Someone reacts</string>
-    <string name="SelfDestructOnReply">Someone replies</string>
-    <string name="SelfDestructOnReplyInfo">Only a direct reply to this message</string>
+    <string name="SelfDestructOnReply">Someone replies directly to it</string>
     <string name="SelfDestructOnTime">Time runs out</string>
     <string name="SelfDestructTime">At</string>
     <string name="SelfDestructSetFor">Set for %1$s from now</string>
@@ -1256,7 +1255,6 @@
     <string name="SelfDestructCustom">Custom…</string>
     <string name="SelfDestructReplaceLimit">Telegram stops most edits after about 48 hours. If it is too late to replace the message, it is deleted for everyone.</string>
     <string name="SelfDestructDeleteOnly">This message can only be deleted, not replaced.</string>
-    <string name="SelfDestructUntilThen">Until then</string>
     <string name="SelfDestructSign">Add a signature</string>
     <string name="SelfDestructSignInfo">A line at the end that everyone sees. The message shows as edited.</string>
     <string name="SelfDestructSignature">Signature</string>

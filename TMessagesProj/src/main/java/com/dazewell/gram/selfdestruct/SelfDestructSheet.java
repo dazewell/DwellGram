@@ -6,9 +6,11 @@ import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
+import android.graphics.Point;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -51,6 +53,8 @@ import tw.nekomimi.nekogram.helpers.PopupHelper;
 public final class SelfDestructSheet {
 
     private static final int DEFAULT_SIDE = 800;
+    /** of the screen, for the options. The buttons come on top */
+    private static final float MAX_HEIGHT = 0.6f;
     private static final String BOMB = "\uD83D\uDCA3";
 
     private final ChatActivity fragment;
@@ -85,6 +89,8 @@ public final class SelfDestructSheet {
     private String text;
     /** the remembered text doesn't fit this message, and nothing was picked instead */
     private boolean textSubstituted;
+    /** the options below the main ones are unfolded */
+    private boolean more;
 
     private BottomSheet sheet;
 
@@ -219,35 +225,32 @@ public final class SelfDestructSheet {
         TextCheckCell reactionCell = addSwitch(content);
         reactionCell.setTextAndCheck(getString(R.string.SelfDestructOnReaction), onReaction, true);
         TextCheckCell replyCell = addSwitch(content);
-        replyCell.setTextAndValueAndCheck(getString(R.string.SelfDestructOnReply), getString(R.string.SelfDestructOnReplyInfo), onReply, true, true);
+        replyCell.setTextAndCheck(getString(R.string.SelfDestructOnReply), onReply, true);
         TextCheckCell timeCell = addSwitch(content);
         timeCell.setTextAndCheck(getString(R.string.SelfDestructOnTime), deadlineMs > 0, true);
         TextSettingsCell deadlineCell = newRow();
         CollapsibleFrame deadlineFrame = addFolded(content, deadlineCell);
 
         addHeader(content, R.string.SelfDestructThen);
-        DelaySliderView delaySlider = new DelaySliderView(context, getString(R.string.SelfDestructDelay), delay, null, rp);
-        CollapsibleFrame delayFrame = addFolded(content, delaySlider);
         TextSettingsCell actionCell = newRow();
         content.addView(actionCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         TextSettingsCell textCell = newRow();
         CollapsibleFrame textFrame = addFolded(content, textCell);
         TextCheckCell bothCell = newSwitch();
-        bothCell.setTextAndCheck(getString(message.getDialogId() > 0 ? R.string.SelfDestructForBoth : R.string.SelfDestructDelete), forAll, false);
+        bothCell.setTextAndCheck(getString(message.getDialogId() > 0 ? R.string.SelfDestructForBoth : R.string.SelfDestructDelete), forAll, true);
         CollapsibleFrame bothFrame = addFolded(content, bothCell);
-        CollapsibleFrame limitFrame = addFolded(content, newInfo(R.string.SelfDestructReplaceLimit));
-        limitFrame.setTag(RecyclerListView.TAG_NOT_SECTION);
-        if (!canReplace) addInfo(content, R.string.SelfDestructDeleteOnly);
-        HeaderCell signHeader = new HeaderCell(context, rp);
-        signHeader.setText(getString(R.string.SelfDestructUntilThen));
-        CollapsibleFrame signHeaderFrame = addFolded(content, signHeader);
-        signHeaderFrame.setTag(RecyclerListView.TAG_NOT_SECTION);
+        TextSettingsCell moreCell = newRow();
+        CollapsibleFrame moreFrame = addFolded(content, moreCell);
+        DelaySliderView delaySlider = new DelaySliderView(context, getString(R.string.SelfDestructDelay), delay, null, rp);
+        CollapsibleFrame delayFrame = addFolded(content, delaySlider);
         TextCheckCell signCell = newSwitch();
         signCell.setTextAndValueAndCheck(getString(R.string.SelfDestructSign), getString(R.string.SelfDestructSignInfo), sign, true, true);
         CollapsibleFrame signFrame = addFolded(content, signCell);
         TextSettingsCell signatureCell = newRow();
         CollapsibleFrame signatureFrame = addFolded(content, signatureCell);
-        addInfo(content, R.string.SelfDestructInfo);
+        CollapsibleFrame deleteOnlyFrame = addFoldedInfo(content, R.string.SelfDestructDeleteOnly);
+        CollapsibleFrame limitFrame = addFoldedInfo(content, R.string.SelfDestructReplaceLimit);
+        CollapsibleFrame infoFrame = addFoldedInfo(content, R.string.SelfDestructInfo);
 
         Runnable refresh = () -> {
             reactionCell.setChecked(onReaction);
@@ -257,20 +260,29 @@ public final class SelfDestructSheet {
             if (deadlineMs > 0) deadlineCell.setTextAndValue(getString(R.string.SelfDestructTime), formatDateTime(deadlineMs / 1000, true), false);
             deadlineFrame.setExpanded(deadlineMs > 0, true);
             // a time is exact
-            delayFrame.setExpanded(onReaction || onReply, true);
-            actionCell.setTextAndValue(getString(R.string.SelfDestructAction), getString(replace ? R.string.SelfDestructReplace : deleteTitle()), replace || !channel);
+            delayFrame.setExpanded(more && (onReaction || onReply), true);
+            actionCell.setTextAndValue(getString(R.string.SelfDestructAction), getString(replace ? R.string.SelfDestructReplace : deleteTitle()), true);
             textCell.setTextAndValue(getString(media ? R.string.SelfDestructCaption : R.string.SelfDestructText),
-                    TextUtils.isEmpty(text) ? getString(R.string.SelfDestructNoCaption) : text, false);
+                    TextUtils.isEmpty(text) ? getString(R.string.SelfDestructNoCaption) : text, true);
             textFrame.setExpanded(replace, true);
-            limitFrame.setExpanded(replace, true);
+            limitFrame.setExpanded(more && replace, true);
+            deleteOnlyFrame.setExpanded(more && !canReplace, true);
+            infoFrame.setExpanded(more, true);
             bothCell.setChecked(forAll);
             bothFrame.setExpanded(!replace && !channel, true);
             boolean offersSignature = offersSignature();
-            signHeaderFrame.setExpanded(offersSignature, true);
             signCell.setChecked(sign);
-            signFrame.setExpanded(offersSignature, true);
+            signFrame.setExpanded(more && offersSignature, true);
             signatureCell.setTextAndValue(getString(R.string.SelfDestructSignature), signature, false);
-            signatureFrame.setExpanded(offersSignature && sign, true);
+            signatureFrame.setExpanded(more && offersSignature && sign, true);
+            if (!more) {
+                // what is set there has to be seen before arming
+                ArrayList<String> set = new ArrayList<>();
+                if ((onReaction || onReply) && delay > 0) set.add(DelaySliderView.label(delay));
+                if (offersSignature && sign) set.add(signature);
+                moreCell.setTextAndValue(getString(R.string.AccDescrMoreOptions), set.isEmpty() ? null : TextUtils.join(" · ", set), false);
+            }
+            moreFrame.setExpanded(!more, true);
         };
 
         reactionCell.setOnClickListener(v -> {
@@ -298,6 +310,11 @@ public final class SelfDestructSheet {
         textCell.setOnClickListener(v -> {
             if (replace) pickText(refresh);
         });
+        moreCell.setOnClickListener(v -> {
+            if (more) return;
+            more = true;
+            refresh.run();
+        });
         bothCell.setOnClickListener(v -> {
             if (replace) return;
             forAll = !forAll;
@@ -321,12 +338,13 @@ public final class SelfDestructSheet {
         arm.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText, rp));
         arm.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(8), Theme.getColor(Theme.key_featuredStickers_addButton, rp),
                 Theme.getColor(Theme.key_featuredStickers_addButtonPressed, rp)));
-        arm.setTag(RecyclerListView.TAG_NOT_SECTION);
         arm.setOnClickListener(v -> {
             delay = delaySlider.getSeconds();
             arm();
         });
-        content.addView(arm, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 8, 16, armed != null ? 0 : 16));
+        LinearLayout buttons = new LinearLayout(context);
+        buttons.setOrientation(LinearLayout.VERTICAL);
+        buttons.addView(arm, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 8, 16, armed != null ? 0 : 16));
 
         if (armed != null) {
             TextView disarm = new TextView(context);
@@ -336,23 +354,40 @@ public final class SelfDestructSheet {
             disarm.setTypeface(AndroidUtilities.bold());
             disarm.setTextColor(Theme.getColor(Theme.key_text_RedBold, rp));
             disarm.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_dialogButtonSelector, rp), 2));
-            disarm.setTag(RecyclerListView.TAG_NOT_SECTION);
             disarm.setOnClickListener(v -> {
                 // whatever is armed by now: it may have been set up again from another screen
                 SelfDestructEntry entry = SelfDestructController.find(message);
                 if (entry != null) SelfDestructController.disarm(account, entry);
                 done(R.raw.fire_off, R.string.SelfDestructDisarmed);
             });
-            content.addView(disarm, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 4, 16, 8));
+            buttons.addView(disarm, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 4, 16, 8));
         }
 
-        SectionsScrollView scrollView = new SectionsScrollView(context, content, rp, true);
-        scrollView.setFillViewport(true);
+        SectionsScrollView scrollView = new SectionsScrollView(context, content, rp, true) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                Point screen = AndroidUtilities.displaySize;
+                int height = MeasureSpec.getSize(heightMeasureSpec);
+                // the chat stays in sight above the sheet; on its side a phone has no room to spare
+                int limit = screen.y > screen.x ? (int) (screen.y * MAX_HEIGHT) : height;
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
+                        MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED ? limit : Math.min(height, limit), MeasureSpec.AT_MOST));
+            }
+
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent ev) {
+                // or a drag back to the top would pull the sheet down
+                if (ev.getAction() == MotionEvent.ACTION_DOWN && canScrollVertically(-1)) getParent().requestDisallowInterceptTouchEvent(true);
+                return super.dispatchTouchEvent(ev);
+            }
+        };
         scrollView.setVerticalScrollBarEnabled(false);
         scrollView.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         LinearLayout wrapper = new LinearLayout(context);
         wrapper.setOrientation(LinearLayout.VERTICAL);
-        wrapper.addView(scrollView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        // the weight only shrinks it, when the buttons need the room
+        wrapper.addView(scrollView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 1f));
+        wrapper.addView(buttons, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         BottomSheet.Builder builder = new BottomSheet.Builder(context, false, rp);
         builder.setCustomView(wrapper);
@@ -580,8 +615,10 @@ public final class SelfDestructSheet {
         return cell;
     }
 
-    private void addInfo(LinearLayout content, int text) {
-        content.addView(newInfo(text), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+    private CollapsibleFrame addFoldedInfo(LinearLayout content, int text) {
+        CollapsibleFrame frame = addFolded(content, newInfo(text));
+        frame.setTag(RecyclerListView.TAG_NOT_SECTION);
+        return frame;
     }
 
     /** A row that belongs to the one above it: it unfolds there instead of popping in and making the sheet jump. */
