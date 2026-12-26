@@ -40,6 +40,7 @@ public abstract class AppTest {
     private static final String[] STORES = {
             "chatlock.ChatLockController",
             "chattimezone.ChatTimeZoneController",
+            "composer.PastedImagesStore",
             "eventschedule.EventScheduleCancelled",
             "eventschedule.EventScheduleController",
             "eventschedule.EventScheduleLastSetup",

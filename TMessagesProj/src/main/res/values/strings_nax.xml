@@ -1287,4 +1287,7 @@
     <string name="SelfDestructListDisarmConfirm">They stay in their chats and won\'t self-destruct.</string>
     <string name="MessageMenuOrderHint">Hold and drag an item to move it.</string>
     <string name="MessageMenuOrderReset">Reset order</string>
+    <string name="PastedImagesLimit">You can attach up to %1$d images to one message.</string>
+    <string name="PastedImagesCaptionLimit">With images, the text can be up to %1$d characters. Make it shorter to send.</string>
+    <string name="PastedImagesRemove">Remove image</string>
 </resources>

@@ -643,6 +643,7 @@ public class ChatActivity extends BaseFragment implements
     private HintView2 guestBotHintView;
     private HintView2 bottomSuggestHintView;
     private ChatActivityTopPanelLayout topPanelLayout;
+    public com.dazewell.gram.composer.PastedImages pastedImages; // NagramX (#paste-images): the images waiting above the message box, null where a chat has none
     private com.dazewell.gram.chattimezone.PeerNightChip peerNightChip; // NagramX (#send-in-morning): "Send at 09:00" over the message box while it is night for the peer
     private com.dazewell.gram.scheduledbanner.ScheduledBanner scheduledBanner; // NagramX: each open chat owns its countdown
 
@@ -8257,6 +8258,7 @@ public class ChatActivity extends BaseFragment implements
             contentView.addView(mentionContainer, indexToAdd, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 110, Gravity.LEFT | Gravity.BOTTOM));
         }
         createPeerNightChip(); // NagramX (#send-in-morning)
+        createPastedImages();
         contentPreviewViewerDelegate = new ContentPreviewViewer.ContentPreviewViewerDelegate() {
             @Override
             public void sendSticker(TLRPC.Document sticker, String query, Object parent, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
@@ -13052,6 +13054,10 @@ public class ChatActivity extends BaseFragment implements
                 - chatInputViewsContainer.getInputBubbleHeight()
                 - getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM)
                 - chatInputViewsContainer.getInputBubbleBottomLift() - dp(4);
+            if (pastedImages != null) { // NagramX (#paste-images): the row sits on the input, the rest on the row
+                pastedImages.setPosition(baseTranslationY2, (int) getTopicTabsSideSize(TopicsTabsView.Position.LEFT));
+                baseTranslationY2 -= pastedImages.getReach();
+            }
             sideControlsButtonsLayout.setTranslationY(baseTranslationY2);
             if (peerNightChip != null) peerNightChip.setTranslationY(baseTranslationY2); // NagramX (#send-in-morning)
         }
@@ -14411,6 +14417,7 @@ public class ChatActivity extends BaseFragment implements
             // NagramX: getInputBubbleHeight() is the island plus the MD3 Composer island's reach above it.
             paddingBottom = blurredViewBottomOffset + chatInputViewsContainer.getInputBubbleBottomLift() + dp(7)
                 + chatInputViewsContainer.getInputBubbleHeight()
+                + pastedImagesReach() // NagramX (#paste-images)
                 + getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM)
                 + windowInsetsStateHolder.getAnimatedMaxBottomInset();
         }
@@ -14424,7 +14431,8 @@ public class ChatActivity extends BaseFragment implements
         // derived from a budget that subtracts the keyboard inset, so a keyboard that grows by d shrinks the island
         // by d and leaves the padding - and the history - exactly where it was. Correcting by the island alone would
         // scroll by that d for nothing. Plain keyboard moves never arm, because the island itself doesn't move.
-        final int islandHeightNow = (int) inputIslandHeightCurrent;
+        final float islandHeight = inputIslandHeightCurrent + pastedImagesReach(); // NagramX (#paste-images): the row pushes the history like a taller island
+        final int islandHeightNow = (int) islandHeight;
         final boolean islandResizing = chatLayoutManager != null && lastIslandHeight >= 0
             && islandHeightNow != (int) lastIslandHeight;
         final boolean paddingMoving = lastPaddingBottom >= 0 && (int) paddingBottom != (int) lastPaddingBottom;
@@ -14445,7 +14453,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         }
-        lastIslandHeight = inputIslandHeightCurrent;
+        lastIslandHeight = islandHeight;
         lastPaddingBottom = paddingBottom;
 
         final int paddingTop = (int) chatListViewPaddingTop;
@@ -14489,7 +14497,7 @@ public class ChatActivity extends BaseFragment implements
         if (undoView != null) {
             undoView.setAdditionalTranslationY(
                 windowInsetsStateHolder.getAnimatedMaxBottomInset() + chatInputViewsContainer.getInputBubbleBottomLift() + dp(7)
-                    + chatInputViewsContainer.getInputBubbleHeight() + getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM));
+                    + chatInputViewsContainer.getInputBubbleHeight() + pastedImagesReach() + getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM));
         }
 
         checkUi_topPanelPositions();
@@ -17615,6 +17623,7 @@ public class ChatActivity extends BaseFragment implements
         // and could otherwise no longer tell a bare staged forward from one carrying a typed comment.
         if (beforeSend) {
             naxForwardComposerEmpty = messagePreviewParams != null && messagePreviewParams.forwardMessages != null
+                    && (pastedImages == null || pastedImages.count() == 0) // NagramX (#paste-images)
                     && (chatActivityEnterView == null || TextUtils.isEmpty(chatActivityEnterView.getFieldText()));
         }
         if (beforeSend != NekoConfig.sendCommentAfterForward.Bool()) return;
@@ -34086,6 +34095,7 @@ public class ChatActivity extends BaseFragment implements
             scheduledBanner = new com.dazewell.gram.scheduledbanner.ScheduledBanner(getContext(), topPanelLayout, currentAccount, dialog_id, isTopic ? threadMessageId : 0, themeDelegate, this::openScheduledMessages);
             if (!isPaused) scheduledBanner.resume();
         }
+        if (pastedImages != null) pastedImages.requestUpdate(); // NagramX (#paste-images)
         if (peerNightChip != null) peerNightChip.requestUpdate(); // NagramX (#send-in-morning): a peek expanded into the chat
         nkUpdateChatMenu(); // NagramX: a peek expanded into the chat shows its header icons
         if (currentUser != null && audioCallIconItem != null) {
@@ -34176,6 +34186,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        if (pastedImages != null) pastedImages.resume(); // NagramX (#paste-images)
         if (peerNightChip != null) peerNightChip.resume(); // NagramX (#send-in-morning)
         if (scheduledBanner != null) scheduledBanner.resume(); // NagramX: refresh against server time after returning
         // NagramX: re-cover a "require password" chat if backgrounding cleared its unlock, and drive the
@@ -34225,6 +34236,7 @@ public class ChatActivity extends BaseFragment implements
 
                 return Math.round(windowInsetsStateHolder.getAnimatedMaxBottomInset()
                     + getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM)
+                    + pastedImagesReach()
                     + (chatInputViewsContainer.getInputBubbleHeight() + chatInputViewsContainer.getInputBubbleBottomLift() + dp(7)));
             }
 
@@ -34768,6 +34780,7 @@ public class ChatActivity extends BaseFragment implements
     private TLRPC.DraftMessage pausedDraft;
     private boolean pausedDraftSaved;
     public void applyDraftMaybe(boolean canClear, boolean forceSet) {
+        if (pastedImages != null) pastedImages.requestUpdate(); // NagramX (#paste-images): switching topics inside the chat passes here
         if (chatActivityEnterView == null || chatMode != 0 && chatMode != MODE_SUGGESTIONS && (chatMode != MODE_SAVED || getUserConfig().getClientUserId() != getSavedDialogId())) {
             return;
         }
@@ -40871,6 +40884,30 @@ public class ChatActivity extends BaseFragment implements
             return false;
         }
         return !nkBookmarks && currentEncryptedChat == null && (bottomChannelButtonsLayout == null || bottomChannelButtonsLayout.getVisibility() != View.VISIBLE) && (!isThreadChat() || isTopic); // NagramX: #bookmarks-chat
+    }
+
+    // NagramX (#paste-images)
+    private void createPastedImages() {
+        pastedImages = null;
+        if (isInsideContainer || nkBookmarks || chatMode != MODE_DEFAULT && chatMode != MODE_SCHEDULED && chatMode != MODE_SAVED && chatMode != MODE_SUGGESTIONS) return;
+        pastedImages = new com.dazewell.gram.composer.PastedImages(this, contentView, mentionContainer, new com.dazewell.gram.composer.PastedImages.Host() {
+            @Override
+            public boolean canShow() {
+                return !isInPreviewMode() && !isInPollAddOptionMode() && editingMessageObject == null
+                        && bottomViewsVisibilityController.getCurrentPriorityContainerId() == MESSAGE_INPUT_CONTAINER
+                        && chatActivityEnterView != null && !chatActivityEnterView.isMessageEditExpanded();
+            }
+
+            @Override
+            public void onReachChanged() {
+                checkUi_inputIslandHeight();
+            }
+        });
+        pastedImages.requestUpdate();
+    }
+
+    private float pastedImagesReach() {
+        return pastedImages != null ? pastedImages.getReach() : 0;
     }
 
     // NagramX (#send-in-morning)
@@ -54306,6 +54343,7 @@ public class ChatActivity extends BaseFragment implements
         chatInputViewsContainer.setInputBubbleBottomInset(chatActivityEnterView != null ? chatActivityEnterView.getInputBubbleBottomInset() : 0);
         chatInputViewsContainer.setInputBubbleBottomLiftReduction(calculateInputIslandBottomLiftReduction());
         updatePagedownButtonsPosition();
+        if (pastedImages != null) pastedImages.requestUpdate(); // NagramX (#paste-images)
         if (peerNightChip != null) peerNightChip.requestUpdate(); // NagramX (#send-in-morning): selection, search and the fullscreen field swap the composer through here
         updateBotforumTabsBottomMargin();
         checkUi_botMenuPosition();

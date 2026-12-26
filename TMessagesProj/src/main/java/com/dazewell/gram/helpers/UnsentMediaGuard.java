@@ -32,6 +32,7 @@ public final class UnsentMediaGuard {
     // Called on cacheClearQueue before the cleanup lists any file. The locks last for the process, which only delays
     // the cleanup of a message sent or deleted since. False means a database could not be read, so nothing may be deleted.
     public static boolean lockFiles() {
+        com.dazewell.gram.composer.PastedImagesStore.lockFiles();
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
             if (UserConfig.getInstance(account).isClientActivated() && !lockFiles(account)) {
                 return false;
