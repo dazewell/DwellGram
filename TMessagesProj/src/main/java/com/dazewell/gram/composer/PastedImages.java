@@ -180,7 +180,7 @@ public final class PastedImages {
         });
         if (!host.canShow()) { // the full-size editor hides the row
             BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check,
-                    LocaleController.formatString(R.string.PastedImagesAdded, count()), fragment.getResourceProvider()).show();
+                    LocaleController.formatString(R.string.PastedImagesAdded, count())).show();
         }
     }
 
