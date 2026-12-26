@@ -1336,11 +1336,14 @@ public class MessageHelper extends BaseController {
         if (caption == null && isCopyableAsText(messageObject)) {
             caption = ChatActivity.getMessageContent(messageObject, 0, false);
         }
-        if ((messageObject.isSticker() || messageObject.isAnimatedSticker()) && messageObject.getDocument() != null) {
+        // NagramX: a single emoji is text too, but it reports itself as an animated sticker and getDocument()
+        // hands back its animation, so both media branches below would send that file instead of the emoji.
+        boolean animatedEmoji = messageObject.isAnimatedEmoji();
+        if (!animatedEmoji && (messageObject.isSticker() || messageObject.isAnimatedSticker()) && messageObject.getDocument() != null) {
             SendMessagesHelper.getInstance(currentAccount).sendSticker(messageObject.getDocument(), null, targetDialogId, null, null, replyTo, replyToTopMsg, null, quote, null, notify, scheduleDate, 0, false, null, sendMessageChatArguments, payStars, monoForumPeerId, suggestionParams, false, messageParams);
             return true;
         }
-        String path = getPathToMessage(messageObject, currentAccount);
+        String path = animatedEmoji ? null : getPathToMessage(messageObject, currentAccount);
         if (!TextUtils.isEmpty(path)) {
             ArrayList<TLRPC.MessageEntity> entities = caption != null ? messageObject.messageOwner.entities : null;
             if (messageObject.isRoundVideo()) {
