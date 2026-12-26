@@ -89,11 +89,12 @@ public final class MessageMenuOrder {
         item(PIN, 13, 14); // pin, unpin
         item(EDIT, 12);
         item(REPORT, 23);
-        item(EDITS_HISTORY, 133801);
-        item(READ_MESSAGE, 133803);
         item(DELETE, 1);
         item(ADMIN, 2019);
         item(PERMISSIONS, 2020);
+        // ChatActivity puts these two just before the last row, which is Details unless it is turned off
+        item(EDITS_HISTORY, 133801);
+        item(READ_MESSAGE, 133803);
         item(DETAILS, 2012);
     }
 
