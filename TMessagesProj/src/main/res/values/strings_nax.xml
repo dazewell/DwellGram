@@ -1285,4 +1285,6 @@
     <string name="SelfDestructListDisarmCount_other">Disarm %1$d messages?</string>
     <string name="SelfDestructListDisarmedSome">Disarmed %1$d of %2$d. The rest had gone off or changed already.</string>
     <string name="SelfDestructListDisarmConfirm">They stay in their chats and won\'t self-destruct.</string>
+    <string name="MessageMenuOrderHint">Hold and drag an item to move it.</string>
+    <string name="MessageMenuOrderReset">Reset order</string>
 </resources>

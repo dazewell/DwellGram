@@ -11,6 +11,7 @@ def appClasses = [
         "$gram/composer/ComposerListEditing.java",
         "$gram/hidename/HideNameText.java",
         "$gram/messageimage/MessageImageText.java",
+        "$gram/messagemenu/MessageMenuOrder.java",
         "$gram/notifprofiles/NotificationProfileIds.java",
         "$gram/notifprofiles/NotificationSchedule.java",
         "$gram/search/DmSearchCriteria.java",

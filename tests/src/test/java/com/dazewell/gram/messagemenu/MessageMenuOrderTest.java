@@ -1,0 +1,80 @@
+package com.dazewell.gram.messagemenu;
+
+import static org.junit.Assert.assertEquals;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+
+public class MessageMenuOrderTest {
+
+    private static final int RETRY = 0, DELETE = 1, FORWARD = 2, COPY = 3, REPLY = 8, UNPIN = 14, STOP_POLL = 26;
+
+    /** Applies the order and checks that titles and icons moved together with their options. */
+    private static List<Integer> menu(String stored, Integer... options) {
+        final List<Integer> ids = new ArrayList<>(Arrays.asList(options));
+        final List<Integer> icons = new ArrayList<>();
+        final List<CharSequence> items = new ArrayList<>();
+        for (int id : ids) {
+            icons.add(id + 5000);
+            items.add("title " + id);
+        }
+        MessageMenuOrder.apply(stored, icons, items, ids);
+        for (int i = 0; i < ids.size(); i++) {
+            assertEquals(ids.get(i) + 5000, (int) icons.get(i));
+            assertEquals("title " + ids.get(i), items.get(i));
+        }
+        return ids;
+    }
+
+    @Test
+    public void neverEditedLeavesTheMenuAlone() {
+        assertEquals(Arrays.asList(DELETE, REPLY, COPY), menu("", DELETE, REPLY, COPY));
+        assertEquals(Arrays.asList(DELETE, REPLY, COPY), menu(null, DELETE, REPLY, COPY));
+    }
+
+    @Test
+    public void storedOrderSortsTheMenu() {
+        assertEquals(Arrays.asList(DELETE, FORWARD, REPLY, COPY),
+                menu("delete,forward,reply,copy", REPLY, COPY, FORWARD, DELETE));
+    }
+
+    @Test
+    public void unlistedItemsKeepTheirSlot() {
+        assertEquals(Arrays.asList(RETRY, DELETE, STOP_POLL, REPLY),
+                menu("delete,reply", RETRY, REPLY, STOP_POLL, DELETE));
+    }
+
+    @Test
+    public void bothStatesOfAnItemShareItsPlace() {
+        assertEquals(Arrays.asList(UNPIN, REPLY), menu("pin,reply", REPLY, UNPIN));
+    }
+
+    @Test
+    public void applyingTwiceChangesNothing() {
+        final List<Integer> once = menu("delete,copy,reply", REPLY, COPY, STOP_POLL, DELETE);
+        assertEquals(once, menu("delete,copy,reply", once.toArray(new Integer[0])));
+    }
+
+    @Test
+    public void parseAlwaysHoldsEveryKeyOnce() {
+        final List<String> all = MessageMenuOrder.parse("");
+        for (String stored : new String[]{null, ",,", "nonsense", "delete, delete,gone,reply", "details"}) {
+            final List<String> parsed = MessageMenuOrder.parse(stored);
+            assertEquals(all.size(), parsed.size());
+            assertEquals(new HashSet<>(all), new HashSet<>(parsed));
+        }
+    }
+
+    @Test
+    public void newItemFollowsItsDefaultNeighbour() {
+        final List<String> stored = MessageMenuOrder.parse("");
+        stored.remove("stash");
+        stored.remove("repeat_copy");
+        stored.add(0, "repeat_copy");
+        assertEquals("stash", MessageMenuOrder.parse(String.join(",", stored)).get(1));
+    }
+}
