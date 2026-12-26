@@ -35652,6 +35652,7 @@ public class ChatActivity extends BaseFragment implements
                     icons.add(idx, R.drawable.msg_view_file);
                 }
             }
+            com.dazewell.gram.messagemenu.MessageMenuOrder.apply(NaConfig.INSTANCE.getMessageMenuOrder().String(), icons, items, options); // NagramX: again, as the items above were added after fillMessageMenu sorted
             // AyuMoments menu end
 
             if (options.isEmpty() && optionsView == null) {
@@ -39340,7 +39341,7 @@ public class ChatActivity extends BaseFragment implements
     // NagramX: message menu items with no long-press action of their own open the menu's settings
     public boolean openMessageMenuSettings() {
         closeMenu();
-        showDialog(tw.nekomimi.nekogram.settings.NekoChatSettingsActivity.createMessageMenuAlert(this));
+        showDialog(com.dazewell.gram.messagemenu.MessageMenuDialog.create(this));
         return true;
     }
 
@@ -53640,7 +53641,7 @@ public class ChatActivity extends BaseFragment implements
                     && message.type != MessageObject.TYPE_GIFT_STARS;
                 if (canForward) {
                     allowForward = true;
-                    if (!GroupedIconsView.useGroupedIcons() || allowEdit) {
+                    if ((!GroupedIconsView.useGroupedIcons() || allowEdit) && NaConfig.INSTANCE.getShowForward().Bool()) {
                         items.add(LocaleController.getString(R.string.Forward));
                         options.add(OPTION_FORWARD);
                         icons.add(NaConfig.INSTANCE.getShowNoQuoteForward().Bool() ? R.drawable.msg_forward : R.drawable.msg_forward_noquote);
@@ -54069,6 +54070,7 @@ public class ChatActivity extends BaseFragment implements
             options.add(nkbtn_detail);
             icons.add(R.drawable.msg_info);
         }
+        com.dazewell.gram.messagemenu.MessageMenuOrder.apply(NaConfig.INSTANCE.getMessageMenuOrder().String(), icons, items, options); // NagramX: the user's own order, for every menu filled here
         this.lastMessageMenuStatus = new MessageMenuStatus(allowCopy, allowCopyPhoto, allowCopyLink, allowCopyLinkPm, allowDelete, allowEdit, allowReply, allowReplyPm, allowForward);
     }
 

@@ -1333,6 +1333,20 @@ object NaConfig {
             ConfigItem.configTypeString,
             ""
         )
+    // Message menu's Forward row only; the grouped icon row keeps its Forward button.
+    val showForward =
+        addConfig(
+            "ShowForward",
+            ConfigItem.configTypeBool,
+            true
+        )
+    // Empty means never reordered: the message menu keeps its built-in order. See MessageMenuOrder.
+    val messageMenuOrder =
+        addConfig(
+            "MessageMenuOrder",
+            ConfigItem.configTypeString,
+            ""
+        )
     val mediaViewerMenuItemForward =
         addConfig(
             "MediaViewerMenuItemForward",
