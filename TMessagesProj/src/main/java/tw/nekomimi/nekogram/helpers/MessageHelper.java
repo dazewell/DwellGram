@@ -1333,7 +1333,7 @@ public class MessageHelper extends BaseController {
         SendMessageChatArguments sendMessageChatArguments = createSendMessageChatArguments(quickReplyShortcut, quickReplyShortcutId);
         HashMap<String, String> messageParams = copyRepostMarkerParams(repostMarkerParams);
         CharSequence caption = hideCaption ? null : ChatActivity.getMessageCaption(messageObject, messageGroup, null);
-        if (caption == null && (messageObject.type == 0 || messageObject.isAnimatedEmoji())) {
+        if (caption == null && isCopyableAsText(messageObject)) {
             caption = ChatActivity.getMessageContent(messageObject, 0, false);
         }
         if ((messageObject.isSticker() || messageObject.isAnimatedSticker()) && messageObject.getDocument() != null) {
@@ -1361,7 +1361,7 @@ public class MessageHelper extends BaseController {
                 return true;
             }
         }
-        if (caption != null && (messageObject.type == 0 || messageObject.isAnimatedEmoji()) && !TextUtils.isEmpty(caption)) {
+        if (caption != null && isCopyableAsText(messageObject) && !TextUtils.isEmpty(caption)) {
             SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(caption.toString(), targetDialogId, replyTo, replyToTopMsg, null, false, messageObject.messageOwner.entities, null, messageParams, notify, scheduleDate, 0, null, false);
             params.replyQuote = quote;
             params.sendMessageChatArguments = sendMessageChatArguments;
@@ -1782,6 +1782,12 @@ public class MessageHelper extends BaseController {
         return true;
     }
 
+    // NagramX: a message of nothing but emoji is text on the wire but gets its own TYPE_EMOJIS. Missing
+    // it here sends the message down the plain forward, which drops its reply.
+    private static boolean isCopyableAsText(MessageObject messageObject) {
+        return messageObject.type == MessageObject.TYPE_TEXT || messageObject.type == MessageObject.TYPE_EMOJIS || messageObject.isAnimatedEmoji();
+    }
+
     private boolean canSendSingleMessageAsCopy(MessageObject messageObject) {
         if (messageObject == null || messageObject.messageOwner == null) {
             return false;
@@ -1792,7 +1798,7 @@ public class MessageHelper extends BaseController {
         if (messageObject.type == MessageObject.TYPE_CONTACT || messageObject.type == MessageObject.TYPE_GEO) {
             return false;
         }
-        return messageObject.type == MessageObject.TYPE_TEXT || messageObject.isAnimatedEmoji() || messageObject.isSticker() || messageObject.isAnimatedSticker() || messageObject.isPhoto() || messageObject.isVideo() || messageObject.getDocument() != null || ChatActivity.getMessageCaption(messageObject, null, null) != null;
+        return isCopyableAsText(messageObject) || messageObject.isSticker() || messageObject.isAnimatedSticker() || messageObject.isPhoto() || messageObject.isVideo() || messageObject.getDocument() != null || ChatActivity.getMessageCaption(messageObject, null, null) != null;
     }
 
     public boolean shouldRepeatMessagesAsCopy(ArrayList<MessageObject> messages, TLRPC.Chat currentChat) {
