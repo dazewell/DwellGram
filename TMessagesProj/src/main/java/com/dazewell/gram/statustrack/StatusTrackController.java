@@ -869,6 +869,7 @@ public final class StatusTrackController {
             ensureChannel(ctx);
             TLRPC.User user = MessagesController.getInstance(account).getUser(t.uid);
             String name = user != null ? UserObject.getUserName(user) : Long.toString(t.uid);
+            name = com.dazewell.gram.hidename.HideNameNotifications.name(account, t.uid, name);
             // the same preview policy as message notifications while the passcode is up
             boolean waitingForPasscode = AndroidUtilities.needShowPasscode() || org.telegram.messenger.SharedConfig.isWaitingForPasscodeEnter;
             String text = ended == null ? LocaleController.getString(R.string.StatusTrackIsOnline)

@@ -20,7 +20,7 @@ import org.telegram.ui.Components.ChatAvatarContainer;
 public final class HideNameHeader {
 
     // Fixed, because the theme's own avatar gray is an accent colour in some Monet themes. White letters read on it in light and dark.
-    private static final int GRAY = 0xFF8A939B;
+    static final int GRAY = 0xFF8A939B;
 
     private HideNameHeader() {}
 
@@ -104,7 +104,7 @@ public final class HideNameHeader {
         }
     }
 
-    private static int iconType(int account, long dialogId) {
+    static int iconType(int account, long dialogId) {
         MessagesController controller = MessagesController.getInstance(account);
         if (DialogObject.isChatDialog(dialogId)) {
             return ChatObject.isChannelAndNotMegaGroup(controller.getChat(-dialogId)) ? AvatarDrawable.AVATAR_TYPE_FILTER_CHANNELS : AvatarDrawable.AVATAR_TYPE_FILTER_GROUPS;

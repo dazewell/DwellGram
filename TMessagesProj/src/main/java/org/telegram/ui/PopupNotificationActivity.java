@@ -1313,7 +1313,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
         }
 
         if (currentChat != null) {
-            nameTextView.setText(currentChat.title);
+            nameTextView.setText(com.dazewell.gram.hidename.HideNameNotifications.name(currentMessageObject.currentAccount, dialogId, currentChat.title)); // NagramX: #hide-name
             if (currentUser != null) {
                 onlineTextView.setText(UserObject.getUserName(currentUser));
             } else {
@@ -1354,6 +1354,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
         } else {
             nameTextView.setText(UserObject.getUserName(currentUser));
         }
+        nameTextView.setText(com.dazewell.gram.hidename.HideNameNotifications.name(currentMessageObject.currentAccount, currentMessageObject.getDialogId(), nameTextView.getText().toString())); // NagramX: #hide-name
         if (currentUser != null && currentUser.id == UserObject.VERIFY) {
             onlineTextView.setText(LocaleController.getString(R.string.VerifyCodesNotifications));
         } else if (currentUser != null && currentUser.id == 777000) {
@@ -1380,6 +1381,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
         if (currentMessageObject == null) {
             return;
         }
+        if (com.dazewell.gram.hidename.HideNameNotifications.applyPopupPhoto(avatarImageView, currentMessageObject.currentAccount, currentMessageObject.getDialogId())) return; // NagramX: #hide-name
         if (currentChat != null) {
             TLRPC.Chat chat = MessagesController.getInstance(currentMessageObject.currentAccount).getChat(currentChat.id);
             if (chat == null) {

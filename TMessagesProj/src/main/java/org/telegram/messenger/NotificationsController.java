@@ -1913,7 +1913,13 @@ public class NotificationsController extends BaseController implements Notificat
                 !NaConfig.INSTANCE.getShowNotificationPreviewWhenLocked().Bool();
     }
 
+    // NagramX: #hide-name, a push or service text has the real name inside, so every return of the original goes through here
     public String getShortStringForMessage(MessageObject messageObject, String[] userName, boolean[] preview) {
+        String text = naxShortStringForMessage(messageObject, userName, preview);
+        return com.dazewell.gram.hidename.HideNameNotifications.text(messageObject, text, userName, preview == null || preview[0]);
+    }
+
+    private String naxShortStringForMessage(MessageObject messageObject, String[] userName, boolean[] preview) {
         if (shouldHideNotificationContentForPasscode()) {
             return LocaleController.getString(R.string.NotificationHiddenMessage);
         }
@@ -1980,7 +1986,7 @@ public class NotificationsController extends BaseController implements Notificat
         if (fromId > 0) {
             TLRPC.User user = getMessagesController().getUser(fromId);
             if (user != null) {
-                name = UserObject.getUserName(user);
+                name = com.dazewell.gram.hidename.HideNameNotifications.senderName(currentAccount, dialogId, fromId, UserObject.getUserName(user)); // NagramX: #hide-name
                 if (chat_id != 0) {
                     userName[0] = name;
                 } else {
@@ -2611,7 +2617,12 @@ public class NotificationsController extends BaseController implements Notificat
         return stringBuilder.toString();
     }
 
+    // NagramX: #hide-name, same as getShortStringForMessage
     private String getStringForMessage(MessageObject messageObject, boolean shortMessage, boolean[] text, boolean[] preview) {
+        return com.dazewell.gram.hidename.HideNameNotifications.text(messageObject, naxStringForMessage(messageObject, shortMessage, text, preview), null, true);
+    }
+
+    private String naxStringForMessage(MessageObject messageObject, boolean shortMessage, boolean[] text, boolean[] preview) {
         if (shouldHideNotificationContentForPasscode()) {
             return LocaleController.getString(R.string.YouHaveNewMessage);
         }
@@ -2684,7 +2695,7 @@ public class NotificationsController extends BaseController implements Notificat
             } else {
                 TLRPC.User user = getMessagesController().getUser(fromId);
                 if (user != null) {
-                    name = UserObject.getUserName(user);
+                    name = com.dazewell.gram.hidename.HideNameNotifications.senderName(currentAccount, dialogId, fromId, UserObject.getUserName(user)); // NagramX: #hide-name
                 }
             }
         } else {
@@ -3742,6 +3753,11 @@ public class NotificationsController extends BaseController implements Notificat
         }
         try {
             String id = "ndid_" + did;
+            // NagramX: #hide-name, Android draws a conversation from its shortcut. The cached person can't be used: it is keyed by user, so a group both are in leaves the real one there
+            final boolean naxHidden = com.dazewell.gram.hidename.HideNameController.isHidden(currentAccount, did);
+            if (naxHidden) {
+                person = com.dazewell.gram.hidename.HideNameNotifications.person(currentAccount, did, name, !shouldHideNotificationContentForPasscode());
+            }
 
             Intent shortcutIntent = new Intent(ApplicationLoader.applicationContext, OpenChatReceiver.class);
             shortcutIntent.setAction("com.tmessages.openchat" + Math.random() + Integer.MAX_VALUE);
@@ -3752,7 +3768,7 @@ public class NotificationsController extends BaseController implements Notificat
             }
 
             ShortcutInfoCompat.Builder shortcutBuilder = new ShortcutInfoCompat.Builder(ApplicationLoader.applicationContext, id)
-                    .setShortLabel(chat != null ? name : UserObject.getFirstName(user))
+                    .setShortLabel(chat != null || naxHidden ? name : UserObject.getFirstName(user))
                     .setLongLabel(name)
                     .setIntent(new Intent(Intent.ACTION_DEFAULT))
                     .setIntent(shortcutIntent)
@@ -4278,6 +4294,7 @@ public class NotificationsController extends BaseController implements Notificat
             java.util.HashSet<Long> naxCoveredSet = com.dazewell.gram.chatprivacy.NotificationCoverController.collectCovered(currentAccount, naxMessagesByDialogs);
             // NagramX: per-chat notification profiles, read once per rebuild so the summary and the children agree
             LongSparseArray<Integer> naxProfiles = com.dazewell.gram.notifprofiles.NotificationProfiles.collect(currentAccount, naxMessagesByDialogs);
+            com.dazewell.gram.hidename.HideNameNotifications.renameChannels(currentAccount, naxMessagesByDialogs); // NagramX: #hide-name
             if (!naxCoveredSet.isEmpty()) {
                 AndroidUtilities.runOnUIThread(() -> {
                     boolean popupChanged = false;
@@ -4450,6 +4467,7 @@ public class NotificationsController extends BaseController implements Notificat
             } else {
                 chatName = UserObject.getUserName(user);
             }
+            chatName = com.dazewell.gram.hidename.HideNameNotifications.name(currentAccount, dialog_id, chatName); // NagramX: #hide-name
             boolean hideNotificationContent = shouldHideNotificationContentForPasscode();
             final boolean allowSummary = !"samsung".equalsIgnoreCase(Build.MANUFACTURER);
             if (DialogObject.isEncryptedDialog(dialog_id) || allowSummary && pushDialogs.size() > 1 || hideNotificationContent) {
@@ -4787,7 +4805,7 @@ public class NotificationsController extends BaseController implements Notificat
                 if (hideNotificationContent) {
                     photoPath = null;
                 } else {
-                    if (pushDialogs.size() == 1 && Build.VERSION.SDK_INT < 28) {
+                    if (pushDialogs.size() == 1 && Build.VERSION.SDK_INT < 28 && !com.dazewell.gram.hidename.HideNameController.isHidden(currentAccount, dialog_id)) { // NagramX: #hide-name
                         if (chat != null) {
                             if (chat.photo != null && chat.photo.photo_small != null && chat.photo.photo_small.volume_id != 0 && chat.photo.photo_small.local_id != 0) {
                                 photoPath = chat.photo.photo_small;
@@ -5273,6 +5291,7 @@ public class NotificationsController extends BaseController implements Notificat
                     } else {
                         name = storyPushMessages.get(0).localName;
                     }
+                    name = com.dazewell.gram.hidename.HideNameNotifications.name(currentAccount, dialogId, name); // NagramX: #hide-name, the conversation title before Android 9
                 } else {
                     name = LocaleController.formatPluralString("Stories", storyPushMessages.size());
                 }
@@ -5379,6 +5398,18 @@ public class NotificationsController extends BaseController implements Notificat
                 name = LocaleController.getString(R.string.SecretChatName);
                 photoPath = null;
             }
+            // NagramX: #hide-name; a chat's title comes from getTitle, which may have a topic in front of it
+            Bitmap naxPhoto = null;
+            if (!dialogKey.story && !hideNotificationContent && !DialogObject.isEncryptedDialog(dialogId) && com.dazewell.gram.hidename.HideNameController.isHidden(currentAccount, dialogId)) {
+                if (chat == null && dialogId != selfUserId) {
+                    name = com.dazewell.gram.hidename.HideNameController.label(currentAccount, dialogId);
+                }
+                photoPath = null;
+                naxPhoto = com.dazewell.gram.hidename.HideNameNotifications.photo(currentAccount, dialogId);
+                if (Build.VERSION.SDK_INT < 28) {
+                    avatarBitmap = naxPhoto;
+                }
+            }
             if (lastMessageObject != null && lastMessageObject.isStoryReactionPush && !preferences.getBoolean("EnableReactionsPreview", true)) {
                 canReply = false;
                 name = LocaleController.getString(R.string.NotificationHiddenChatName);
@@ -5424,6 +5455,7 @@ public class NotificationsController extends BaseController implements Notificat
                 if (avatarFile != null && avatarFile.exists() && Build.VERSION.SDK_INT >= 28) {
                     loadRoundAvatar(dialogId, avatarFile, personBuilder);
                 }
+                com.dazewell.gram.hidename.HideNameNotifications.setPhoto(personBuilder, naxPhoto); // NagramX: #hide-name
                 personCache.put(-chat.id, personBuilder.build());
             }
 
@@ -5634,7 +5666,9 @@ public class NotificationsController extends BaseController implements Notificat
                         personName = senderName[0];
                     }
 
-                    if (person == null || !TextUtils.equals(person.getName(), personName)) {
+                    // NagramX: #hide-name, the cache is keyed by user and name, which a group both are in may share: keep the stand-in photo out of it, and the real one out of here
+                    final boolean naxStandIn = naxPhoto != null && (DialogObject.isUserDialog(dialogId) || isChannel);
+                    if (naxStandIn || person == null || !TextUtils.equals(person.getName(), personName)) {
                         Person.Builder personBuilder = new Person.Builder().setName(personName);
                         if (preview[0] && !DialogObject.isEncryptedDialog(dialogId) && Build.VERSION.SDK_INT >= 28) {
                             File avatar = null;
@@ -5667,9 +5701,12 @@ public class NotificationsController extends BaseController implements Notificat
                                 }
                             }
                             loadRoundAvatar(dialogId, avatar, personBuilder);
+                            if (naxStandIn) {
+                                com.dazewell.gram.hidename.HideNameNotifications.setPhoto(personBuilder, naxPhoto); // NagramX: #hide-name
+                            }
                         }
                         person = personBuilder.build();
-                        personCache.put(uid, person);
+                        if (!naxStandIn) personCache.put(uid, person);
                     }
 
 
@@ -6167,6 +6204,13 @@ public class NotificationsController extends BaseController implements Notificat
                     getMessagesController().putUser(user1, true);
                 }
             }
+            // NagramX: #hide-name
+            Bitmap naxPhoto = com.dazewell.gram.hidename.HideNameNotifications.photo(currentAccount, notification.dialogId);
+            if (com.dazewell.gram.hidename.HideNameController.isHidden(currentAccount, notification.dialogId)) {
+                names.add(com.dazewell.gram.hidename.HideNameController.label(currentAccount, notification.dialogId));
+                if (naxPhoto != null) avatars.add(naxPhoto);
+                continue;
+            }
             String username;
             File avatar = null;
             if (user1 != null) {
@@ -6281,6 +6325,8 @@ public class NotificationsController extends BaseController implements Notificat
                     canvas.drawCircle(x + sz * s / 2, y + sz * s / 2, sz * s / 2, paint);
 
                     avatarBitmap.recycle();
+                } else if (obj instanceof Bitmap) { // NagramX: #hide-name, a stand-in photo that is round already
+                    canvas.drawBitmap((Bitmap) obj, null, new android.graphics.RectF(x, y, x + sz * s, y + sz * s), new Paint(Paint.FILTER_BITMAP_FLAG));
                 } else if (obj instanceof TLRPC.User) {
                     TLRPC.User user = (TLRPC.User) obj;
                     int[] colors = new int[] {
@@ -6822,6 +6868,9 @@ public class NotificationsController extends BaseController implements Notificat
     private String getTitle(TLRPC.Chat chat) {
         if (chat == null) {
             return null;
+        }
+        if (com.dazewell.gram.hidename.HideNameController.isHidden(currentAccount, -chat.id)) { // NagramX: #hide-name
+            return com.dazewell.gram.hidename.HideNameController.label(currentAccount, -chat.id);
         }
 
         if (chat.monoforum) {

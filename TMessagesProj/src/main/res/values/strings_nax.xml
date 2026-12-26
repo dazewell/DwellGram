@@ -93,9 +93,9 @@
     <string name="HideNameScopeChat">Chat</string>
     <string name="HideNameScopeList">List</string>
     <string name="HideNameScopeBoth">Both</string>
-    <string name="HideNameScopeChatInfo">The header at the top of the open chat</string>
-    <string name="HideNameScopeListInfo">The chat list and its folders</string>
-    <string name="HideNameScopeBothInfo">The chat header and the chat list</string>
+    <string name="HideNameScopeChatInfo">The header at the top of the open chat, and notifications</string>
+    <string name="HideNameScopeListInfo">The chat list, its folders and notifications</string>
+    <string name="HideNameScopeBothInfo">The chat header, the chat list and notifications</string>
     <string name="ChatPrivacyRequirePassword">Require password</string>
     <string name="ChatPrivacyPasscodeRequired">Set an app passcode to use this.</string>
     <string name="ChatPrivacyPasscodeMissingLocked">Won\'t be enforced until you set an app passcode again.</string>
