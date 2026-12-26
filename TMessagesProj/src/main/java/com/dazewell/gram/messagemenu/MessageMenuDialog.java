@@ -4,7 +4,6 @@ import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
 import android.view.HapticFeedbackConstants;
-import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -100,10 +99,20 @@ public final class MessageMenuDialog {
         RecyclerView listView = new RecyclerView(context);
         listView.setLayoutManager(new LinearLayoutManager(context));
         listView.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            private Row row(int position) {
+                return position == 0 ? reactions : byKey.get(order.get(position - 1));
+            }
+
+            // 1 has a switch, 0 has none: a hidden one would still be read out by TalkBack.
+            @Override
+            public int getItemViewType(int position) {
+                return row(position).toggle != null ? 1 : 0;
+            }
+
             @NonNull
             @Override
             public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-                TextCell cell = new TextCell(context, 23, false, true, fragment.getResourceProvider());
+                TextCell cell = new TextCell(context, 23, false, viewType == 1, fragment.getResourceProvider());
                 cell.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 cell.setBackground(Theme.getSelectorDrawable(false));
                 return new RecyclerView.ViewHolder(cell) {
@@ -112,14 +121,10 @@ public final class MessageMenuDialog {
 
             @Override
             public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-                Row row = position == 0 ? reactions : byKey.get(order.get(position - 1));
+                Row row = row(position);
                 TextCell cell = (TextCell) holder.itemView;
                 cell.setTextAndCheckAndIcon(row.title, row.toggle != null && row.toggle.Bool(), row.icon, false);
-                if (row.toggle == null) {
-                    cell.getCheckBox().setVisibility(View.GONE);
-                    cell.setOnClickListener(null);
-                    cell.setClickable(false);
-                } else {
+                if (row.toggle != null) {
                     cell.setOnClickListener(v -> {
                         cell.setChecked(row.toggle.toggleConfigBool());
                         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
