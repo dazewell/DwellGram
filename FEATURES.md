@@ -110,9 +110,9 @@ Each chat has a **Notification profile**: **Loud** (Telegram's usual alerts, the
 
 N-Settings → Chats → Chat menu, or a long-press on ⋮ in a chat, places each chat button in the Header (up to two icons), the ⋮ menu or Hidden: drag between sections, or tap to hide or restore. Alerts is the header bell or a ⋮ row. A header button that can't show in a chat appears in ⋮ instead. Changes save immediately and show once you leave.
 
-### Message menu settings shortcut <!-- #message-menu-settings -->
+### Message menu order and settings <!-- #message-menu-settings -->
 
-Long-press an item in a message's menu to open the Message Menu settings right there in the chat and choose which items it shows. Items with a long-press action of their own, such as *Copy*, *Forward* and *Repeat*, keep it. The same list is under N-Settings → Chat → Message Menu. Always on.
+Long-press an item in a message's menu to open the Message Menu list right there in the chat. Tap an item to show or hide it, hold and drag to move it; *Reset order* restores the original order. Basics like *Reply*, *Copy* and *Delete* can only be moved. Items with a long-press action of their own, such as *Copy* and *Forward*, keep it. The same list is under N-Settings → Chat → Message Menu.
 
 ### Notification schedule per chat <!-- #notif-profile-schedules -->
 
