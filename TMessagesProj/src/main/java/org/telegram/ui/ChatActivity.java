@@ -53699,7 +53699,7 @@ public class ChatActivity extends BaseFragment implements
                         options.add(nkbtn_stash);
                         icons.add(R.drawable.msg_archive);
                     }
-                    if (chatMode == 0 && com.dazewell.gram.selfdestruct.SelfDestructSheet.canArm(selectedObject)) { // NagramX: #self-destruct
+                    if (chatMode == 0 && NaConfig.INSTANCE.getShowSelfDestruct().Bool() && com.dazewell.gram.selfdestruct.SelfDestructSheet.canArm(selectedObject)) { // NagramX: #self-destruct
                         items.add(getString(R.string.SelfDestruct));
                         options.add(nkbtn_self_destruct);
                         icons.add(R.drawable.msg_autodelete);

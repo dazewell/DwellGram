@@ -1340,6 +1340,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    val showSelfDestruct =
+        addConfig(
+            "ShowSelfDestruct",
+            ConfigItem.configTypeBool,
+            true
+        )
     // Empty means never reordered: the message menu keeps its built-in order. See MessageMenuOrder.
     val messageMenuOrder =
         addConfig(

@@ -65,7 +65,7 @@ public final class MessageMenuDialog {
         rows.put(MessageMenuOrder.REPEAT, new Row(getString(R.string.Repeat), R.drawable.msg_repeat, NekoConfig.showRepeat));
         rows.put(MessageMenuOrder.REPEAT_COPY, named(config.getShowRepeatAsCopy(), R.drawable.msg_repeat));
         rows.put(MessageMenuOrder.STASH, named(config.getShowStash(), R.drawable.msg_archive));
-        rows.put(MessageMenuOrder.SELF_DESTRUCT, new Row(getString(R.string.SelfDestruct), R.drawable.msg_autodelete, null));
+        rows.put(MessageMenuOrder.SELF_DESTRUCT, new Row(getString(R.string.SelfDestruct), R.drawable.msg_autodelete, config.getShowSelfDestruct()));
         rows.put(MessageMenuOrder.IMAGE, named(config.getShowShareAsImage(), R.drawable.msg_gallery));
         rows.put(MessageMenuOrder.DELETE_FILE, new Row(getString(R.string.DeleteDownloadedFile), R.drawable.msg_clear, NekoConfig.showDeleteDownloadedFile));
         rows.put(MessageMenuOrder.VIEW_HISTORY, new Row(getString(R.string.ViewHistory), R.drawable.menu_recent, NekoConfig.showViewHistory));
