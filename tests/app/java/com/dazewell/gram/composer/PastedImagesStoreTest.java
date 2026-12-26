@@ -9,6 +9,7 @@ import com.dazewell.gram.AppTest;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.telegram.messenger.VideoEditedInfo;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -83,13 +84,57 @@ public class PastedImagesStoreTest extends AppTest {
     }
 
     @Test
-    public void aLostEditFallsBackToThePastedImage() throws Exception {
-        String original = file("1.jpg");
-        paste(1, CHAT, original).entry.imagePath = file("edited.jpg");
+    public void anImageThatLostItsEditIsDroppedAndNotSentUnedited() throws Exception {
+        paste(1, CHAT, file("1.jpg")).entry.imagePath = file("edited.jpg");
         PastedImagesStore.save(1, CHAT);
         assertTrue(new File(folder.getRoot(), "edited.jpg").delete());
         killApp();
-        assertEquals(List.of(original), shown(1, CHAT));
+        assertEquals(List.of(), shown(1, CHAT));
+    }
+
+    @Test
+    public void anAnimatedStickerOnAnImageComesBack() throws Exception {
+        PastedImagesStore.Image image = paste(1, CHAT, file("1.jpg"));
+        VideoEditedInfo info = new VideoEditedInfo();
+        info.endTime = 3000;
+        info.originalPath = image.entry.imagePath = file("edited.jpg");
+        info.paintPath = file("paint.png");
+        image.entry.thumbPath = file("thumb.jpg");
+        image.entry.editedInfo = info;
+        PastedImagesStore.save(1, CHAT);
+        killApp();
+        PastedImagesStore.Image restored = PastedImagesStore.get(1, CHAT).get(0);
+        assertEquals(info.paintPath, restored.entry.editedInfo.paintPath);
+        assertEquals(3000, restored.entry.editedInfo.estimatedDuration);
+        assertEquals(image.entry.thumbPath, restored.thumbPath());
+    }
+
+    @Test
+    public void removingAnImageThatWasJustSentKeepsItsFile() throws Exception {
+        String path = file("1.jpg");
+        PastedImagesStore.Image image = paste(1, CHAT, path);
+        PastedImagesStore.take(1, CHAT);
+        PastedImagesStore.remove(1, CHAT, image);
+        assertTrue(new File(path).exists());
+    }
+
+    @Test
+    public void loggingOutForgetsOnlyThatAccountsImages() throws Exception {
+        String unread = file("1.jpg"), other = file("2.jpg"), open = file("3.jpg"), copying = file("4.jpg");
+        paste(1, CHAT, unread);
+        paste(2, CHAT, other);
+        killApp();
+        String openChat = PastedImagesStore.chatKey(701, 0, 0);
+        paste(1, openChat, open);
+        PastedImagesStore.Image late = PastedImagesStore.add(1, openChat, copying);
+        PastedImagesStore.clearAccountState(1);
+        assertFalse(PastedImagesStore.setReady(1, openChat, late));
+        killApp();
+        assertEquals(List.of(), shown(1, CHAT));
+        assertEquals(List.of(), shown(1, openChat));
+        assertEquals(List.of(other), shown(2, CHAT));
+        for (String path : List.of(unread, open, copying)) assertFalse(new File(path).exists());
+        assertTrue(new File(other).exists());
     }
 
     @Test

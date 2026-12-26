@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.net.Uri;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -20,7 +21,6 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.MediaController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.Utilities;
@@ -164,17 +164,24 @@ public final class PastedImages {
             final boolean copied = copy(uri, file);
             if (copied) {
                 image.entry.setOrientation(AndroidUtilities.getImageOrientation(file));
+                image.entry.isLivePhoto(); // reads the file once, so a tap on the image doesn't have to
             }
             AndroidUtilities.runOnUIThread(() -> {
                 if (copied) {
                     PastedImagesStore.setReady(account, chat, image);
                 } else {
                     PastedImagesStore.remove(account, chat, image);
+                    file.delete(); // the image may have been removed before the copy began
                     error(getString(R.string.UnsupportedAttachment));
                 }
-                requestUpdate();
+                // the chat may have built its views anew meanwhile, with another row
+                (fragment.pastedImages != null ? fragment.pastedImages : this).requestUpdate();
             });
         });
+        if (!host.canShow()) { // the full-size editor hides the row
+            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check,
+                    LocaleController.formatString(R.string.PastedImagesAdded, count()), fragment.getResourceProvider()).show();
+        }
     }
 
     private static boolean copy(Uri uri, File file) {
@@ -199,7 +206,11 @@ public final class PastedImages {
     public boolean refusesSend(CharSequence caption) {
         for (PastedImagesStore.Image image : images()) {
             if (!image.ready) {
-                AndroidUtilities.shakeViewSpring(row, 4);
+                if (host.canShow()) {
+                    AndroidUtilities.shakeViewSpring(row, 4);
+                } else {
+                    error(getString(R.string.PastedImagesLoading));
+                }
                 return true;
             }
         }
@@ -219,6 +230,7 @@ public final class PastedImages {
             info.path = image.shownPath();
             info.thumbPath = image.entry.thumbPath;
             info.masks = image.entry.stickers;
+            info.videoEditedInfo = image.entry.editedInfo; // set when an animated sticker or emoji was put on it
             info.hasMediaSpoilers = image.entry.hasSpoiler;
             info.canDeleteAfter = true;
             if (media.isEmpty() && caption != null && caption.length() > 0) {
@@ -243,7 +255,7 @@ public final class PastedImages {
         final ArrayList<PastedImagesStore.Image> images = images();
         final StringBuilder state = new StringBuilder(chat());
         for (PastedImagesStore.Image image : images) {
-            state.append('|').append(image.shownPath()).append(image.ready).append(image.entry.hasSpoiler);
+            state.append('|').append(image.thumbPath()).append(image.ready).append(image.entry.hasSpoiler);
         }
         final boolean changed = !shown.contentEquals(state);
         if (changed) {
@@ -305,7 +317,7 @@ public final class PastedImages {
             if (image.entry.imagePath == null) {
                 picture.setOrientation(image.entry.orientation, image.entry.invert, true);
             }
-            picture.setImage(image.shownPath(), THUMB + "_" + THUMB, null);
+            picture.setImage(image.thumbPath(), THUMB + "_" + THUMB, null);
         } else {
             cell.setAlpha(0.6f);
         }
@@ -388,6 +400,18 @@ public final class PastedImages {
             @Override
             public void spoilerPressed() {
                 changed();
+            }
+
+            @Override
+            public int setPhotoChecked(int index, VideoEditedInfo videoEditedInfo) {
+                // comes after every applied edit; an animated sticker or emoji exists only in here
+                // the viewer doesn't know the one read back after a restart, so that stays until the picture itself changes
+                final VideoEditedInfo last = image.entry.editedInfo;
+                if (videoEditedInfo != null || last == null || !TextUtils.equals(last.originalPath, image.entry.imagePath)) {
+                    image.entry.editedInfo = videoEditedInfo;
+                }
+                changed();
+                return -1;
             }
 
             @Override

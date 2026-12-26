@@ -1289,5 +1289,7 @@
     <string name="MessageMenuOrderReset">Reset order</string>
     <string name="PastedImagesLimit">You can attach up to %1$d images to one message.</string>
     <string name="PastedImagesCaptionLimit">With images, the text can be up to %1$d characters. Make it shorter to send.</string>
+    <string name="PastedImagesAdded">Image added. Images in this message: %1$d.</string>
+    <string name="PastedImagesLoading">An image is still being added. Try again in a moment.</string>
     <string name="PastedImagesRemove">Remove image</string>
 </resources>

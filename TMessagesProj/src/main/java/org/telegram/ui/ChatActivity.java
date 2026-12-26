@@ -8258,7 +8258,7 @@ public class ChatActivity extends BaseFragment implements
             contentView.addView(mentionContainer, indexToAdd, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 110, Gravity.LEFT | Gravity.BOTTOM));
         }
         createPeerNightChip(); // NagramX (#send-in-morning)
-        createPastedImages();
+        createPastedImages(); // NagramX (#paste-images)
         contentPreviewViewerDelegate = new ContentPreviewViewer.ContentPreviewViewerDelegate() {
             @Override
             public void sendSticker(TLRPC.Document sticker, String query, Object parent, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
@@ -14497,7 +14497,7 @@ public class ChatActivity extends BaseFragment implements
         if (undoView != null) {
             undoView.setAdditionalTranslationY(
                 windowInsetsStateHolder.getAnimatedMaxBottomInset() + chatInputViewsContainer.getInputBubbleBottomLift() + dp(7)
-                    + chatInputViewsContainer.getInputBubbleHeight() + pastedImagesReach() + getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM));
+                    + chatInputViewsContainer.getInputBubbleHeight() + pastedImagesReach() + getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM)); // NagramX (#paste-images): the reach
         }
 
         checkUi_topPanelPositions();
@@ -34236,7 +34236,7 @@ public class ChatActivity extends BaseFragment implements
 
                 return Math.round(windowInsetsStateHolder.getAnimatedMaxBottomInset()
                     + getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM)
-                    + pastedImagesReach()
+                    + pastedImagesReach() // NagramX (#paste-images)
                     + (chatInputViewsContainer.getInputBubbleHeight() + chatInputViewsContainer.getInputBubbleBottomLift() + dp(7)));
             }
 

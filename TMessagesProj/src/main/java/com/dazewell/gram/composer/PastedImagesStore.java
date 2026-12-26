@@ -13,11 +13,13 @@ import org.telegram.messenger.DispatchQueue;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.VideoEditedInfo;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Map;
 
 /**
  * Images pasted into a message that is not sent yet, one list per account, chat, topic and chat mode.
@@ -45,6 +47,17 @@ public final class PastedImagesStore {
         /** What goes out: the edited copy once there is one. */
         public String shownPath() {
             return entry.imagePath != null ? entry.imagePath : entry.path;
+        }
+
+        /** What the row shows: an animated sticker or emoji is not drawn into the edited copy, only into its thumbnail. */
+        public String thumbPath() {
+            return entry.editedInfo != null && entry.thumbPath != null ? entry.thumbPath : shownPath();
+        }
+
+        /** Never falls back to the pasted original: the lost edit may have covered something up. */
+        private boolean hasFiles() {
+            return new File(shownPath()).exists()
+                    && (entry.editedInfo == null || TextUtils.isEmpty(entry.editedInfo.paintPath) || new File(entry.editedInfo.paintPath).exists());
         }
     }
 
@@ -74,11 +87,8 @@ public final class PastedImagesStore {
         if (list == null) {
             list = new ArrayList<>();
             for (Image image : parse(prefs(account).getString(chat, null))) {
-                if (!new File(image.entry.path).exists()) {
+                if (!image.hasFiles()) {
                     continue;
-                }
-                if (image.entry.imagePath != null && !new File(image.entry.imagePath).exists()) {
-                    image.entry.imagePath = null;
                 }
                 image.entry.setOrientation(AndroidUtilities.getImageOrientation(image.entry.path));
                 list.add(image);
@@ -106,11 +116,33 @@ public final class PastedImagesStore {
         return true;
     }
 
+    /** Leaves the files alone when the image is no longer in the list, as they may be on their way out. */
     public static void remove(int account, String chat, Image image) {
         if (get(account, chat).remove(image)) {
             save(account, chat);
+            delete(image);
         }
-        delete(image);
+    }
+
+    /** The next login into this slot must not find these images. */
+    public static void clearAccountState(int account) {
+        // the lists stay, emptied: a copy that ends after this finds its image gone and deletes the file
+        for (Map.Entry<String, ArrayList<Image>> list : lists.entrySet()) {
+            if (list.getKey().startsWith(account + "/")) {
+                for (Image image : list.getValue()) {
+                    delete(image);
+                }
+                list.getValue().clear();
+            }
+        }
+        final SharedPreferences prefs = prefs(account);
+        for (Object value : prefs.getAll().values()) {
+            for (Image image : parse(value instanceof String ? (String) value : null)) {
+                delete(image);
+            }
+        }
+        prefs.edit().clear().apply();
+        writeQueue.postRunnable(() -> prefs.edit().clear().commit()); // after the writes that still wait
     }
 
     /** Forgets the images and leaves their files to whoever sends them. */
@@ -127,7 +159,7 @@ public final class PastedImagesStore {
         boolean changed = false;
         for (Iterator<Image> it = get(account, chat).iterator(); it.hasNext(); ) {
             final Image image = it.next();
-            if (image.ready && !new File(image.shownPath()).exists()) {
+            if (image.ready && !image.hasFiles()) {
                 it.remove();
                 changed = true;
             }
@@ -146,6 +178,8 @@ public final class PastedImagesStore {
                     array.put(new JSONObject()
                             .put("path", image.entry.path)
                             .putOpt("edited", image.entry.imagePath)
+                            .putOpt("thumb", image.entry.thumbPath)
+                            .putOpt("animated", image.entry.editedInfo == null ? null : image.entry.editedInfo.getString())
                             .put("spoiler", image.entry.hasSpoiler));
                 }
             }
@@ -186,6 +220,17 @@ public final class PastedImagesStore {
                 final Image image = new Image(path, true);
                 final String edited = object.optString("edited");
                 image.entry.imagePath = TextUtils.isEmpty(edited) ? null : edited;
+                final String thumb = object.optString("thumb");
+                image.entry.thumbPath = TextUtils.isEmpty(thumb) ? null : thumb;
+                final String animated = object.optString("animated");
+                if (!TextUtils.isEmpty(animated)) {
+                    final VideoEditedInfo info = new VideoEditedInfo();
+                    if (!info.parseString(animated)) {
+                        continue; // without it the image would go out with the drawing missing
+                    }
+                    info.estimatedDuration = info.endTime - info.startTime; // not part of the string
+                    image.entry.editedInfo = info;
+                }
                 image.entry.hasSpoiler = object.optBoolean("spoiler");
                 list.add(image);
             }
@@ -201,6 +246,9 @@ public final class PastedImagesStore {
             if (image.entry.imagePath != null) {
                 new File(image.entry.imagePath).delete();
             }
+            if (image.entry.thumbPath != null) {
+                new File(image.entry.thumbPath).delete();
+            }
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -213,6 +261,10 @@ public final class PastedImagesStore {
                 for (Image image : parse(value instanceof String ? (String) value : null)) {
                     AutoDeleteMediaTask.lockFile(image.entry.path);
                     AutoDeleteMediaTask.lockFile(image.entry.imagePath);
+                    AutoDeleteMediaTask.lockFile(image.entry.thumbPath);
+                    if (image.entry.editedInfo != null) {
+                        AutoDeleteMediaTask.lockFile(image.entry.editedInfo.paintPath);
+                    }
                 }
             }
         }
