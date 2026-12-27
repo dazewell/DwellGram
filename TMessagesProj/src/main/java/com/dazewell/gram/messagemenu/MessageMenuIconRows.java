@@ -65,11 +65,15 @@ public final class MessageMenuIconRows {
             }
             popup.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
-        // ChatActivity gives TalkBack's focus to the first cell: that has to be the top row still.
-        for (int i = 0; i < cells.length && picked.contains(0); i++) {
-            if (cells[i] == null || picked.contains(i)) continue;
-            cells[0] = cells[i];
-            break;
+        // ChatActivity gives TalkBack's focus to the first cell: that has to be the top one still.
+        if (picked.contains(0)) {
+            ActionBarMenuSubItem top = cells[picked.get(0)];
+            for (int i = 0; i < cells.length; i++) {
+                if (cells[i] == null || picked.contains(i)) continue;
+                top = cells[i];
+                break;
+            }
+            cells[0] = top;
         }
     }
 
