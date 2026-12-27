@@ -6,6 +6,7 @@ import com.radolyn.ayugram.messages.AyuSavePreferences;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
@@ -87,9 +88,12 @@ final class SelfDestructKeeper {
         List<Integer> kept = Collections.emptyList();
         boolean settled = complete;
         try {
+            // or one in a forum's General topic is saved for no topic, and doesn't show in it
+            final boolean forum = MessagesController.getInstance(account).isForum(entry.dialogId);
+            final int now = (int) (System.currentTimeMillis() / 1000);
             for (int i = 0; i < messages.size(); i++) {
-                AyuSavePreferences prefs = new AyuSavePreferences(messages.get(i), account);
-                prefs.setDialogId(entry.dialogId);
+                TLRPC.Message m = messages.get(i);
+                AyuSavePreferences prefs = new AyuSavePreferences(m, account, entry.dialogId, MessageObject.getTopicId(account, m, forum), m.id, now);
                 prefs.setAlways();
                 AyuMessagesController.getInstance().onMessageDeleted(prefs, false);
             }

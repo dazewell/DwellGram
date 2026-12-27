@@ -3,6 +3,7 @@ package com.dazewell.gram.bookmarks;
 import android.os.Bundle;
 import android.text.TextUtils;
 
+import com.dazewell.gram.selfdestruct.SelfDestructKept;
 import com.radolyn.ayugram.database.entities.DeletedMessageFull;
 import com.radolyn.ayugram.messages.AyuMessagesController;
 import com.radolyn.ayugram.proprietary.AyuMessageUtils;
@@ -238,12 +239,12 @@ public final class BookmarksChat {
         long selfId = UserConfig.getInstance(load.account).getClientUserId();
         boolean useDeleted = NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool();
         Utilities.globalQueue.postRunnable(() -> {
-            if (useDeleted) {
-                for (Integer id : load.missing) {
-                    TLRPC.Message deleted = loadDeleted(load, selfId, id);
-                    if (deleted != null) {
-                        load.found.put(id, deleted);
-                    }
+            for (Integer id : load.missing) {
+                // a self-destructed message is kept and shown with the setting off too
+                if (!useDeleted && !SelfDestructKept.contains(load.account, load.dialogId, id)) continue;
+                TLRPC.Message deleted = loadDeleted(load, selfId, id);
+                if (deleted != null) {
+                    load.found.put(id, deleted);
                 }
             }
             ArrayList<Integer> ids = new ArrayList<>(load.found.keySet());
