@@ -2622,8 +2622,8 @@ chat scrolled up, the row is inserted off-screen, no cell binds, and the fallbac
 fires: the full-screen camera view stays up and swallows touches for about 3 s.
 
 Cause: `processNewMessages` asks for a jump to the newest message
-(`moveScrollToLastMessage(true)`, `:30158`, defined `:18543`), but the fork's
-history pin (`#fullscreen-input`, `checkUi_chatListViewPaddings`, `:14459`)
+(`moveScrollToLastMessage(true)`, `:30085`, defined `:18470`), but the fork's
+history pin (`#fullscreen-input`, `checkUi_chatListViewPaddings`, `:14398`)
 re-issues `scrollToPositionWithOffset` to the old position every frame while the
 composer resizes, which is what the recording UI leaving does. The
 jump was therefore consumed without moving the list, and the pin is also a plain
@@ -2631,20 +2631,20 @@ jump was therefore consumed without moving the list, and the pin is also a plain
 
 Any code that re-asserts a scroll position per frame has to yield to other scrolls.
 The pin does it in the layout manager's `scrollToPositionWithOffset` override
-(`:7578-7581`), which every jump goes through, `chatScrollHelper`'s included: a call
+(`:7577`), which every jump goes through, `chatScrollHelper`'s included: a call
 that isn't the pin's own drops the pin and blocks a new one until the list is laid
-out (`:5674`).
+out (`:5674`, `HistoryPin.java:40`).
 
 *(Established 2026-10-11, `#round-send-hang-fix`; the yield moved to the layout manager 2026-12-27, `#keyboard-hold`.)*
 
 ## The chat list moves with its bottom padding, not with the window
 
 The chat window is not resized for the keyboard. The keyboard and emoji panel insets, the composer's height and
-the bottom tabs all add up into the list's bottom padding (`ChatActivity.java:14459`), and the list hangs from its
+the bottom tabs all add up into the list's bottom padding (`ChatActivity.java:14398`), and the list hangs from its
 bottom, so any of them growing pushes every message up. `#keyboard-hold` pins one message each frame instead
-(`pinHistory`, `:14414`), except on the newest message with nothing on screen being answered. Between
+(`HistoryPin.java:74`), except on the newest message with nothing on screen being answered. Between
 `setPadding` and the next layout the children still stand at their old places, so anything that measures them there
-must know whether an unlaid move is pending (`islandPinBlocked`).
+must know whether an unlaid move is pending (`HistoryPin.blocked`).
 
 *(Established 2026-12-27, `#keyboard-hold`.)*
 

@@ -5671,7 +5671,7 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 forceScrollToTop = false;
-                islandPinActive = islandPinBlocked = false; // NagramX (#keyboard-hold): the list stands where its last move put it
+                historyPin.onLaidOut(); // NagramX (#keyboard-hold)
                 if (textSelectionHelper != null && textSelectionHelper.isInSelectionMode()) {
                     textSelectionHelper.invalidate();
                 }
@@ -7574,11 +7574,7 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             public void scrollToPositionWithOffset(int position, int offset, boolean bottom) {
-                // NagramX (#keyboard-hold): any other scroll wins over the history pin, which would undo it
-                if (!islandPinScrolling) {
-                    islandPinActive = false;
-                    islandPinBlocked = true;
-                }
+                historyPin.onScrollRequested(); // NagramX (#keyboard-hold): any other scroll wins over the pin
                 if (!bottom) {
                     offset = (int) (offset - getPaddingTop() + chatListViewPaddingTop);
                 }
@@ -14396,65 +14392,8 @@ public class ChatActivity extends BaseFragment implements
         checkUi_chatListViewPaddings();
     }
 
-    // NagramX (#keyboard-hold): keeps the messages still on screen while the keyboard, the emoji panel or the composer
-    // changes how much of the list's bottom is covered. The list is bottom-anchored, so its bottom padding would move
-    // every message. Instead one of them is pinned to its place on the screen. A pin lasts until the list is laid out:
-    // the padding can change several times before that, and the next frame pins afresh from where the messages stand.
-    private float lastPaddingBottom = -1f;
-    private boolean islandPinActive;
-    private boolean islandPinScrolling; // the pin's own scroll is being requested
-    private boolean islandPinBlocked; // the list has a move the pin did not make and that isn't laid out yet
-    private int islandPinPosition;
-    private int islandPinOffset;
-    private int islandPinStartPadding;
-    private boolean islandPinHasTarget; // the message being answered or edited is on screen, and must stay uncovered
-    private int islandPinRoomBelow;
-    private int islandPinRoomAbove;
-
-    private void pinHistory(boolean growing) {
-        final MessageObject target = editingMessageObject != null ? editingMessageObject
-            : replyingMessageObject != threadMessageObject ? replyingMessageObject : null;
-        final int listBottom = chatListView.getMeasuredHeight() - chatListView.getPaddingBottom();
-        View pin = null;
-        boolean pinInAlbum = false; // a last resort: an album's row can be laid out from another of its cells
-        int targetTop = Integer.MAX_VALUE;
-        int targetBottom = Integer.MIN_VALUE;
-        for (int i = 0; i < chatListView.getChildCount(); i++) {
-            final View child = chatListView.getChildAt(i);
-            final MessageObject message = child instanceof ChatMessageCell ? ((ChatMessageCell) child).getMessageObject()
-                : child instanceof ChatActionCell ? ((ChatActionCell) child).getMessageObject() : null;
-            if (message == null || chatListView.getChildAdapterPosition(child) < 0) {
-                continue;
-            }
-            if (pin == null || pinInAlbum && message.getGroupId() == 0) {
-                pin = child;
-                pinInAlbum = message.getGroupId() != 0;
-            }
-            if (target != null && message.getDialogId() == target.getDialogId() && (message.getId() == target.getId()
-                    || target.getGroupId() != 0 && message.getGroupId() == target.getGroupId())) {
-                targetTop = Math.min(targetTop, child.getTop());
-                targetBottom = Math.max(targetBottom, child.getBottom());
-            }
-        }
-        if (pin == null) {
-            return;
-        }
-        // rows behind the keyboard are children too, and one the user scrolled away from is not brought back
-        islandPinHasTarget = targetTop < listBottom && targetBottom > chatListViewPaddingTop;
-        if ((!growing || !islandPinHasTarget) && chatLayoutManager.findFirstVisibleItemPosition() == 0) {
-            // At the end of the newest message the chat follows the composer, scrolled up inside it the chat stays put.
-            final View newest = chatLayoutManager.findViewByPosition(0);
-            if (newest == null || newest.getBottom() <= listBottom + dp(5)) {
-                return;
-            }
-        }
-        islandPinRoomBelow = listBottom - targetBottom;
-        islandPinRoomAbove = targetTop - (int) chatListViewPaddingTop;
-        islandPinPosition = chatListView.getChildAdapterPosition(pin);
-        islandPinOffset = listBottom - pin.getBottom();
-        islandPinStartPadding = (int) lastPaddingBottom;
-        islandPinActive = true;
-    }
+    // NagramX (#keyboard-hold): the messages stay put when the keyboard or the composer covers more or less of the list
+    private final com.dazewell.gram.composer.HistoryPin historyPin = new com.dazewell.gram.composer.HistoryPin();
 
     private void checkUi_chatListViewPaddings() {
         if (chatListView == null) {
@@ -14472,28 +14411,16 @@ public class ChatActivity extends BaseFragment implements
                 + windowInsetsStateHolder.getAnimatedMaxBottomInset();
         }
 
-        // NagramX (#keyboard-hold): hold the messages where they are. A reversed list hangs from its top and doesn't move.
-        final boolean paddingMoving = lastPaddingBottom >= 0 && (int) paddingBottom != (int) lastPaddingBottom;
-        if (paddingMoving && !islandPinActive && !islandPinBlocked && !reversed && chatLayoutManager != null
-                && !chatListView.fastScrollAnimationRunning && chatListView.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) {
-            pinHistory(paddingBottom > lastPaddingBottom);
-        }
-        if (paddingMoving && !islandPinActive) {
-            islandPinBlocked = true;
-        }
-        lastPaddingBottom = paddingBottom;
-
         final int paddingTop = (int) chatListViewPaddingTop;
         if (topicsTabs != null) {
             topicsTabs.setSideMenuBackgroundMarginTop(0);//Math.max(0, paddingTop - blurredViewTopOffset - dp(5)));
         }
+        // NagramX (#keyboard-hold): measured before the new padding is set, held after
+        final boolean holdHistory = historyPin.onPaddingChange(chatListView, chatLayoutManager, (int) paddingBottom, paddingTop,
+            editingMessageObject != null ? editingMessageObject : replyingMessageObject != threadMessageObject ? replyingMessageObject : null);
         chatListViewPaddingsAnimator.setPaddings(paddingTop, paddingBottom, !chatListView.fastScrollAnimationRunning && newsAnchorMessageId == 0);
-        if (paddingMoving && islandPinActive) {
-            final int growth = (int) paddingBottom - islandPinStartPadding;
-            final int lift = islandPinHasTarget ? com.dazewell.gram.composer.HistoryHold.lift(growth, islandPinRoomBelow, islandPinRoomAbove) : 0;
-            islandPinScrolling = true;
-            chatLayoutManager.scrollToPositionWithOffset(islandPinPosition, islandPinOffset - growth + lift);
-            islandPinScrolling = false;
+        if (holdHistory) {
+            historyPin.hold(chatLayoutManager);
         }
         if (messageMetricsView != null) {
             messageMetricsView.setViewportPadding(
