@@ -117,7 +117,9 @@ public class GroupedIconsView extends FrameLayout {
     }
 
     public static boolean useGroupedIcons() {
-        return NaConfig.INSTANCE.getGroupedMessageMenu().Bool();
+        // NagramX: once the icons are picked by hand, every action is listed as a row and MessageMenuIconRows moves the picked ones
+        return NaConfig.INSTANCE.getGroupedMessageMenu().Bool()
+                && !com.dazewell.gram.messagemenu.MessageMenuIcons.isEdited(NaConfig.INSTANCE.getMessageMenuIcons().String());
     }
 
     private void addOption(OptionConfig config) {

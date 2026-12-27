@@ -40,6 +40,7 @@ public final class MessageMenuOrder {
     public static final String TRANSLATE_LLM = "translate_llm";
     public static final String SHARE_MESSAGES = "share_messages";
     public static final String HIDE = "hide";
+    public static final String STATISTICS = "statistics";
     public static final String PIN = "pin";
     public static final String EDIT = "edit";
     public static final String REPORT = "report";
@@ -86,6 +87,7 @@ public final class MessageMenuOrder {
         item(TRANSLATE_LLM, 2034);
         item(SHARE_MESSAGES, 2030);
         item(HIDE, 2009);
+        item(STATISTICS, 28);
         item(PIN, 13, 14); // pin, unpin
         item(EDIT, 12);
         item(REPORT, 23);
@@ -104,6 +106,15 @@ public final class MessageMenuOrder {
     private static void item(String key, int... options) {
         DEFAULT.add(key);
         for (int option : options) KEY_OF.put(option, key);
+    }
+
+    /** The key of a menu option, or null for one the editor doesn't list. */
+    static String keyOf(int option) {
+        return KEY_OF.get(option);
+    }
+
+    static boolean isKey(String key) {
+        return DEFAULT.contains(key);
     }
 
     /**

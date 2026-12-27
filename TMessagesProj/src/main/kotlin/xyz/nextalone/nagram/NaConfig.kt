@@ -1353,6 +1353,19 @@ object NaConfig {
             ConfigItem.configTypeString,
             ""
         )
+    // Empty means never edited: groupedMessageMenu, which has no switch any more, decides. See MessageMenuIcons.
+    val messageMenuIcons =
+        addConfig(
+            "MessageMenuIcons",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val showViewStatistics =
+        addConfig(
+            "ShowViewStatistics",
+            ConfigItem.configTypeBool,
+            true
+        )
     val mediaViewerMenuItemForward =
         addConfig(
             "MediaViewerMenuItemForward",

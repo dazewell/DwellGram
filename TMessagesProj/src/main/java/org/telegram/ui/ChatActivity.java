@@ -36753,6 +36753,7 @@ public class ChatActivity extends BaseFragment implements
                     var groupedIconsView = new GroupedIconsView(getContext(), ChatActivity.this, selectedObject, this.lastMessageMenuStatus.allowReply, this.lastMessageMenuStatus.allowReplyPm, this.lastMessageMenuStatus.allowEdit, this.lastMessageMenuStatus.allowDelete, this.lastMessageMenuStatus.allowForward, this.lastMessageMenuStatus.allowCopy, this.lastMessageMenuStatus.allowCopyPhoto, this.lastMessageMenuStatus.allowCopyLink, this.lastMessageMenuStatus.allowCopyLinkPm);
                     popupLayout.addView(groupedIconsView.linearLayout);
                 }
+                com.dazewell.gram.messagemenu.MessageMenuIconRows.move(popupLayout, scrimPopupWindowItems, options, themeDelegate); // NagramX: rows picked as icons go to the bottom, last so their listeners are all set
 
             }
 
@@ -53726,7 +53727,7 @@ public class ChatActivity extends BaseFragment implements
                         canViewStats = ChatObject.hasAdminRights(getCurrentChat());
                     }
                 }
-                if (canViewStats) {
+                if (canViewStats && NaConfig.INSTANCE.getShowViewStatistics().Bool()) {
                     items.add(LocaleController.getString(R.string.ViewStatistics));
                     options.add(OPTION_STATISTICS);
                     icons.add(R.drawable.msg_stats);
