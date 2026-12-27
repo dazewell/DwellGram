@@ -357,6 +357,8 @@ Tap the outward chevrons, or swipe up on the composer toolbar, to grow the input
 
 <img height="260" alt="message input expanded to fill the space between the chat header and the keyboard, with a text formatting row along the bottom" src="docs/images/features/fullscreen-input-on.png" />
 
+### Messages stay put when the keyboard opens <!-- #keyboard-hold -->
+
 ### Don't lose typed text on an accidental back <!-- #discard-guard --> <!-- #attach-caption-guard -->
 
 A swipe-back gesture while composing a scheduled or edited message will hold and prompt for confirmation so you don't accidentally discard it. Unsaved text in these states also survives an app-lock or if you minimize and return to the app. Captions typed for photos, videos or files come back in the message box after an app-lock (every photo's, with *Caption each photo separately* on); the attachment must be picked again.

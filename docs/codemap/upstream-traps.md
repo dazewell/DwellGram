@@ -2622,21 +2622,31 @@ chat scrolled up, the row is inserted off-screen, no cell binds, and the fallbac
 fires: the full-screen camera view stays up and swallows touches for about 3 s.
 
 Cause: `processNewMessages` asks for a jump to the newest message
-(`moveScrollToLastMessage(true)`, `:28559`, defined `:17466`), but the fork's input
-island pin (`#fullscreen-input`, `checkUi_chatListViewPaddings`, `:13603-13637`)
+(`moveScrollToLastMessage(true)`, `:30158`, defined `:18543`), but the fork's
+history pin (`#fullscreen-input`, `checkUi_chatListViewPaddings`, `:14459`)
 re-issues `scrollToPositionWithOffset` to the old position every frame while the
-composer resizes, which is what the recording UI leaving does. It arms only when
-the list is not at position 0, which is why a send from the bottom is fine. The
+composer resizes, which is what the recording UI leaving does. The
 jump was therefore consumed without moving the list, and the pin is also a plain
 `scrollToPositionWithOffset`, so nothing else in the layout flags shows it.
 
-`#round-send-hang-fix` clears the pin in `moveScrollToLastMessage` and does not arm
-a new one while `forceScrollToTop` is set (`:13603`). Any new code that re-asserts a
-scroll position per frame has to yield to that jump.
-The animated `chatScrollHelper` jumps (`scrollToLastMessage`, the postponed scroll) do not go
-through `moveScrollToLastMessage`, so a pin already active when one starts is not cleared.
+Any code that re-asserts a scroll position per frame has to yield to other scrolls.
+The pin does it in the layout manager's `scrollToPositionWithOffset` override
+(`:7578-7581`), which every jump goes through, `chatScrollHelper`'s included: a call
+that isn't the pin's own drops the pin and blocks a new one until the list is laid
+out (`:5674`).
 
-*(Established 2026-10-11, `#round-send-hang-fix`.)*
+*(Established 2026-10-11, `#round-send-hang-fix`; the yield moved to the layout manager 2026-12-27, `#keyboard-hold`.)*
+
+## The chat list moves with its bottom padding, not with the window
+
+The chat window is not resized for the keyboard. The keyboard and emoji panel insets, the composer's height and
+the bottom tabs all add up into the list's bottom padding (`ChatActivity.java:14459`), and the list hangs from its
+bottom, so any of them growing pushes every message up. `#keyboard-hold` pins one message each frame instead
+(`pinHistory`, `:14414`), except on the newest message with nothing on screen being answered. Between
+`setPadding` and the next layout the children still stand at their old places, so anything that measures them there
+must know whether an unlaid move is pending (`islandPinBlocked`).
+
+*(Established 2026-12-27, `#keyboard-hold`.)*
 
 ## A chat opened behind a cover still marks its history read
 
