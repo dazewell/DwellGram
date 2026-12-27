@@ -3609,3 +3609,16 @@ that deletes or edits without an open chat must load the peer first and check it
 `SelfDestructController.withPeer` does.
 
 *(Established 2026-12-22, `#self-destruct`; read from the code, not triggered on a device.)*
+
+## `cancelButtonPressed` does not mean the user cancelled
+
+`PhotoViewer` calls it on every close when the provider's `canScrollAway()` is false (`PhotoViewer.java:19363-19364`),
+also when the app lock or an intent closes the viewer (`LaunchActivity.java:1515`, `:1622`). A provider that throws
+something away there loses it to the lock. Only a close by the user is animated, so check `isClosingAnimated()` first,
+as `PastedImages` does.
+
+Two more for a provider that adds photos while the viewer is open: `setImages()` does nothing during an animation
+(`PhotoViewer.java:15150`), so wait for `onOpen()`, and `applyCaption()` checks an unchecked photo when the caption is
+not empty (`:10554`).
+
+*(Established 2026-12-27, `#paste-images`; read from the code.)*

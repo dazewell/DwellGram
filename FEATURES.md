@@ -204,6 +204,8 @@ Paste an image while editing a message, drop it on the field or insert it from y
 
 ### Attach several pasted images <!-- #paste-images -->
 
+Paste an image into the message field and the photo screen opens with your text as the caption. Copy more images, paste them into the caption there, and Send sends them all as one album, up to 10. Going back drops them, with an Undo from two images on. If the app lock closes the screen, the next paste in that chat within an hour brings them back. Adding a second image needs Android 12. Always on.
+
 ### Composer toolbar size <!-- #composer-scale --> <!-- #composer-spacing -->
 
 The toolbar row can be scaled from 75% to 125% in 5% steps. Its buttons sit packed close together without shrinking.
