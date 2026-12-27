@@ -1920,6 +1920,9 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true // vertical swipe on the composer toolbar opens/closes fullscreen input (see ComposerToolbarLayout)
         )
+    // NagramX (#collapsing-header): one-line chat header while the input is fullscreen.
+    val collapseChatHeader =
+        addConfig("CollapseChatHeader", ConfigItem.configTypeBool, false)
     val composerLists =
         addConfig("ComposerLists", ConfigItem.configTypeBool, false)
     val physicalKeyboardHotkeys =

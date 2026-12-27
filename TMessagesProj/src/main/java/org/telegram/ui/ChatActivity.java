@@ -606,6 +606,7 @@ public class ChatActivity extends BaseFragment implements
     private ActionBarMenuItem.Item clearHistoryItem;
     private ActionBarMenuItem.Item nkProfileItem; // NagramX: the "Alerts" menu item, refreshed on each menu open
     private com.dazewell.gram.chatmenu.ChatMenuController nkChatMenu; // NagramX: where the configurable chat buttons go (header icon, menu row or nowhere); null before createView
+    public com.dazewell.gram.headercollapse.HeaderCollapse nkHeaderCollapse; // NagramX (#collapsing-header): the thinner header while the input is fullscreen; null when switched off
     private ActionBarMenuItem.Item viewAsTopics;
     private ActionBarMenuItem.Item closeTopicItem;
     private ActionBarMenuItem.Item openForumItem;
@@ -4432,6 +4433,7 @@ public class ChatActivity extends BaseFragment implements
                 if (id != chat_menu_options && id != chat_menu_topics_panel && id != -1 && topicsPanel != null && topicsPanel.isOpen()) {
                     topicsPanel.close();
                 }
+                if (nkHeaderCollapse != null && nkHeaderCollapse.onRowClick(id)) return; // NagramX (#collapsing-header)
                 if (id == -1) {
                     if (isInPollAddOptionMode()) {
                         pollAddOptionModeClose();
@@ -5067,6 +5069,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         // NagramX: created for every chat mode, since the menu block below also runs where this header block doesn't; ids in ChatMenuLayout.KEYS order
+        nkHeaderCollapse = null; // NagramX: belongs to this header, and isn't made for every chat mode
         nkChatMenu = new com.dazewell.gram.chatmenu.ChatMenuController(this, currentAccount, dialog_id, nkheaderbtn_notif_bell, nkheaderbtn_notif_profile, shortcuts_administrators, shortcuts_recent_actions,
                 shortcuts_statistics, shortcuts_permissions, shortcuts_members, call, video_call, boost_group, nkheaderbtn_linked_chat, to_the_beginning, to_the_message,
                 nkbtn_viewDeleted, nkbtn_clearDeleted, nkheaderbtn_zibi);
@@ -5119,7 +5122,8 @@ public class ChatActivity extends BaseFragment implements
                 @Override
                 public void onShowSubMenu() {
                     updateScrimSourceBitmap();
-                    com.dazewell.gram.notifprofiles.NotificationProfileMenu.refresh(nkProfileItem, currentAccount, dialog_id, getTopicId() == 0 && (currentChat == null || !ChatObject.isNotInChat(currentChat)) && nkChatMenu != null && nkChatMenu.alertsRowWanted()); // NagramX: profile may have changed elsewhere; hidden on topics (keyed by the raw dialog id), when mute is hidden, and while the bell shows
+                    if (nkHeaderCollapse != null) nkHeaderCollapse.onShowMenu(); // NagramX: rows for what the collapsed header doesn't show
+                    com.dazewell.gram.notifprofiles.NotificationProfileMenu.refresh(nkProfileItem, currentAccount, dialog_id, getTopicId() == 0 && (currentChat == null || !ChatObject.isNotInChat(currentChat)) && nkChatMenu != null && (nkChatMenu.alertsRowWanted() || nkHeaderCollapse != null && nkHeaderCollapse.collapsed())); // NagramX: profile may have changed elsewhere; hidden on topics (keyed by the raw dialog id), when mute is hidden, and while the bell shows
                 }
 
                 @Override
@@ -5134,6 +5138,29 @@ public class ChatActivity extends BaseFragment implements
             }
             headerItem.setForceHidden(isTitleCentered());
             headerItem.setOnLongClickListener(v -> { presentFragment(new com.dazewell.gram.chatmenu.ChatMenuLayoutActivity()); return true; }); // NagramX: long-press ⋮ edits what it and the header show
+            // NagramX (#collapsing-header): before any other row, so its own come first in the menu
+            nkHeaderCollapse = com.dazewell.gram.headercollapse.HeaderCollapse.install(actionBar, avatarContainer, headerItem, nkChatMenu, search, new com.dazewell.gram.headercollapse.HeaderCollapse.Host() {
+                @Override
+                public void onHeaderCollapseProgress() {
+                    checkUi_topPanelPositions();
+                    checkUi_topPanelLayoutVisibility();
+                }
+
+                @Override
+                public boolean hasPinnedStrip() {
+                    return pinnedMessageView != null && pinnedMessageView.getTag() == null && (!isThreadChat() || isTopic);
+                }
+
+                @Override
+                public void shrinkInput() {
+                    chatActivityEnterView.setMessageEditExpanded(false);
+                }
+
+                @Override
+                public void openPinned() {
+                    pinnedMessageView.performClick();
+                }
+            });
 
             if (currentUser != null && currentUser.self && chatMode != MODE_SAVED) {
                 savedChatsItem = headerItem.lazilyAddSubItem(view_as_topics, R.drawable.msg_topics, LocaleController.getString(R.string.SavedViewAsChats));
@@ -10295,12 +10322,13 @@ public class ChatActivity extends BaseFragment implements
             + (chatActivityEnterView != null ? chatActivityEnterView.getInputBubbleBottomLiftReduction() : 0);
         if (actionBar != null && actionBar.getVisibility() == View.VISIBLE) {
             budget -= actionBar.getMeasuredHeight();
+            if (nkHeaderCollapse != null) budget += nkHeaderCollapse.heightGain(); // NagramX (#collapsing-header)
         }
         // NagramX: the MD3 island floats higher and reaches past its pill, and must stop below the pinned panel.
         // The panel's settled height, not its animated one: expanding hides the pinned bar, and the field should
         // grow into that space alongside the bar's exit rather than after it.
         if (chatInputViewsContainer != null && chatInputViewsContainer.md3Surface != null) {
-            budget -= chatInputViewsContainer.md3Surface.expandedInputTrim(topPanelLayout != null ? topPanelLayout.getSumHeightOfAllVisibleChild() : 0);
+            budget -= chatInputViewsContainer.md3Surface.expandedInputTrim(topPanelLayout != null && (nkHeaderCollapse == null || nkHeaderCollapse.heightGain() == 0) ? topPanelLayout.getSumHeightOfAllVisibleChild() : 0);
         }
         final boolean inputMethodVisible = windowInsetsStateHolder.getInsets(WindowInsetsCompat.Type.ime()).bottom > 0
             || windowInsetsStateHolder.inAppViewIsVisible();
@@ -14455,7 +14483,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void checkUi_topPanelPositions() {
-        float ty = contentPanTranslation;
+        float ty = contentPanTranslation - (nkHeaderCollapse != null ? nkHeaderCollapse.shrunk() : 0); // NagramX (#collapsing-header): stays attached to the header's edge
 
         if (actionBarSearchTags != null) {
             actionBarSearchTags.setTranslationY(ty);
@@ -32643,7 +32671,8 @@ public class ChatActivity extends BaseFragment implements
         // NagramX (#fullscreen-input): the expanded input takes the pinned bar's rows. Only the reveal is held back,
         // so dismissal and the overflow "show pinned" item still follow the real pin state. A non-topic reply
         // thread reuses this view for its root message, which stays as context.
-        final boolean naxExpandedHide = chatActivityEnterView != null && chatActivityEnterView.isMessageEditExpanded() && (!isThreadChat() || isTopic);
+        final boolean naxExpandedHide = chatActivityEnterView != null && chatActivityEnterView.isMessageEditExpanded() && (!isThreadChat() || isTopic)
+            && (nkHeaderCollapse == null || !nkHeaderCollapse.collapsed()); // #collapsing-header fades the whole panel out instead, which leaves the chat's top padding alone
         if ((threadMessageObject == null || isTopic) && (chatInfo == null && userInfo == null || pinned_msg_id == 0 || !pinnedMessageIds.isEmpty() && pinnedMessageIds.get(0) == preferences.getInt("pin_" + dialog_id, 0)) || isReport() || actionBar != null && (actionBar.isActionModeShowed() || actionBar.isSearchFieldVisible())) {
             changed = hidePinnedMessageView(animated);
             if (headerItem != null) {
@@ -54399,7 +54428,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void checkUi_topPanelLayoutVisibility() {
-        final float factor = 1f - animatorHideTopPanelByEmojiKeyboardExpanded.getFloatValue();
+        final float factor = (1f - animatorHideTopPanelByEmojiKeyboardExpanded.getFloatValue()) * (nkHeaderCollapse != null ? nkHeaderCollapse.stripsAlpha() : 1f); // NagramX (#collapsing-header)
         topPanelLayout.setAlpha(factor);
         topPanelLayout.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
     }

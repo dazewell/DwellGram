@@ -124,6 +124,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell scheduledMessageBannerRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getScheduledMessageBanner(), getString(R.string.ScheduledMessageBannerNotice)));
     private final AbstractConfigCell sendInMorningRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSendInMorning(), getString(R.string.SendInMorningNotice)));
     private final AbstractConfigCell combinePinnedWithPlayerRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCombinePinnedWithPlayer(), getString(R.string.CombinePinnedWithPlayerNotice)));
+    private final AbstractConfigCell collapseChatHeaderRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCollapseChatHeader(), getString(R.string.CollapseChatHeaderNotice)));
     private final AbstractConfigCell fixLinkPreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFixLinkPreview(), "x.com -> fixupx.com"));
     private final AbstractConfigCell disableLinkPreviewByDefaultRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableLinkPreviewByDefault));
     private final AbstractConfigCell webMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getWebMessages(), getString(R.string.WebMessagesNotice)));
@@ -598,6 +599,10 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                 com.dazewell.gram.webmessages.WebMessagesGate.onToggled();
                 // Widgets already on screen in open chats only pick the switch up once they are attached again.
                 if (com.dazewell.gram.webmessages.WebMessagesGate.enabled()) tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
+            }
+            if (key.equals(NaConfig.INSTANCE.getCollapseChatHeader().getKey())) {
+                // a chat already open under this screen reads the switch as its header is made
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
             }
             if (key.equals(NekoConfig.disableProximityEvents.getKey())) {
                 MediaController.getInstance().recreateProximityWakeLock();

@@ -89,6 +89,16 @@ public final class ChatMenuController {
         }
     }
 
+    /** The buttons the user keeps in the header, in screen order. */
+    public List<String> headerKeys() {
+        return layout.get(ChatMenuLayout.HEADER);
+    }
+
+    /** The id a header button is registered with. */
+    public int headerId(String key) {
+        return ChatMenuLayout.ALERTS.equals(key) ? bellId : ids.get(key);
+    }
+
     public ActionBarMenuItem.Item add(ActionBarMenuItem headerItem, String key, int icon, CharSequence text) {
         if (!claim(key)) return null;
         return headerItem.lazilyAddSubItem(ids.get(key), icon, text);

@@ -3634,3 +3634,11 @@ Two more for a provider that adds photos while the viewer is open: `setImages()`
 not empty (`:10554`).
 
 *(Established 2026-12-27, `#paste-images`; read from the code.)*
+
+## `SimpleTextView.setEllipsizeByGradient` can silently do nothing
+
+It returns early when the value equals `scrollNonFitText`, not its own field (`SimpleTextView.java:247-250`). To swap
+the fade for a real ellipsis at runtime, set `setScrollNonFitText` to the opposite value first, then the fade, then the
+scrolling you want, as `HeaderCollapse.setSettled` does.
+
+*(Established 2026-12-27, `#collapsing-header`; read from the code.)*
