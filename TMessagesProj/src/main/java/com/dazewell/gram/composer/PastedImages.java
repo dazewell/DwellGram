@@ -13,6 +13,8 @@ import android.widget.Toast;
 
 import androidx.core.view.ContentInfoCompat;
 
+import com.dazewell.gram.helpers.AttachCaptionHelper;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.utils.code.highlight.CodeHighlighting;
@@ -45,6 +47,9 @@ import java.util.List;
 /**
  * Pasted images collect on Telegram's photo screen, which sends them as one album. The first paste opens it, a paste
  * into its caption adds the next image.
+ *
+ * <p>The text in the message box is the caption, and goes out with the images. Changes to it return to the message box
+ * when nothing is sent, where the draft keeps them.
  *
  * <p>One screen is open at a time. Going back discards the images; anything else that closes the screen, like the app
  * lock, leaves them in {@link PastedImagesStore}, and the next paste in that chat brings them back. UI thread only.
@@ -194,7 +199,7 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
             return;
         }
         final ChatActivityEnterView enterView = fragment.getChatActivityEnterView();
-        if (enterView == null || fragment.getParentActivity() == null || SharedConfig.appLocked
+        if (enterView == null || enterView.isEditingMessage() || fragment.getParentActivity() == null || SharedConfig.appLocked
                 || fragment.getParentLayout() == null || fragment.getParentLayout().getLastFragment() != fragment
                 || PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
             return; // the user is elsewhere by now, the next paste shows them
@@ -214,11 +219,18 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
         viewer.setMaxSelectedPhotos(limit(fragment), true);
         if (viewer.openPhotoForSelect(new ArrayList<>(screen.order), screen.order.size() - 1, 0, false, screen, fragment)) {
             open = screen;
-            screen.caption = screen.images.get(0).entry.caption;
-            screen.entities = screen.images.get(0).entry.entities;
-            screen.shareCaption();
+            screen.takeText(enterView);
             viewer.setCaption(TextUtils.isEmpty(screen.caption) ? "" : screen.caption); // one for the album, whichever image is shown
             viewer.setPastedPhotoListener((view, payload) -> screen.receive(payload));
+        }
+    }
+
+    /** The chat is about to save the message box, and the app may be locked or killed after that. */
+    public static void onChatPause(ChatActivity fragment) {
+        final PastedImages current = current();
+        if (current != null && current.fragment == fragment && !current.done) {
+            PhotoViewer.getInstance().applyCaptionForRescue(); // typing reaches the entry with a delay
+            current.returnText();
         }
     }
 
@@ -261,10 +273,30 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
         return split.second;
     }
 
-    /** With the images, so it comes back with them. */
-    private void keepCaption(PastedImagesStore.Image first) {
-        first.entry.caption = caption;
-        first.entry.entities = entities;
+    private void takeText(ChatActivityEnterView enterView) {
+        // a rich draft is no plain text and stays where it is, then only a caption typed here before comes back
+        final CharSequence text = enterView.isRichDraftActive() ? images.get(0).entry.caption : enterView.getFieldText();
+        final CharSequence[] parsed = {TextUtils.isEmpty(text) ? null : new SpannableStringBuilder(text)};
+        if (parsed[0] == null) {
+            setCaption(null, null, 0);
+        } else {
+            final ArrayList<TLRPC.MessageEntity> found = MediaDataController.getInstance(account).getEntities(parsed, sendsNewEntities());
+            setCaption(parsed[0], found, text.length());
+        }
+    }
+
+    /** Leaves the message box alone when only its markdown was read. */
+    private void returnText() {
+        final ChatActivityEnterView enterView = fragment.getChatActivityEnterView();
+        if (enterView != null && !enterView.isRichDraftActive()
+                && AttachCaptionHelper.hasUnappliedCaption(account, enterView.getFieldText(), sendsNewEntities(), caption, entities)) {
+            enterView.setFieldText(caption == null ? "" : caption);
+        }
+    }
+
+    private boolean sendsNewEntities() {
+        final TLRPC.EncryptedChat secret = fragment.getCurrentEncryptedChat();
+        return secret == null || AndroidUtilities.getPeerLayerVersion(secret.layer) >= 101;
     }
 
     private static void error(ChatActivity fragment, String text) {
@@ -337,14 +369,18 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
             return;
         }
         final MediaController.PhotoEntry shown = images.get(index).entry;
-        entities = shown.entities;
-        if (shown.caption != null && entities != null && shown.caption.length() != text.length()) {
-            // the markdown signs are gone and their style is only in the entities, the next image would show plain text
-            caption = styled(shown.caption, entities);
-        } else {
-            caption = shown.caption == null ? null : new SpannableStringBuilder(shown.caption); // it can be the live text of the field
-        }
+        setCaption(shown.caption, shown.entities, text.length());
         PhotoViewer.getInstance().captionForAllMedia = caption;
+    }
+
+    private void setCaption(CharSequence parsed, ArrayList<TLRPC.MessageEntity> found, int typedLength) {
+        entities = found;
+        if (parsed != null && found != null && parsed.length() != typedLength) {
+            // the markdown signs are gone and their style is only in the entities, the next image would show plain text
+            caption = styled(parsed, found);
+        } else {
+            caption = parsed == null ? null : new SpannableStringBuilder(parsed); // it can be the live text of the field
+        }
         shareCaption();
     }
 
@@ -414,14 +450,14 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
             return;
         }
         if (isPhotoChecked(index)) { // applying checks a photo that was left out
-            viewer.applyCaptionForRescue(); // typing reaches the entry with a delay
+            viewer.applyCaptionForRescue();
         }
+        returnText(); // for when nothing is sent after all
         done = true;
         final ArrayList<Object> photos = new ArrayList<>(order);
         if (photos.isEmpty() && index >= 0 && index < images.size()) {
             photos.add(images.get(index).entry);
         }
-        keepCaption(images.get(0)); // for when nothing is sent after all
         enterView.sendPastedImages(photos.size(), notify, scheduleDate, scheduleRepeatPeriod, forceDocument, () -> {
             final ArrayList<SendMessagesHelper.SendingMediaInfo> media = new ArrayList<>();
             if (!PastedImagesStore.get(account, chat).contains(images.get(0))) {
@@ -463,7 +499,12 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
     /** Comes with every close, but only going back discards. */
     @Override
     public boolean cancelButtonPressed() {
-        if (done || !PhotoViewer.getInstance().isClosingAnimated()) {
+        if (done) {
+            return true;
+        }
+        PhotoViewer.getInstance().applyCaptionForRescue();
+        returnText();
+        if (!PhotoViewer.getInstance().isClosingAnimated()) {
             return true;
         }
         done = true;
@@ -472,7 +513,6 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
             PastedImagesStore.deleteDiscarded(account, chat, dropped);
             return true;
         }
-        keepCaption(dropped.get(0));
         BulletinFactory.of(fragment).createUndoBulletin(LocaleController.formatString(R.string.PastedImagesDiscarded, dropped.size()), () -> {
             PastedImagesStore.undoDiscard(account, chat, dropped);
             show(fragment, chat);
@@ -489,7 +529,6 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
             open = null;
         }
         if (!done) {
-            keepCaption(images.get(0));
             PastedImagesStore.save(account, chat);
         }
     }

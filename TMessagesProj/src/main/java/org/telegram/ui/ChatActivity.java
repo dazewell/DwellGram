@@ -34492,6 +34492,7 @@ public class ChatActivity extends BaseFragment implements
         }
         // NagramX: a passcode-lock unlock rebuilds this fragment (createView restores it); stash a detached copy of the in-progress
         // edit or scheduled-compose text (neither has a draft to fall back on) so the old field's live Editable isn't held across the rebuild
+        com.dazewell.gram.composer.PastedImages.onChatPause(this); // NagramX (#paste-images): the photo screen may hold newer text than the message box, which is saved below
         CharSequence fieldText = chatActivityEnterView != null && (editingMessageObject != null || chatMode == MODE_SCHEDULED) ? chatActivityEnterView.getFieldText() : null;
         textToRestoreOnRebuild = fieldText == null ? null : new SpannableStringBuilder(fieldText);
         // NagramX: the attach sheet's caption has to be taken here, not at the rebuild. While the passcode view is

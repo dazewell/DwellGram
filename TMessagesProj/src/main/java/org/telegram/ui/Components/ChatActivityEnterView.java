@@ -15230,6 +15230,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (delegate != null) {
                 delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);
             }
+            final ChatActivityEnterView shown = parentFragment.getChatActivityEnterView(); // not this one if the chat was rebuilt during the prompt
+            if (shown != null && !shown.isRichDraftActive()) {
+                shown.setFieldText(""); // it went out as the caption
+            }
         });
     }
 
