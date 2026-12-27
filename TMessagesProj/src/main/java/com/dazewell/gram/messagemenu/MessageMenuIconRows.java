@@ -48,7 +48,9 @@ public final class MessageMenuIconRows {
         }
 
         Context context = popup.getContext();
-        if (popup.getItemsCount() > 0) {
+        int left = popup.getItemsCount();
+        // With every row gone, a header above them has left its own gap at the end.
+        if (left > 0 && !(popup.getItemAt(left - 1) instanceof ActionBarPopupWindow.GapView)) {
             popup.addView(new ActionBarPopupWindow.GapView(context, resourcesProvider), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
         }
         int perRow = MessageMenuIcons.perRow(picked.size());

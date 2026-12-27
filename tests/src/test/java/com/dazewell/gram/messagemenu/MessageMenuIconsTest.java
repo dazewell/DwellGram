@@ -18,7 +18,7 @@ public class MessageMenuIconsTest {
     public void neverEditedFollowsTheOldSwitch() {
         assertFalse(MessageMenuIcons.isEdited(""));
         assertFalse(MessageMenuIcons.isEdited(null));
-        assertEquals(Arrays.asList("reply", "copy", "copy_photo", "delete", "edit", "forward"), MessageMenuIcons.parse("", true));
+        assertEquals(Arrays.asList("reply", "copy", "copy_photo", "copy_link", "delete", "edit", "forward"), MessageMenuIcons.parse("", true));
         assertEquals(Collections.emptyList(), MessageMenuIcons.parse("", false));
     }
 

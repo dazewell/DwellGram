@@ -19,7 +19,7 @@ public final class MessageMenuIcons {
 
     /** What the fixed group can show, one message or another. */
     private static final List<String> FIXED_GROUP = Arrays.asList(MessageMenuOrder.REPLY, MessageMenuOrder.COPY,
-            MessageMenuOrder.COPY_PHOTO, MessageMenuOrder.DELETE, MessageMenuOrder.EDIT, MessageMenuOrder.FORWARD);
+            MessageMenuOrder.COPY_PHOTO, MessageMenuOrder.COPY_LINK, MessageMenuOrder.DELETE, MessageMenuOrder.EDIT, MessageMenuOrder.FORWARD);
 
     private MessageMenuIcons() {
     }
