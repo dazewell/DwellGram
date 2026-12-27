@@ -228,7 +228,7 @@ public final class PastedImagesStore {
         }
         try {
             final JSONArray array = new JSONArray(value);
-            for (int i = 0; i < array.length() && list.size() < LIMIT; i++) {
+            for (int i = 0; i < array.length(); i++) {
                 final JSONObject object = array.optJSONObject(i);
                 final String path = object == null ? null : object.optString("path");
                 if (TextUtils.isEmpty(path)) {

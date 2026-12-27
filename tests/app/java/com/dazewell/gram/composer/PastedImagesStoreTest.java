@@ -168,6 +168,19 @@ public class PastedImagesStoreTest extends AppTest {
     }
 
     @Test
+    public void everyDiscardedImageIsDeletedWhenThereAreMoreThanAnAlbumHolds() throws Exception {
+        List<String> paths = new ArrayList<>();
+        for (int i = 0; i < PastedImagesStore.LIMIT + 2; i++) {
+            paths.add(file(i + ".jpg"));
+            paste(1, CHAT, paths.get(i));
+            PastedImagesStore.discard(1, CHAT);
+        }
+        killApp();
+        PastedImagesStore.clearAccountState(1);
+        for (String path : paths) assertFalse(new File(path).exists());
+    }
+
+    @Test
     public void undoAfterALogoutBringsNothingBack() throws Exception {
         paste(1, CHAT, file("1.jpg"));
         ArrayList<PastedImagesStore.Image> discarded = PastedImagesStore.discard(1, CHAT);
