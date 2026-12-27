@@ -12,8 +12,6 @@ import com.dazewell.gram.background.BackgroundConnection;
 import com.dazewell.gram.eventschedule.EventScheduleNotifier;
 import com.dazewell.gram.eventschedule.EventScheduleWakeReceiver;
 import com.radolyn.ayugram.AyuConstants;
-import com.radolyn.ayugram.messages.AyuMessagesController;
-import com.radolyn.ayugram.messages.AyuSavePreferences;
 import com.radolyn.ayugram.utils.AyuState;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -39,7 +37,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 
-import tw.nekomimi.nekogram.helpers.MessageHelper;
 import xyz.nextalone.nagram.NaConfig;
 
 /**
@@ -66,6 +63,8 @@ public final class SelfDestructController {
     private static final long WAKE_LOCK_MS = 60_000;
     private static final long SETTLE_MS = 10_000;
     private static final int MAX_ATTEMPTS = 8;
+    /** tries to save a copy before it is deleted without one */
+    private static final int KEEP_ATTEMPTS = 3;
     private static final long RETRY_ALARM_MS = 2 * 60_000;
     private static final long RETRY_ALARM_MAX_MS = 15 * 60_000;
 
@@ -485,38 +484,13 @@ public final class SelfDestructController {
             sendDelete(account, entry, Collections.emptyList());
             return;
         }
-        final int generation = SelfDestructStore.generation(account);
-        final long userId = UserConfig.getInstance(account).getClientUserId();
-        final long dialogId = entry.dialogId;
-        final ArrayList<Integer> ids = new ArrayList<>(entry.ids);
-        final MessageHelper helper = MessageHelper.getInstance(account);
-        MessagesStorage.getInstance(account).getStorageQueue().postRunnable(() -> {
-            ArrayList<TLRPC.Message> messages = helper.getMessagesStorageMessages(dialogId, ids);
-            // before the delete goes out, which takes the message and its files off this phone
-            Utilities.globalQueue.postRunnable(() -> {
-                final AyuMessagesController saved = AyuMessagesController.getInstance();
-                List<Integer> kept = Collections.emptyList();
-                try {
-                    for (int i = 0; messages != null && i < messages.size(); i++) {
-                        AyuSavePreferences prefs = new AyuSavePreferences(messages.get(i), account);
-                        prefs.setDialogId(dialogId);
-                        saved.onMessageDeleted(prefs, false);
-                    }
-                    // not what was asked for but what is there: a chat or a type may be left out, and an earlier try may have saved it
-                    kept = saved.getExistingMessageIds(userId, dialogId, ids);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-                final List<Integer> keptIds = kept;
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (!current(account, entry, generation)) {
-                        // disarmed meanwhile: the message stays, so its copy has to go
-                        Utilities.globalQueue.postRunnable(() -> saved.deleteMessages(userId, dialogId, keptIds));
-                    } else if (!entry.deleteSent) {
-                        sendDelete(account, entry, keptIds);
-                    }
-                });
-            });
+        SelfDestructKeeper.keep(account, entry, kept -> {
+            if (kept == null && entry.attempts < KEEP_ATTEMPTS) {
+                retry(account, entry, 0);
+            } else {
+                // it has to go, with or without a copy
+                sendDelete(account, entry, kept != null ? kept : Collections.emptyList());
+            }
         });
     }
 
