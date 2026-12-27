@@ -5152,8 +5152,12 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 @Override
-                public void openPinned() {
+                public void shrinkInput() {
                     chatActivityEnterView.setMessageEditExpanded(false);
+                }
+
+                @Override
+                public void openPinned() {
                     pinnedMessageView.performClick();
                 }
             });

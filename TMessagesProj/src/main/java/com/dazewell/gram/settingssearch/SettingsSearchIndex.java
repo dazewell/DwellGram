@@ -76,7 +76,7 @@ public final class SettingsSearchIndex {
     };
     private static final int[] COMPOSER_TITLES = {
             R.string.ComposerStyle, R.string.ComposerSendPlacement, R.string.ComposerSendSize, R.string.ComposerScale,
-            R.string.ComposerRowGap, R.string.ComposerSwipeExpand, R.string.CollapseChatHeader, R.string.ComposerLists, R.string.ComposerCursorStep,
+            R.string.ComposerRowGap, R.string.ComposerSwipeExpand, R.string.ComposerLists, R.string.ComposerCursorStep,
             R.string.ComposerCursorSensitivity
     };
     private static final int[] PASSCODE_TITLES = {

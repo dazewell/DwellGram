@@ -357,7 +357,9 @@ Select messages to *Pin all* (applies your pin choice to the whole selection) or
 
 ### Fullscreen message input <!-- #fullscreen-input --> <!-- #collapsing-header -->
 
-Tap the outward chevrons, or swipe up on the composer toolbar, to grow the input between the chat header and the keyboard, taking over the pinned message bar's space. Tap the inward chevrons or swipe down to return to normal height. The swipe is on by default; turn it off under N-Settings → Chat → Composer Toolbar, where you can also hide the chevrons to free their slot.
+Tap the outward chevrons, or swipe up on the composer toolbar, to grow the input up to the chat header. Swipe down to shrink it. Swiping is on by default, under N-Settings → Chat → Composer Toolbar.
+
+*Collapse chat header*, under N-Settings → Chat and off by default, thins the header to one line meanwhile. Its buttons and the pinned message move into ⋮; a playing track keeps its pause.
 
 <img height="260" alt="message input expanded to fill the space between the chat header and the keyboard, with a text formatting row along the bottom" src="docs/images/features/fullscreen-input-on.png" />
 

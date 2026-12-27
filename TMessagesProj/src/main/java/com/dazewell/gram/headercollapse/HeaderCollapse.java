@@ -37,6 +37,8 @@ import org.telegram.ui.Components.PlayPauseDrawable;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 import xyz.nextalone.nagram.NaConfig;
 
@@ -60,6 +62,8 @@ public final class HeaderCollapse {
 
         boolean hasPinnedStrip();
 
+        void shrinkInput();
+
         void openPinned();
     }
 
@@ -81,9 +85,12 @@ public final class HeaderCollapse {
     private final ChatAvatarContainer container;
     private final ActionBarMenuItem overflow;
     private final Host host;
+    private final int searchId;
     /** Ids of the header buttons that have a place in the menu; any other button stays in the header. */
     private final ArrayList<Integer> buttonIds = new ArrayList<>();
     private final ArrayList<Integer> rowButtonIds = new ArrayList<>();
+    /** What the faded children had, to give back. */
+    private final HashMap<View, Integer> accessibilityModes = new HashMap<>();
     private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private boolean inputExpanded;
@@ -119,6 +126,7 @@ public final class HeaderCollapse {
         this.container = container;
         this.overflow = overflow;
         this.host = host;
+        this.searchId = searchId;
         addRow(ROW_PINNED, R.drawable.msg_pin, R.string.PinnedMessage);
         for (String key : chatMenu.headerKeys()) {
             final int id = chatMenu.headerId(key);
@@ -144,12 +152,15 @@ public final class HeaderCollapse {
     /** True when the row was one of this class's. */
     public boolean onRowClick(int id) {
         if (id == ROW_PINNED) {
+            host.shrinkInput();
             host.openPinned();
             return true;
         }
         final int index = id - ROW_BUTTONS;
         if (index < 0 || index >= rowButtonIds.size()) return false;
         final View button = findButton(rowButtonIds.get(index));
+        // the search field needs the whole header, and the input would only shrink once it lost the focus
+        if (rowButtonIds.get(index) == searchId) host.shrinkInput();
         if (button != null) button.callOnClick();
         return true;
     }
@@ -238,11 +249,26 @@ public final class HeaderCollapse {
         pauseProgress = pauseShown ? 1f : 0f;
         // attached last, so it sits over the buttons that slid away; it listens to the player while attached
         actionBar.addView(pauseButton, LayoutHelper.createFrame(BUTTON_PITCH_DP, BUTTON_PITCH_DP));
+        hideFadedFromAccessibility();
         container.requestLayout(); // shares out the line, once ⋮ has a size too
+    }
+
+    /** The avatar and the pills are only left undrawn, so a screen reader would still find them. */
+    private void hideFadedFromAccessibility() {
+        for (int i = 0; i < container.getChildCount(); i++) {
+            final View child = container.getChildAt(i);
+            if (child == title() || child == status()) continue;
+            accessibilityModes.put(child, child.getImportantForAccessibility());
+            child.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
     }
 
     private void finish() {
         active = false;
+        for (Map.Entry<View, Integer> mode : accessibilityModes.entrySet()) {
+            mode.getKey().setImportantForAccessibility(mode.getValue());
+        }
+        accessibilityModes.clear();
         apply();
         if (pauseAnimator != null) pauseAnimator.cancel();
         actionBar.removeView(pauseButton);
