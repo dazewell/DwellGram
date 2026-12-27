@@ -9,7 +9,6 @@ import com.dazewell.gram.AppTest;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
-import org.telegram.messenger.VideoEditedInfo;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -34,7 +33,7 @@ public class PastedImagesStoreTest extends AppTest {
 
     private static List<String> shown(int account, String chat) {
         List<String> paths = new ArrayList<>();
-        for (PastedImagesStore.Image image : PastedImagesStore.get(account, chat)) paths.add(image.shownPath());
+        for (PastedImagesStore.Image image : PastedImagesStore.get(account, chat)) paths.add(image.entry.path);
         return paths;
     }
 
@@ -84,34 +83,6 @@ public class PastedImagesStoreTest extends AppTest {
     }
 
     @Test
-    public void anImageThatLostItsEditIsDroppedAndNotSentUnedited() throws Exception {
-        paste(1, CHAT, file("1.jpg")).entry.imagePath = file("edited.jpg");
-        PastedImagesStore.save(1, CHAT);
-        assertTrue(new File(folder.getRoot(), "edited.jpg").delete());
-        killApp();
-        assertEquals(List.of(), shown(1, CHAT));
-    }
-
-    @Test
-    public void anAnimatedStickerOnAnImageComesBack() throws Exception {
-        PastedImagesStore.Image image = paste(1, CHAT, file("1.jpg"));
-        VideoEditedInfo info = new VideoEditedInfo();
-        info.endTime = 3000;
-        info.originalPath = image.entry.imagePath = file("edited.jpg");
-        info.paintPath = file("paint.png");
-        image.entry.thumbPath = file("thumb.jpg");
-        image.entry.editedInfo = info;
-        PastedImagesStore.save(1, CHAT);
-        killApp();
-        PastedImagesStore.Image restored = PastedImagesStore.get(1, CHAT).get(0);
-        assertEquals(info.paintPath, restored.entry.editedInfo.paintPath);
-        assertEquals(3000, restored.entry.editedInfo.estimatedDuration);
-        assertEquals(image.entry.thumbPath, restored.thumbPath());
-        PastedImagesStore.remove(1, CHAT, restored);
-        assertEquals(0, folder.getRoot().list().length);
-    }
-
-    @Test
     public void removingAnImageThatWasJustSentKeepsItsFile() throws Exception {
         String path = file("1.jpg");
         PastedImagesStore.Image image = paste(1, CHAT, path);
@@ -153,6 +124,38 @@ public class PastedImagesStoreTest extends AppTest {
     public void aStoredValueThatCanNotBeReadIsEmpty() throws Exception {
         org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("pastedimages_1", 0)
                 .edit().putString(CHAT, "not json").commit();
+        assertEquals(List.of(), shown(1, CHAT));
+    }
+
+    @Test
+    public void discardedImagesCanBePutBackInFront() throws Exception {
+        String first = file("1.jpg"), second = file("2.jpg");
+        paste(1, CHAT, first);
+        List<PastedImagesStore.Image> dropped = PastedImagesStore.take(1, CHAT);
+        paste(1, CHAT, second);
+        PastedImagesStore.putBack(1, CHAT, dropped);
+        killApp();
+        assertEquals(List.of(first, second), shown(1, CHAT));
+    }
+
+    @Test
+    public void onlyImagesLeftBehindForLongAreDropped() throws Exception {
+        String old = file("1.jpg"), recent = file("2.jpg"), otherChat = PastedImagesStore.chatKey(701, 0, 0);
+        paste(1, CHAT, old);
+        paste(1, otherChat, recent);
+        assertTrue(new File(old).setLastModified(System.currentTimeMillis() - 2 * PastedImagesStore.KEEP_MS));
+        killApp();
+        PastedImagesStore.dropOld(1);
+        assertEquals(List.of(), shown(1, CHAT));
+        assertEquals(List.of(recent), shown(1, otherChat));
+        assertFalse(new File(old).exists());
+    }
+
+    @Test
+    public void anImageThatLostItsEditIsDropped() throws Exception {
+        paste(1, CHAT, file("1.jpg")).entry.imagePath = folder.getRoot() + "/gone.jpg";
+        settle(PastedImagesStore::afterWrites);
+        PastedImagesStore.dropOld(1);
         assertEquals(List.of(), shown(1, CHAT));
     }
 }

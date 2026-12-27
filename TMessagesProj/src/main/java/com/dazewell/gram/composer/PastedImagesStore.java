@@ -8,29 +8,31 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
-import org.telegram.messenger.AutoDeleteMediaTask;
 import org.telegram.messenger.DispatchQueue;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MediaController;
-import org.telegram.messenger.UserConfig;
-import org.telegram.messenger.VideoEditedInfo;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Images pasted into a message that is not sent yet, one list per account, chat, topic and chat mode.
  *
- * <p>The user leaves for another app between two pastes, where the system may kill this one, so every change
- * is written to disk. UI thread only, except {@link #lockFiles}.
+ * <p>The user leaves for another app between two pastes, where the app lock closes the photo screen and the system
+ * may kill this app, so every change is written to disk. Edits live in memory only: after a kill an image comes back
+ * unedited, on the photo screen, where the user sees that before sending it. UI thread only.
  */
 public final class PastedImagesStore {
 
     /** One album, so the images always go out as one message with one caption. */
     public static final int LIMIT = 10;
+
+    /** Images left behind longer than this don't join a new paste. */
+    static final long KEEP_MS = 60 * 60 * 1000L;
 
     private static final String PREFIX = "pastedimages_";
 
@@ -42,22 +44,6 @@ public final class PastedImagesStore {
         Image(String path, boolean ready) {
             entry = new MediaController.PhotoEntry(0, -1, 0, path, 0, false, 0, 0, 0);
             this.ready = ready;
-        }
-
-        /** What goes out: the edited copy once there is one. */
-        public String shownPath() {
-            return entry.imagePath != null ? entry.imagePath : entry.path;
-        }
-
-        /** What the row shows: an animated sticker or emoji is not drawn into the edited copy, only into its thumbnail. */
-        public String thumbPath() {
-            return entry.editedInfo != null && entry.thumbPath != null ? entry.thumbPath : shownPath();
-        }
-
-        /** Never falls back to the pasted original: the lost edit may have covered something up. */
-        private boolean hasFiles() {
-            return new File(shownPath()).exists()
-                    && (entry.editedInfo == null || TextUtils.isEmpty(entry.editedInfo.paintPath) || new File(entry.editedInfo.paintPath).exists());
         }
     }
 
@@ -87,11 +73,10 @@ public final class PastedImagesStore {
         if (list == null) {
             list = new ArrayList<>();
             for (Image image : parse(prefs(account).getString(chat, null))) {
-                if (!image.hasFiles()) {
-                    continue;
+                if (new File(image.entry.path).exists()) {
+                    image.entry.setOrientation(AndroidUtilities.getImageOrientation(image.entry.path));
+                    list.add(image);
                 }
-                image.entry.setOrientation(AndroidUtilities.getImageOrientation(image.entry.path));
-                list.add(image);
             }
             lists.put(key(account, chat), list);
         }
@@ -124,28 +109,7 @@ public final class PastedImagesStore {
         }
     }
 
-    /** The next login into this slot must not find these images. */
-    public static void clearAccountState(int account) {
-        // the lists stay, emptied: a copy that ends after this finds its image gone and deletes the file
-        for (Map.Entry<String, ArrayList<Image>> list : lists.entrySet()) {
-            if (list.getKey().startsWith(account + "/")) {
-                for (Image image : list.getValue()) {
-                    delete(image);
-                }
-                list.getValue().clear();
-            }
-        }
-        final SharedPreferences prefs = prefs(account);
-        for (Object value : prefs.getAll().values()) {
-            for (Image image : parse(value instanceof String ? (String) value : null)) {
-                delete(image);
-            }
-        }
-        prefs.edit().clear().apply();
-        writeQueue.postRunnable(() -> prefs.edit().clear().commit()); // after the writes that still wait
-    }
-
-    /** Forgets the images and leaves their files to whoever sends them. */
+    /** Forgets the images and leaves their files to the caller. */
     public static ArrayList<Image> take(int account, String chat) {
         final ArrayList<Image> list = get(account, chat);
         final ArrayList<Image> taken = new ArrayList<>(list);
@@ -154,19 +118,52 @@ public final class PastedImagesStore {
         return taken;
     }
 
-    /** Drops images whose file is gone, which clearing the cache does. */
-    public static void dropMissing(int account, String chat) {
-        boolean changed = false;
-        for (Iterator<Image> it = get(account, chat).iterator(); it.hasNext(); ) {
-            final Image image = it.next();
-            if (image.ready && !image.hasFiles()) {
-                it.remove();
-                changed = true;
+    /** Undoes {@link #take}, ahead of anything pasted since. */
+    public static void putBack(int account, String chat, List<Image> images) {
+        get(account, chat).addAll(0, images);
+        save(account, chat);
+    }
+
+    /** Drops what the user left behind in any chat, and images whose file is gone, which clearing the cache does. */
+    public static void dropOld(int account) {
+        for (String chat : new ArrayList<>(prefs(account).getAll().keySet())) {
+            final ArrayList<Image> list = get(account, chat);
+            long newest = 0;
+            for (Iterator<Image> it = list.iterator(); it.hasNext(); ) {
+                final Image image = it.next();
+                final MediaController.PhotoEntry entry = image.entry;
+                if (!image.ready) {
+                    newest = Long.MAX_VALUE;
+                } else if (!new File(entry.path).exists() || entry.imagePath != null && !new File(entry.imagePath).exists()) {
+                    it.remove();
+                    delete(image);
+                } else {
+                    newest = Math.max(newest, new File(entry.path).lastModified());
+                }
+            }
+            if (newest < System.currentTimeMillis() - KEEP_MS) {
+                delete(take(account, chat));
+            } else {
+                save(account, chat);
             }
         }
-        if (changed) {
-            save(account, chat);
+    }
+
+    /** The next login into this slot must not find these images. */
+    public static void clearAccountState(int account) {
+        // the lists stay, emptied: a copy that ends after this finds its image gone and deletes the file
+        for (Map.Entry<String, ArrayList<Image>> list : lists.entrySet()) {
+            if (list.getKey().startsWith(account + "/")) {
+                delete(list.getValue());
+                list.getValue().clear();
+            }
         }
+        final SharedPreferences prefs = prefs(account);
+        for (Object value : prefs.getAll().values()) {
+            delete(parse(value instanceof String ? (String) value : null));
+        }
+        prefs.edit().clear().apply();
+        writeQueue.postRunnable(() -> prefs.edit().clear().commit()); // after the writes that still wait
     }
 
     public static void save(int account, String chat) {
@@ -175,12 +172,7 @@ public final class PastedImagesStore {
             for (Image image : get(account, chat)) {
                 // a half-copied file must not come back after a restart
                 if (image.ready) {
-                    array.put(new JSONObject()
-                            .put("path", image.entry.path)
-                            .putOpt("edited", image.entry.imagePath)
-                            .putOpt("thumb", image.entry.thumbPath)
-                            .putOpt("animated", image.entry.editedInfo == null ? null : image.entry.editedInfo.getString())
-                            .put("spoiler", image.entry.hasSpoiler));
+                    array.put(new JSONObject().put("path", image.entry.path).put("spoiler", image.entry.hasSpoiler));
                 }
             }
         } catch (Exception e) {
@@ -218,19 +210,6 @@ public final class PastedImagesStore {
                     continue;
                 }
                 final Image image = new Image(path, true);
-                final String edited = object.optString("edited");
-                image.entry.imagePath = TextUtils.isEmpty(edited) ? null : edited;
-                final String thumb = object.optString("thumb");
-                image.entry.thumbPath = TextUtils.isEmpty(thumb) ? null : thumb;
-                final String animated = object.optString("animated");
-                if (!TextUtils.isEmpty(animated)) {
-                    final VideoEditedInfo info = new VideoEditedInfo();
-                    if (!info.parseString(animated)) {
-                        continue; // without it the image would go out with the drawing missing
-                    }
-                    info.estimatedDuration = info.endTime - info.startTime; // not part of the string
-                    image.entry.editedInfo = info;
-                }
                 image.entry.hasSpoiler = object.optBoolean("spoiler");
                 list.add(image);
             }
@@ -240,7 +219,13 @@ public final class PastedImagesStore {
         return list;
     }
 
-    private static void delete(Image image) {
+    static void delete(List<Image> images) {
+        for (Image image : images) {
+            delete(image);
+        }
+    }
+
+    static void delete(Image image) {
         final MediaController.PhotoEntry entry = image.entry;
         final String[] paths = {entry.path, entry.imagePath, entry.thumbPath, entry.filterPath, entry.paintPath, entry.fullPaintPath,
                 entry.croppedPaintPath, entry.editedInfo == null ? null : entry.editedInfo.paintPath};
@@ -252,22 +237,6 @@ public final class PastedImagesStore {
             }
         } catch (Exception e) {
             FileLog.e(e);
-        }
-    }
-
-    /** Keeps the automatic cache cleanup off images that wait to be sent. Any thread. */
-    public static void lockFiles() {
-        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
-            for (Object value : prefs(account).getAll().values()) {
-                for (Image image : parse(value instanceof String ? (String) value : null)) {
-                    AutoDeleteMediaTask.lockFile(image.entry.path);
-                    AutoDeleteMediaTask.lockFile(image.entry.imagePath);
-                    AutoDeleteMediaTask.lockFile(image.entry.thumbPath);
-                    if (image.entry.editedInfo != null) {
-                        AutoDeleteMediaTask.lockFile(image.entry.editedInfo.paintPath);
-                    }
-                }
-            }
         }
     }
 }

@@ -1315,6 +1315,31 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         updateCaptionTextForCurrentPhoto(null);
     }
 
+    // NagramX (#paste-images): the next pasted image joins the open screen, and is shown unless an edit is under way
+    public void addPastedPhoto(Object photo) {
+        imagesArrLocals.add(photo);
+        updateSelectedCount();
+        selectedPhotosAdapter.notifyDataSetChanged();
+        if (currentEditMode != EDIT_MODE_NONE) {
+            return;
+        }
+        closeCaptionEnter(true);
+        if (currentIndex >= 0 && imagesArrLocals.get(currentIndex) instanceof MediaController.MediaEditState) {
+            ((MediaController.MediaEditState) imagesArrLocals.get(currentIndex)).editedInfo = getCurrentVideoEditedInfo();
+        }
+        currentIndex = -1;
+        setImageIndex(imagesArrLocals.size() - 1);
+    }
+
+    // NagramX (#paste-images): null takes it off again. Works from Android 12, where the text field asks it about pasted images.
+    public void setPastedPhotoListener(androidx.core.view.OnReceiveContentListener listener) {
+        for (CaptionPhotoViewer caption : new CaptionPhotoViewer[]{captionEdit, topCaptionEdit}) {
+            if (caption != null) {
+                ViewCompat.setOnReceiveContentListener(caption.editText.getEditText(), listener == null ? null : new String[]{"image/*"}, listener);
+            }
+        }
+    }
+
     public void setAvatarFor(ImageUpdater.AvatarFor avatarFor) {
         setAvatarFor = avatarFor;
         if (sendPhotoType == SELECT_TYPE_AVATAR) {

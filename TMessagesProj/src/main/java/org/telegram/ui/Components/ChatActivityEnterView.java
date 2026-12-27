@@ -5553,9 +5553,6 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (parentFragment != null && parentFragment.messagePreviewParams != null) {
             count += parentFragment.messagePreviewParams.getForwardedMessagesCount();
         }
-        if (sendsPastedImages()) {
-            return count + parentFragment.pastedImages.count(); // NagramX (#paste-images): the text is their caption, not one more paid message
-        }
         if (messageEditText != null && !TextUtils.isEmpty(messageEditText.getText())) {
             String textFinal = SendMessagesHelper.getTrimmedString(messageEditText.getText().toString());
             final int limit = accountInstance.getMessagesController().getMaxMessageLength();
@@ -5637,7 +5634,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         scheduledButton.setOnClickListener(v -> {
             if (delegate == null) return;
             CharSequence text = messageEditText != null ? messageEditText.getTextToUse() : null;
-            boolean hasText = sendsPastedImages() || text != null && AndroidUtilities.getTrimmedString(text).length() > 0; // NagramX (#paste-images)
+            boolean hasText = text != null && AndroidUtilities.getTrimmedString(text).length() > 0;
             if (NaConfig.INSTANCE.getQuickScheduleButton().Bool()
                     && hasText
                     && editingMessageObject == null
@@ -8287,7 +8284,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             return false;
         }
         CharSequence message = messageEditText != null ? messageEditText.getTextToUse() : null;
-        if (!hasAudioToSend() && !sendsPastedImages() && (message == null || AndroidUtilities.getTrimmedString(message).length() == 0)) {
+        if (!hasAudioToSend() && (message == null || AndroidUtilities.getTrimmedString(message).length() == 0)) {
             return false;
         }
         // Telegram rejects a send that carries both a schedule date and a view-once TTL, leaving the
@@ -8548,7 +8545,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             return false;
         }
         boolean sendWithoutSoundNax = NaConfig.INSTANCE.getSilentMessageByDefault().Bool();
-        if (isStories || (messageEditText == null || TextUtils.isEmpty(messageEditText.getText())) && !sendsPastedImages() && parentFragment != null && parentFragment.messagePreviewParams != null && parentFragment.messagePreviewParams.forwardMessages != null && parentFragment.messagePreviewParams.forwardMessages.messages != null && !parentFragment.messagePreviewParams.forwardMessages.messages.isEmpty()) {
+        if (isStories || (messageEditText == null || TextUtils.isEmpty(messageEditText.getText())) && parentFragment != null && parentFragment.messagePreviewParams != null && parentFragment.messagePreviewParams.forwardMessages != null && parentFragment.messagePreviewParams.forwardMessages.messages != null && !parentFragment.messagePreviewParams.forwardMessages.messages.isEmpty()) {
 
             boolean self = parentFragment != null && UserObject.isUserSelf(parentFragment.getCurrentUser());
 
@@ -9770,7 +9767,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (clipData.getItemCount() == 1 && clipData.getDescription().hasMimeType("image/*") && !isEditingBusinessLink()) {
                         final String mime = com.dazewell.gram.composer.PastedImages.imageType(clipData.getDescription());
                         editPhoto(clipData.getItemAt(0).getUri(), mime);
-                        // NagramX: the text paste below would replace the selected part of the edited text, or of the pasted images' caption, with nothing
+                        // NagramX: the text paste below would replace the selected part of the text with nothing
                         if ((editingMessageObject != null || com.dazewell.gram.composer.PastedImages.accepts(parentFragment, mime)) && clipData.getItemAt(0).getUri() != null) {
                             isPaste = false;
                             return true;
@@ -9809,9 +9806,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 return;
             }
-            // NagramX (#paste-images): images for a new message collect above the field until Send
+            // NagramX (#paste-images): images for a new message collect on the photo screen until Send
             if (editTarget == null && com.dazewell.gram.composer.PastedImages.accepts(parentFragment, mime)) {
-                parentFragment.pastedImages.add(uri, mime);
+                com.dazewell.gram.composer.PastedImages.paste(parentFragment, uri, mime);
                 return;
             }
             final File file = AndroidUtilities.generatePicturePath(parentFragment != null && parentFragment.isSecretChat(), editTarget != null ? com.dazewell.gram.composer.EditPasteMedia.extension(editTarget, mime) : MimeTypeMap.getSingleton().getExtensionFromMimeType(mime));
@@ -14443,9 +14440,6 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (dictation != null && dictation.isBusy()) {
             return false; // [DICTATION] Enhance / style in progress: never send the old text
         }
-        if (refusesPastedImages()) {
-            return true; // NagramX (#paste-images): before a rewrite, a date or a payment is asked for
-        }
         if (aiAlwaysIntercept()) {
             return true; // [AI-ALWAYS] rewritten first, sent automatically afterwards
         }
@@ -14629,17 +14623,13 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (message.length() > accountInstance.getMessagesController().getMaxMessageLength()) {
                         AlertsCreator.showSimpleAlert(parentFragment, getString("Slowmode", R.string.Slowmode), getString("SlowmodeSendErrorTooLong", R.string.SlowmodeSendErrorTooLong), resourcesProvider);
                         return;
-                    } else if (forceShowSendButton && (message.length() > 0 || sendsPastedImages())) {
+                    } else if (forceShowSendButton && message.length() > 0) {
                         AlertsCreator.showSimpleAlert(parentFragment, getString("Slowmode", R.string.Slowmode), getString("SlowmodeSendError", R.string.SlowmodeSendError), resourcesProvider);
                         return;
                     }
                 }
             }
             if (checkPremiumAnimatedEmoji(currentAccount, dialog_id, parentFragment, null, message)) {
-                return;
-            }
-            if (sendsPastedImages()) { // NagramX (#paste-images): the text goes out as their caption
-                sendPastedImages(message, notify, scheduleDate, scheduleRepeatPeriod, payStars, internalParams);
                 return;
             }
             if (!TextUtils.isEmpty(message)) {
@@ -15219,45 +15209,25 @@ public class ChatActivityEnterView extends FrameLayout implements
         return attachPinned();
     }
 
-    // NagramX (#paste-images): whether Send would send the pasted images. A finished recording and a rich draft go first.
-    private boolean sendsPastedImages() {
-        return parentFragment != null && parentFragment.pastedImages != null && editingMessageObject == null
-                && audioToSend == null && videoToSendMessageObject == null && !richDraftActive && parentFragment.pastedImages.count() > 0;
-    }
-
-    private boolean refusesPastedImages() {
-        if (!sendsPastedImages()) {
-            return false;
+    // NagramX (#paste-images): what the photo screen sends. The images are asked for once a paid message is confirmed.
+    public void sendPastedImages(int count, boolean notify, int scheduleDate, int scheduleRepeatPeriod, boolean forceDocument, Utilities.Callback0Return<ArrayList<SendMessagesHelper.SendingMediaInfo>> images) {
+        if (parentFragment == null) {
+            return;
         }
         if (replyingQuote != null && replyingQuote.outdated) {
             parentFragment.showQuoteMessageUpdate();
-            return true;
-        }
-        return parentFragment.pastedImages.refusesSend(messageEditText == null ? null : AndroidUtilities.getTrimmedString(messageEditText.getTextToUse()));
-    }
-
-    private void sendPastedImages(CharSequence text, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, SendMessageInternalParams internalParams) {
-        if (refusesPastedImages()) {
             return;
         }
-        final boolean withMarkdown = internalParams.withMarkdown == null ? !NaConfig.INSTANCE.getDisableMarkdown().Bool() : internalParams.withMarkdown;
-        final CharSequence[] caption = new CharSequence[]{AndroidUtilities.getTrimmedString(text)};
-        ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(caption, supportsSendingNewEntities());
-        if (!withMarkdown) {
-            caption[0] = AndroidUtilities.getTrimmedString(text).toString();
-            entities = new ArrayList<>();
-        }
-        // the images are still counted here, so a staged forward knows it isn't alone
-        delegate.beforeMessageSend(caption[0], notify, scheduleDate, payStars);
-        final ArrayList<SendMessagesHelper.SendingMediaInfo> media = parentFragment.pastedImages.take(caption[0], entities);
-        SendMessagesHelper.prepareSendingMedia(accountInstance, media, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, false, true, null, notify, scheduleDate, scheduleRepeatPeriod, parentFragment.getChatMode(), SendMessagesHelper.checkUpdateStickersOrder(caption[0]), null, parentFragment.getMessageChatSendParams(), effectId, false, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
-        sendButton.setEffect(effectId = 0);
-        if (messageEditText != null) {
-            messageEditText.setText("");
-        }
-        lastTypingTimeSend = 0;
-        delegate.onMessageSend(caption[0], notify, scheduleDate, scheduleRepeatPeriod, payStars);
-        checkSendButton(true);
+        AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, count, payStars -> {
+            if (delegate != null) {
+                delegate.beforeMessageSend(null, notify, scheduleDate, payStars);
+            }
+            final ArrayList<SendMessagesHelper.SendingMediaInfo> media = images.run();
+            SendMessagesHelper.prepareSendingMedia(accountInstance, media, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, forceDocument, true, null, notify, scheduleDate, scheduleRepeatPeriod, parentFragment.getChatMode(), SendMessagesHelper.checkUpdateStickersOrder(media.get(0).caption), null, parentFragment.getMessageChatSendParams(), 0, false, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+            if (delegate != null) {
+                delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);
+            }
+        });
     }
 
     // NagramX (#template-messages): one-tap template send from an empty composer. Refuses whatever Send
@@ -15266,7 +15236,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     public void sendTemplateNow(CharSequence text) {
         if (isSendClickIgnored() || !isSendButtonEnabled() || animatorIsBlockedByStreaming.getValue() || recordingAudioVideo
                 || messageEditText == null || messageEditText.length() > 0
-                || audioToSend != null || videoToSendMessageObject != null || richDraftActive || sendsPastedImages()) return;
+                || audioToSend != null || videoToSendMessageObject != null || richDraftActive) return;
         setFieldText(text);
         sendMessageInternal(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, 0, true);
     }
@@ -15509,7 +15479,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                 }
             }
-        } else if (message.length() > 0 || forceShowSendButton || sendsPastedImages() || richDraftActive || audioToSend != null || videoToSendMessageObject != null || slowModeTimer == Integer.MAX_VALUE && !isSlowModeIgnored() || isLiveComment && getStarsPrice() > 0 || animatorIsBlockedByStreaming.getValue()) {
+        } else if (message.length() > 0 || forceShowSendButton || richDraftActive || audioToSend != null || videoToSendMessageObject != null || slowModeTimer == Integer.MAX_VALUE && !isSlowModeIgnored() || isLiveComment && getStarsPrice() > 0 || animatorIsBlockedByStreaming.getValue()) {
             shownSendButton = true;
             final String caption = messageEditText == null ? null : messageEditText.getCaption();
             boolean showBotButton = caption != null && (getSendButtonInternal().getVisibility() == VISIBLE || expandStickersButton != null && expandStickersButton.getVisibility() == VISIBLE);
