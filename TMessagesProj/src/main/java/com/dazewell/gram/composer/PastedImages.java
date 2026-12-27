@@ -204,6 +204,10 @@ public final class PastedImages {
 
     /** Whether Send has to wait, telling the user why. */
     public boolean refusesSend(CharSequence caption) {
+        if (!fragment.allowSendPhotos()) { // can be taken away while the images wait
+            error(getString(R.string.GlobalAttachPhotoRestricted));
+            return true;
+        }
         for (PastedImagesStore.Image image : images()) {
             if (!image.ready) {
                 if (host.canShow()) {
@@ -372,9 +376,18 @@ public final class PastedImages {
         // the poll type has a check for its button instead of Send, and nothing here sends
         PhotoViewer.getInstance().openPhotoForSelect(entries, 0, PhotoViewer.SELECT_TYPE_POLL_MEDIA, false, new PhotoViewer.EmptyPhotoViewerProvider() {
 
+            // An animated sticker or emoji exists only in here, not in the edited copy. The viewer forgets one that was
+            // read back after a restart and clears it on closing, so it stays until the edited copy is another file.
+            private VideoEditedInfo animated = image.entry.editedInfo;
+
             private void changed() {
+                image.entry.editedInfo = belongs(animated) ? animated : null;
                 PastedImagesStore.save(account, chat);
                 requestUpdate();
+            }
+
+            private boolean belongs(VideoEditedInfo info) {
+                return info != null && TextUtils.equals(info.originalPath, image.entry.imagePath);
             }
 
             @Override
@@ -404,11 +417,8 @@ public final class PastedImages {
 
             @Override
             public int setPhotoChecked(int index, VideoEditedInfo videoEditedInfo) {
-                // comes after every applied edit; an animated sticker or emoji exists only in here
-                // the viewer doesn't know the one read back after a restart, so that stays until the picture itself changes
-                final VideoEditedInfo last = image.entry.editedInfo;
-                if (videoEditedInfo != null || last == null || !TextUtils.equals(last.originalPath, image.entry.imagePath)) {
-                    image.entry.editedInfo = videoEditedInfo;
+                if (belongs(videoEditedInfo)) { // comes after every applied edit
+                    animated = videoEditedInfo;
                 }
                 changed();
                 return -1;

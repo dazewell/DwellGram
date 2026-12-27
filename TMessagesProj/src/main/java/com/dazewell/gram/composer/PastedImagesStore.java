@@ -241,13 +241,14 @@ public final class PastedImagesStore {
     }
 
     private static void delete(Image image) {
+        final MediaController.PhotoEntry entry = image.entry;
+        final String[] paths = {entry.path, entry.imagePath, entry.thumbPath, entry.filterPath, entry.paintPath, entry.fullPaintPath,
+                entry.croppedPaintPath, entry.editedInfo == null ? null : entry.editedInfo.paintPath};
         try {
-            new File(image.entry.path).delete();
-            if (image.entry.imagePath != null) {
-                new File(image.entry.imagePath).delete();
-            }
-            if (image.entry.thumbPath != null) {
-                new File(image.entry.thumbPath).delete();
+            for (String path : paths) {
+                if (path != null) {
+                    new File(path).delete();
+                }
             }
         } catch (Exception e) {
             FileLog.e(e);

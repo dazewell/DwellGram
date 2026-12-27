@@ -107,6 +107,8 @@ public class PastedImagesStoreTest extends AppTest {
         assertEquals(info.paintPath, restored.entry.editedInfo.paintPath);
         assertEquals(3000, restored.entry.editedInfo.estimatedDuration);
         assertEquals(image.entry.thumbPath, restored.thumbPath());
+        PastedImagesStore.remove(1, CHAT, restored);
+        assertEquals(0, folder.getRoot().list().length);
     }
 
     @Test
