@@ -50682,14 +50682,7 @@ public class ChatActivity extends BaseFragment implements
                 break;
             }
             case nkbtn_sharemessage: {
-                MessageObject messageObject = null;
-                if (selectedObjectGroup != null) {
-                    if (!TextUtils.isEmpty(selectedObjectGroup.messages.get(0).messageOwner.message)) {
-                        messageObject = selectedObjectGroup.messages.get(0);
-                    }
-                } else if (!TextUtils.isEmpty(selectedObject.messageOwner.message) || selectedObject.type == MessageObject.TYPE_POLL) {
-                    messageObject = selectedObject;
-                }
+                final MessageObject messageObject = getMessageForTranslate(); // NagramX: the message the menu offered Share for, as an album's caption can sit on any of its photos
                 if (messageObject == null) {
                     return;
                 }
@@ -53737,7 +53730,8 @@ public class ChatActivity extends BaseFragment implements
                             icons.add(R.drawable.magic_stick_solar);
                         }
                     }
-                    if (NekoConfig.showShareMessages.Bool() && msg != null) {
+                    // NagramX: one Share per message, the file where there is one and the text otherwise. Text follows Copy's rule, so protected chats don't offer it
+                    if (allowCopy && msg != null && !TextUtils.isEmpty(msg.messageOwner.message) && !options.contains(OPTION_SHARE)) {
                         items.add(LocaleController.getString(R.string.ShareMessages));
                         options.add(nkbtn_sharemessage);
                         icons.add(R.drawable.msg_shareout);

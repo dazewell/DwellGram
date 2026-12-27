@@ -57,7 +57,7 @@ public final class MessageMenuDialog {
         rows.put(MessageMenuOrder.COPY_PHOTO, named(config.getShowCopyPhoto(), R.drawable.msg_copy_photo));
         rows.put(MessageMenuOrder.COPY_STICKER, named(config.getShowCopyAsSticker(), R.drawable.msg_copy_photo));
         rows.put(MessageMenuOrder.SAVE_DOWNLOADS, new Row(getString(R.string.SaveToDownloads), R.drawable.msg_download, null));
-        rows.put(MessageMenuOrder.SHARE_FILE, new Row(getString(R.string.ShareFile), R.drawable.msg_shareout, null));
+        rows.put(MessageMenuOrder.SHARE, new Row(getString(R.string.ShareFile), R.drawable.msg_shareout, null));
         rows.put(MessageMenuOrder.ADD_STICKER, named(config.getShowAddToStickers(), R.drawable.msg_sticker));
         rows.put(MessageMenuOrder.FAVORITE, named(config.getShowAddToFavorites(), R.drawable.msg_fave));
         rows.put(MessageMenuOrder.FORWARD, new Row(getString(R.string.Forward), R.drawable.msg_forward, config.getShowForward()));
@@ -74,7 +74,6 @@ public final class MessageMenuDialog {
         rows.put(MessageMenuOrder.VIEW_HISTORY, new Row(getString(R.string.ViewHistory), R.drawable.menu_recent, NekoConfig.showViewHistory));
         rows.put(MessageMenuOrder.TRANSLATE, new Row(getString(R.string.Translate), R.drawable.msg_translate, NekoConfig.showTranslate));
         rows.put(MessageMenuOrder.TRANSLATE_LLM, named(config.getShowTranslateMessageLLM(), R.drawable.magic_stick_solar));
-        rows.put(MessageMenuOrder.SHARE_MESSAGES, new Row(getString(R.string.ShareMessages), R.drawable.msg_shareout, NekoConfig.showShareMessages));
         rows.put(MessageMenuOrder.HIDE, new Row(getString(R.string.Hide), R.drawable.msg_disable, NekoConfig.showMessageHide));
         rows.put(MessageMenuOrder.STATISTICS, new Row(getString(R.string.ViewStatistics), R.drawable.msg_stats, config.getShowViewStatistics()));
         rows.put(MessageMenuOrder.PIN, new Row(getString(R.string.PinMessage), R.drawable.msg_pin, null));
