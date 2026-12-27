@@ -99,8 +99,8 @@ final class SelfDestructKeeper {
             for (int i = 0; i < messages.size(); i++) {
                 TLRPC.Message m = messages.get(i);
                 AyuSavePreferences prefs = new AyuSavePreferences(m, account, entry.dialogId, MessageObject.getTopicId(account, m, forum), m.id, now);
-                // it reads the account's user itself, who may have logged out by now
-                if (prefs.getUserId() != userId) return;
+                // it reads the account's user itself, who may have logged out by now. What was saved so far gets dropped below
+                if (prefs.getUserId() != userId) break;
                 // of an earlier try, or it would count as saved
                 if (lacksFile(m)) AyuMessagesController.getInstance().delete(userId, entry.dialogId, m.id);
                 prefs.setAlways();
