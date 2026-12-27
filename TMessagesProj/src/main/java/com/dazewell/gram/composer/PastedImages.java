@@ -19,6 +19,7 @@ import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
+import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
@@ -26,6 +27,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.ChatActivityEnterView;
@@ -338,10 +340,10 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
         if (shown.caption != null && entities != null && shown.caption.length() != text.length()) {
             // the markdown signs are gone and their style is only in the entities, the next image would show plain text
             caption = styled(shown.caption, entities);
-            PhotoViewer.getInstance().captionForAllMedia = caption;
         } else {
             caption = shown.caption == null ? null : new SpannableStringBuilder(shown.caption); // it can be the live text of the field
         }
+        PhotoViewer.getInstance().captionForAllMedia = caption;
         shareCaption();
     }
 
@@ -358,6 +360,9 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
         final ArrayList<TLRPC.MessageEntity> missing = new ArrayList<>();
         for (TLRPC.MessageEntity entity : entities) {
             final int end = entity.offset + entity.length;
+            if (entity.length <= 0 || entity.offset < 0 || end > text.length()) {
+                continue; // trimming the caption can leave a negative length
+            }
             if (entity instanceof TLRPC.TL_messageEntityCode) {
                 final TextStyleSpan.TextStyleRun run = new TextStyleSpan.TextStyleRun();
                 run.flags = TextStyleSpan.FLAG_STYLE_MONO; // addEntitiesToText() uses a span that is not read back
@@ -368,6 +373,7 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
             }
         }
         MessageObject.addEntitiesToText(styled, missing, false, true, false, false);
+        MediaDataController.addAnimatedEmojiSpans(entities, styled, Theme.chat_msgTextPaint.getFontMetricsInt());
         return styled;
     }
 

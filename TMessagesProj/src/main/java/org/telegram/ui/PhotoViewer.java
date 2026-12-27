@@ -10497,6 +10497,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (view == null) {
             return false;
         }
+        // NagramX (#paste-images): one caption for all, and its entities can read back in another order than they were stored
+        if (placeProvider instanceof com.dazewell.gram.composer.PastedImages && TextUtils.equals(captionForAllMedia, view.getText())) {
+            return false;
+        }
         final Object object = imagesArrLocals.get(currentIndex);
         CharSequence stored = null;
         ArrayList<TLRPC.MessageEntity> storedEntities = null;
