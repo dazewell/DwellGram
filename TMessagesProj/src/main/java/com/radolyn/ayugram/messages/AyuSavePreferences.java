@@ -37,6 +37,7 @@ public class AyuSavePreferences {
     private long topicId = -1;
     private int messageId = -1;
     private int requestCatchTime = -1;
+    private boolean always;
 
     public AyuSavePreferences(TLRPC.Message msg, int accountId, long dialogId, long topicId, int messageId, int requestCatchTime) {
         this.message = msg;
@@ -69,6 +70,10 @@ public class AyuSavePreferences {
     }
 
     public static boolean saveDeletedMessageFor(int accountId, long dialogId, MessageObject messageObject) {
+        // #self-destruct: its copy is saved and shown whatever the settings say
+        if (messageObject != null && com.dazewell.gram.selfdestruct.SelfDestructKept.contains(accountId, dialogId, messageObject.getId())) {
+            return true;
+        }
         return saveDeletedMessageFor(accountId, dialogId, messageObject != null ? messageObject.messageOwner : null);
     }
 
@@ -154,6 +159,15 @@ public class AyuSavePreferences {
             }
             isSaveDeletedExclusionsLoaded = true;
         });
+    }
+
+    /** Saves the message and its media whatever the settings cover. #self-destruct */
+    public void setAlways() {
+        always = true;
+    }
+
+    public boolean isAlways() {
+        return always;
     }
 
     public TLRPC.Message getMessage() {

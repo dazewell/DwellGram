@@ -21,7 +21,6 @@ import com.dazewell.gram.hidelastmessage.HideLastMessageDialog;
 import com.dazewell.gram.privacyprofiles.PrivacyProfileDurationSheet;
 import com.dazewell.gram.ui.CollapsibleFrame;
 import com.dazewell.gram.ui.DelaySliderView;
-import com.radolyn.ayugram.messages.AyuSavePreferences;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
@@ -448,8 +447,7 @@ public final class SelfDestructSheet {
         ArrayList<String> titles = new ArrayList<>();
         ArrayList<String> infos = new ArrayList<>();
         titles.add(getString(deleteTitle()));
-        infos.add(getString(forAll && AyuSavePreferences.saveDeletedMessageFor(account, message.getDialogId(), message)
-                ? R.string.SelfDestructDeleteKeptInfo : R.string.SelfDestructDeleteInfo));
+        infos.add(getString(forAll ? R.string.SelfDestructDeleteKeptInfo : R.string.SelfDestructDeleteInfo));
         titles.add(getString(R.string.SelfDestructReplace));
         infos.add(getString(media ? R.string.SelfDestructReplaceMediaInfo : R.string.SelfDestructReplaceTextInfo));
         LockedChatDialogs.track(PopupHelper.show(getString(R.string.SelfDestructThen), titles, infos, replace ? 1 : 0, context, which -> {

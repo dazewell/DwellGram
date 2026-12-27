@@ -48,6 +48,7 @@ public abstract class AppTest {
             "eventschedule.EventScheduleStore",
             "hidelastmessage.HideLastMessageController",
             "hidename.HideNameController",
+            "selfdestruct.SelfDestructKept",
             "selfdestruct.SelfDestructStore",
             "statustrack.StatusTrackController",
     };

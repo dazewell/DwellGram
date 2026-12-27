@@ -707,6 +707,9 @@ public abstract class AyuMessageUtils {
     }
 
     private static boolean shouldSaveMedia(AyuSavePreferences prefs) {
+        if (prefs.isAlways()) {
+            return prefs.getMessage().media != null;
+        }
         if (NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool() && prefs.getMessage().media != null) {
             return shouldSaveMediaIn(prefs.getAccountId(), prefs.getDialogId());
         }
@@ -714,6 +717,9 @@ public abstract class AyuMessageUtils {
     }
 
     public static boolean shouldSaveMedia(int accountId, long dialogId) {
+        if (com.dazewell.gram.selfdestruct.SelfDestructKept.isKeepingFiles(accountId, dialogId)) {
+            return true;
+        }
         if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() && NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool()) {
             // keeps the cached files of a deleted message when the deleted saver takes its chat type; decided per
             // chat, so files of a content type the Save Deleted sheet unticked are kept too (#save-deleted-types)

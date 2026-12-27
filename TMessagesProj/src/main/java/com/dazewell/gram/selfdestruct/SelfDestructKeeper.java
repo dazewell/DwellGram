@@ -18,8 +18,8 @@ import java.util.List;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 
 /**
- * Has Save Deleted Messages keep a message that is about to self-destruct, as it does one that someone else deleted. Before
- * the delete goes out, which takes the message and its files off this phone.
+ * Saves a message that is about to self-destruct the way Save Deleted Messages does one that someone else deleted, but
+ * whatever that setting covers. Before the delete goes out, which takes the message and its files off this phone.
  */
 final class SelfDestructKeeper {
 
@@ -40,8 +40,8 @@ final class SelfDestructKeeper {
     }
 
     /**
-     * Main thread, and so is {@code done}. It gets the ids that have a copy now, and false when one that Save Deleted
-     * Messages covers has none, so that another try may help. Not called once the entry is gone.
+     * Main thread, and so is {@code done}. It gets the ids that have a copy now, and false when one has none, so that
+     * another try may help. Not called once the entry is gone.
      */
     static void keep(int account, SelfDestructEntry entry, Utilities.Callback2<List<Integer>, Boolean> done) {
         new SelfDestructKeeper(account, entry, done).load();
@@ -90,14 +90,15 @@ final class SelfDestructKeeper {
             for (int i = 0; i < messages.size(); i++) {
                 AyuSavePreferences prefs = new AyuSavePreferences(messages.get(i), account);
                 prefs.setDialogId(entry.dialogId);
+                prefs.setAlways();
                 AyuMessagesController.getInstance().onMessageDeleted(prefs, false);
             }
             // what is there, not what was asked for
             kept = saved();
+            SelfDestructKept.add(userId, entry.dialogId, kept);
             for (int i = 0; i < messages.size(); i++) {
-                TLRPC.Message m = messages.get(i);
                 // a full disk fails without a word
-                if (!kept.contains(m.id) && AyuSavePreferences.saveDeletedMessageFor(account, entry.dialogId, m)) settled = false;
+                if (!kept.contains(messages.get(i).id)) settled = false;
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -135,6 +136,7 @@ final class SelfDestructKeeper {
             SelfDestructEntry other = SelfDestructStore.find(account, dialogId, id);
             if (other == null || !other.fired) unused.add(id);
         }
+        SelfDestructKept.remove(userId, dialogId, unused);
         Utilities.globalQueue.postRunnable(() -> {
             // one by one: deleting them together also wipes the edit history
             for (Integer id : unused) AyuMessagesController.getInstance().delete(userId, dialogId, id);

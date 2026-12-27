@@ -24691,7 +24691,7 @@ public class ChatActivity extends BaseFragment implements
             }
 
             // --- AyuGram history hook start
-            if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
+            if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() || com.dazewell.gram.selfdestruct.SelfDestructKept.hasAny(currentAccount, getDialogId())) { // NagramX: #self-destruct its copies are shown with the setting off too
                 long dialogId = getDialogId();
                 long topicId = getTopicId();
 

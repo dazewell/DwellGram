@@ -37,8 +37,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 
-import xyz.nextalone.nagram.NaConfig;
-
 /**
  * Self-destruct on interaction: deletes or replaces an own message once someone else reacts to it, replies to it, or a
  * time runs out. This phone does it, not Telegram, so it happens when the app is running and connected.
@@ -479,9 +477,9 @@ public final class SelfDestructController {
         });
     }
 
-    /** Save Deleted Messages keeps it as it does one that someone else deleted. Deleted only for the user, it really goes. */
+    /** A copy stays in the chat, as of one that someone else deleted. Deleted only for the user, it really goes. */
     private static void delete(int account, SelfDestructEntry entry) {
-        if (!entry.forAll || !NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
+        if (!entry.forAll) {
             sendDelete(account, entry, Collections.emptyList());
             return;
         }

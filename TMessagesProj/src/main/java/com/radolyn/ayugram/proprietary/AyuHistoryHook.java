@@ -6,6 +6,7 @@ import android.util.SparseArray;
 
 import androidx.collection.LongSparseArray;
 
+import com.dazewell.gram.selfdestruct.SelfDestructKept;
 import com.radolyn.ayugram.database.entities.DeletedMessageFull;
 import com.radolyn.ayugram.database.entities.DeletedMessageReaction;
 import com.radolyn.ayugram.messages.AyuMessagesController;
@@ -27,6 +28,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import xyz.nextalone.nagram.NaConfig;
+
 public abstract class AyuHistoryHook {
 
     public static void doHookAsync(int currentAccount, long startId, long endId, long dialogId, int limit, long topicId, int loadType, boolean isChannelComment, long threadMessageId, boolean isTopic) {
@@ -39,8 +42,13 @@ public abstract class AyuHistoryHook {
             Set<Long> groupIds = new HashSet<>();
             Set<Integer> replyIds = new HashSet<>();
             List<DeletedMessageFull> deletedMessages;
+            // with the setting off only what self-destructed is shown. #self-destruct
+            final boolean keptOnly = !NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool();
 
-            if (isChannelComment) {
+            if (keptOnly) {
+                deletedMessages = new ArrayList<>(ayuController.getMessagesByIds(clientUserId, dialogId, SelfDestructKept.between(currentAccount, dialogId, startId, endId)));
+                if (isTopic && topicId != 0) deletedMessages.removeIf(m -> m.message.topicId != topicId);
+            } else if (isChannelComment) {
                 deletedMessages = ayuController.getThreadMessages(clientUserId, dialogId, threadMessageId, startId, endId, limit);
             } else if (isTopic && topicId != 0) {
                 deletedMessages = ayuController.getTopicMessages(clientUserId, dialogId, topicId, startId, endId, limit);
@@ -73,7 +81,7 @@ public abstract class AyuHistoryHook {
 
             ArrayList<Long> uniqueGroupIds = new ArrayList<>(groupIds);
             for (DeletedMessageFull groupedMessageFull : ayuController.getMessagesGroupedIn(clientUserId, dialogId, uniqueGroupIds)) {
-                if (hasContent(groupedMessageFull)) {
+                if (hasContent(groupedMessageFull) && (!keptOnly || SelfDestructKept.contains(currentAccount, dialogId, groupedMessageFull.message.messageId))) {
                     if (!messagesById.containsKey(groupedMessageFull.message.messageId)) {
                         TLRPC.TL_message mappedMessage = map(groupedMessageFull, currentAccount);
                         MessageReplyHeader replyHeader = mappedMessage.reply_to;
@@ -88,7 +96,7 @@ public abstract class AyuHistoryHook {
 
             ArrayList<Integer> uniqueReplyIds = new ArrayList<>(replyIds);
             for (DeletedMessageFull replyMessageFull : ayuController.getMessagesByIds(clientUserId, dialogId, uniqueReplyIds)) {
-                if (hasContent(replyMessageFull)) {
+                if (hasContent(replyMessageFull) && (!keptOnly || SelfDestructKept.contains(currentAccount, dialogId, replyMessageFull.message.messageId))) {
                     if (!messagesById.containsKey(replyMessageFull.message.messageId)) {
                         TLRPC.TL_message mappedMessage = map(replyMessageFull, currentAccount);
                         messagesById.put(mappedMessage.id, mappedMessage);
