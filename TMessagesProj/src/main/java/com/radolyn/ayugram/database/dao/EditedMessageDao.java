@@ -33,8 +33,8 @@ public interface EditedMessageDao {
     @Query("DELETE FROM editedmessage WHERE dialogId = :dialogId")
     void delete(long dialogId);
 
-    @Query("DELETE FROM editedmessage WHERE dialogId = :dialogId AND messageId IN (:messageIds)")
-    void deleteByDialogIdAndMessageIds(long dialogId, List<Integer> messageIds);
+    @Query("DELETE FROM editedmessage WHERE userId = :userId AND dialogId = :dialogId AND messageId IN (:messageIds)")
+    void deleteByDialogIdAndMessageIds(long userId, long dialogId, List<Integer> messageIds);
 
     @Query("DELETE FROM editedmessage WHERE fakeId = :fakeId")
     int deleteByFakeId(long fakeId);

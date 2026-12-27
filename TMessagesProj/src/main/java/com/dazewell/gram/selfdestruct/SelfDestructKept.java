@@ -20,9 +20,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class SelfDestructKept {
 
-    /** what SQLite takes in one question, with room to spare */
-    private static final int MAX_IDS = 200;
-
     private static final Map<String, Set<Integer>> CACHE = new ConcurrentHashMap<>();
 
     private SelfDestructKept() {}
@@ -79,13 +76,13 @@ public final class SelfDestructKept {
         return ids(UserConfig.getInstance(account).getClientUserId(), dialogId).contains(messageId);
     }
 
-    /** The newest ones between two ids, both included. */
+    /** Those between two ids, both included, the newest last. */
     public static List<Integer> between(int account, long dialogId, long startId, long endId) {
         ArrayList<Integer> found = new ArrayList<>();
         for (Integer id : ids(UserConfig.getInstance(account).getClientUserId(), dialogId)) {
             if (id >= startId && id <= endId) found.add(id);
         }
-        return found.size() <= MAX_IDS ? found : found.subList(found.size() - MAX_IDS, found.size());
+        return found;
     }
 
     /**

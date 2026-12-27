@@ -46,8 +46,14 @@ public abstract class AyuHistoryHook {
             final boolean keptOnly = !NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool();
 
             if (keptOnly) {
-                deletedMessages = new ArrayList<>(ayuController.getMessagesByIds(clientUserId, dialogId, SelfDestructKept.between(currentAccount, dialogId, startId, endId)));
-                if (isTopic && topicId != 0) deletedMessages.removeIf(m -> m.message.topicId != topicId);
+                deletedMessages = new ArrayList<>();
+                List<Integer> kept = SelfDestructKept.between(currentAccount, dialogId, startId, endId);
+                // the newest first, in parts: other topics' copies must not use up the limit, nor all ids go into one query
+                for (int end = kept.size(); end > 0 && deletedMessages.size() < limit; end -= limit) {
+                    for (DeletedMessageFull copy : ayuController.getMessagesByIds(clientUserId, dialogId, kept.subList(Math.max(0, end - limit), end))) {
+                        if (!isTopic || topicId == 0 || copy.message.topicId == topicId) deletedMessages.add(copy);
+                    }
+                }
             } else if (isChannelComment) {
                 deletedMessages = ayuController.getThreadMessages(clientUserId, dialogId, threadMessageId, startId, endId, limit);
             } else if (isTopic && topicId != 0) {

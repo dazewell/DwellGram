@@ -1,9 +1,14 @@
 package com.dazewell.gram.selfdestruct;
 
+import android.text.TextUtils;
+
+import com.radolyn.ayugram.AyuConstants;
+import com.radolyn.ayugram.database.entities.DeletedMessageFull;
 import com.radolyn.ayugram.messages.AyuMessagesController;
 import com.radolyn.ayugram.messages.AyuSavePreferences;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
@@ -94,6 +99,10 @@ final class SelfDestructKeeper {
             for (int i = 0; i < messages.size(); i++) {
                 TLRPC.Message m = messages.get(i);
                 AyuSavePreferences prefs = new AyuSavePreferences(m, account, entry.dialogId, MessageObject.getTopicId(account, m, forum), m.id, now);
+                // it reads the account's user itself, who may have logged out by now
+                if (prefs.getUserId() != userId) return;
+                // of an earlier try, or it would count as saved
+                if (lacksFile(m)) AyuMessagesController.getInstance().delete(userId, entry.dialogId, m.id);
                 prefs.setAlways();
                 AyuMessagesController.getInstance().onMessageDeleted(prefs, false);
             }
@@ -102,13 +111,21 @@ final class SelfDestructKeeper {
             SelfDestructKept.add(userId, entry.dialogId, kept);
             for (int i = 0; i < messages.size(); i++) {
                 // a full disk fails without a word
-                if (!kept.contains(messages.get(i).id)) settled = false;
+                if (!kept.contains(messages.get(i).id) || lacksFile(messages.get(i))) settled = false;
             }
         } catch (Exception e) {
             FileLog.e(e);
             settled = false;
         }
         finish(kept, settled);
+    }
+
+    /** Its copy has no file while the phone does. Without one on the phone there is nothing more to save. */
+    private boolean lacksFile(TLRPC.Message message) {
+        DeletedMessageFull copy = AyuMessagesController.getInstance().getMessage(userId, entry.dialogId, message.id);
+        return copy != null && TextUtils.isEmpty(copy.message.mediaPath)
+                && (copy.message.documentType == AyuConstants.DOCUMENT_TYPE_PHOTO || copy.message.documentType == AyuConstants.DOCUMENT_TYPE_FILE)
+                && FileLoader.getInstance(account).getPathToMessage(message).isFile();
     }
 
     private List<Integer> saved() {
@@ -138,7 +155,7 @@ final class SelfDestructKeeper {
         final ArrayList<Integer> unused = new ArrayList<>();
         for (Integer id : ids) {
             SelfDestructEntry other = SelfDestructStore.find(account, dialogId, id);
-            if (other == null || !other.fired) unused.add(id);
+            if (other == null || !other.fired || other.replace) unused.add(id);
         }
         SelfDestructKept.remove(userId, dialogId, unused);
         Utilities.globalQueue.postRunnable(() -> {

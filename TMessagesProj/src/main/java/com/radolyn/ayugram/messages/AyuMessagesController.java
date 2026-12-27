@@ -485,7 +485,7 @@ public class AyuMessagesController {
         }
 
         deletedMessageDao.deleteMessages(userId, dialogId, messageIds);
-        editedMessageDao.deleteByDialogIdAndMessageIds(dialogId, messageIds);
+        editedMessageDao.deleteByDialogIdAndMessageIds(userId, dialogId, messageIds);
 
         for (String mediaPath : mediaPaths) {
             safeUnlinkAttachment(mediaPath);
