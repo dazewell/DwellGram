@@ -117,21 +117,27 @@ final class SelfDestructKeeper {
             if (SelfDestructStore.generation(account) == generation && SelfDestructStore.holds(account, entry)) {
                 done.run(kept, settled);
             } else {
-                drop(kept);
+                drop(account, userId, entry.dialogId, kept);
             }
         });
     }
 
-    /** Disarmed meanwhile: the message stays, so its copy has to go. Unless it was armed again and that one needs it. */
-    private void drop(List<Integer> kept) {
+    /** Main thread, once the entry is out of the store. An earlier try may have saved copies of what stays after all. */
+    static void drop(int account, SelfDestructEntry entry) {
+        // with the delete sent the message may be gone, and the copy the only one left
+        if (entry.fired && !entry.deleteSent) drop(account, UserConfig.getInstance(account).getClientUserId(), entry.dialogId, new ArrayList<>(entry.ids));
+    }
+
+    /** The message stays, so its copy has to go. Unless it was armed again and that one needs it. */
+    private static void drop(int account, long userId, long dialogId, List<Integer> ids) {
         final ArrayList<Integer> unused = new ArrayList<>();
-        for (Integer id : kept) {
-            SelfDestructEntry other = SelfDestructStore.find(account, entry.dialogId, id);
+        for (Integer id : ids) {
+            SelfDestructEntry other = SelfDestructStore.find(account, dialogId, id);
             if (other == null || !other.fired) unused.add(id);
         }
         Utilities.globalQueue.postRunnable(() -> {
             // one by one: deleting them together also wipes the edit history
-            for (Integer id : unused) AyuMessagesController.getInstance().delete(userId, entry.dialogId, id);
+            for (Integer id : unused) AyuMessagesController.getInstance().delete(userId, dialogId, id);
         });
     }
 }

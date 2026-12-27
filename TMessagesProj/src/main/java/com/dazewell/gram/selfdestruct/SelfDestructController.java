@@ -131,6 +131,7 @@ public final class SelfDestructController {
 
     static void disarm(int account, SelfDestructEntry entry) {
         SelfDestructStore.remove(account, entry);
+        SelfDestructKeeper.drop(account, entry);
         // unless its replacement is on the way, which an edit of the old text could undo
         if (!entry.fired) SelfDestructSigner.update(account, entry, true);
         sync(account);
@@ -586,6 +587,7 @@ public final class SelfDestructController {
             if (connected(account)) entry.attempts++;
             if (entry.attempts >= MAX_ATTEMPTS) {
                 SelfDestructStore.remove(account, entry);
+                SelfDestructKeeper.drop(account, entry);
                 SelfDestructSigner.update(account, entry, true);
                 EventScheduleNotifier.notifySelfDestructFailed(account, entry.dialogId);
             } else {
