@@ -14647,6 +14647,8 @@ public class MessagesController extends BaseController implements NotificationCe
         com.dazewell.gram.statustrack.StatusTrackController.clearAccountState(currentAccount);
         // NagramX: #hide-name, shown names are keyed by this slot; a new login here could have the same chats
         com.dazewell.gram.hidename.HideNameController.clearAccountState(currentAccount);
+        // NagramX: #paste-images, unsent pasted images are keyed by this slot; a new login here must not find them
+        com.dazewell.gram.composer.PastedImagesStore.clearAccountState(currentAccount);
 
         boolean shouldHandle = true;
         ArrayList<NotificationCenter.NotificationCenterDelegate> observers = getNotificationCenter().getObservers(NotificationCenter.appDidLogout);

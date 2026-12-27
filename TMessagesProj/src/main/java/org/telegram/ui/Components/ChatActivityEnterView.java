@@ -9608,14 +9608,15 @@ public class ChatActivityEnterView extends FrameLayout implements
                         }
                     }
                     // NagramX: send() always posts a new message, so while editing everything goes through editPhoto
-                    if (editingMessageObject == null && (inputContentInfo.getDescription().hasMimeType("image/gif") || SendMessagesHelper.shouldSendWebPAsSticker(null, inputContentInfo.getContentUri()))) {
+                    final String mime = com.dazewell.gram.composer.PastedImages.imageType(inputContentInfo.getDescription());
+                    if (editingMessageObject == null && !com.dazewell.gram.composer.PastedImages.acceptsFromKeyboard(parentFragment, mime) && (inputContentInfo.getDescription().hasMimeType("image/gif") || SendMessagesHelper.shouldSendWebPAsSticker(null, inputContentInfo.getContentUri()))) {
                         if (isInScheduleMode()) {
                             AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> send(inputContentInfo, notify, scheduleDate, scheduleRepeatPeriod), resourcesProvider);
                         } else {
                             send(inputContentInfo, true, 0, 0);
                         }
                     } else {
-                        editPhoto(inputContentInfo.getContentUri(), inputContentInfo.getDescription().getMimeType(0));
+                        editPhoto(inputContentInfo.getContentUri(), mime);
                     }
                     return true;
                 };
@@ -9764,9 +9765,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                 ClipData clipData = clipboard.getPrimaryClip();
                 if (clipData != null) {
                     if (clipData.getItemCount() == 1 && clipData.getDescription().hasMimeType("image/*") && !isEditingBusinessLink()) {
-                        editPhoto(clipData.getItemAt(0).getUri(), clipData.getDescription().getMimeType(0));
-                        // NagramX: the text paste below would replace the selected part of the edited text with nothing
-                        if (editingMessageObject != null && clipData.getItemAt(0).getUri() != null) {
+                        final String mime = com.dazewell.gram.composer.PastedImages.imageType(clipData.getDescription());
+                        editPhoto(clipData.getItemAt(0).getUri(), mime);
+                        // NagramX: the text paste below would replace the selected part of the text with nothing
+                        if ((editingMessageObject != null || com.dazewell.gram.composer.PastedImages.accepts(parentFragment, mime)) && clipData.getItemAt(0).getUri() != null) {
                             isPaste = false;
                             return true;
                         }
@@ -9802,6 +9804,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (parentFragment != null) {
                     BulletinFactory.of(parentFragment).createErrorBulletin(getString(R.string.UnsupportedAttachment), resourcesProvider).show();
                 }
+                return;
+            }
+            // NagramX (#paste-images): images for a new message collect on the photo screen until Send
+            if (editTarget == null && com.dazewell.gram.composer.PastedImages.accepts(parentFragment, mime)) {
+                com.dazewell.gram.composer.PastedImages.paste(parentFragment, uri, mime);
                 return;
             }
             final File file = AndroidUtilities.generatePicturePath(parentFragment != null && parentFragment.isSecretChat(), editTarget != null ? com.dazewell.gram.composer.EditPasteMedia.extension(editTarget, mime) : MimeTypeMap.getSingleton().getExtensionFromMimeType(mime));
@@ -15200,6 +15207,34 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public boolean isAttachPinned() {
         return attachPinned();
+    }
+
+    // NagramX (#paste-images): what the photo screen sends. The images are asked for once a paid message is confirmed.
+    public void sendPastedImages(int count, boolean notify, int scheduleDate, int scheduleRepeatPeriod, boolean forceDocument, Utilities.Callback0Return<ArrayList<SendMessagesHelper.SendingMediaInfo>> images) {
+        if (parentFragment == null) {
+            return;
+        }
+        if (replyingQuote != null && replyingQuote.outdated) {
+            parentFragment.showQuoteMessageUpdate();
+            return;
+        }
+        AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, count, payStars -> {
+            final ArrayList<SendMessagesHelper.SendingMediaInfo> media = images.run();
+            if (media.isEmpty()) {
+                return;
+            }
+            if (delegate != null) {
+                delegate.beforeMessageSend(null, notify, scheduleDate, payStars);
+            }
+            SendMessagesHelper.prepareSendingMedia(accountInstance, media, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, forceDocument, true, null, notify, scheduleDate, scheduleRepeatPeriod, parentFragment.getChatMode(), SendMessagesHelper.checkUpdateStickersOrder(media.get(0).caption), null, parentFragment.getMessageChatSendParams(), 0, false, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+            if (delegate != null) {
+                delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);
+            }
+            final ChatActivityEnterView shown = parentFragment.getChatActivityEnterView(); // not this one if the chat was rebuilt during the prompt
+            if (shown != null && !shown.isRichDraftActive()) {
+                shown.setFieldText(""); // it went out as the caption
+            }
+        });
     }
 
     // NagramX (#template-messages): one-tap template send from an empty composer. Refuses whatever Send

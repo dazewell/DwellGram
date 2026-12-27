@@ -1315,6 +1315,40 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         updateCaptionTextForCurrentPhoto(null);
     }
 
+    // NagramX (#paste-images): the next pasted image joins the open screen, and is shown unless an edit is under way
+    public void addPastedPhoto(Object photo) {
+        imagesArrLocals.add(photo);
+        updateSelectedCount();
+        selectedPhotosAdapter.notifyDataSetChanged();
+        if (currentEditMode != EDIT_MODE_NONE) {
+            if (currentIndex == imagesArrLocals.size() - 2) {
+                setIndexToImage(rightImage, currentIndex + 1, rightCropTransform); // or it can't be swiped to
+            }
+            return;
+        }
+        applyCaptionForRescue();
+        closeCaptionEnter(false);
+        if (currentIndex >= 0 && imagesArrLocals.get(currentIndex) instanceof MediaController.MediaEditState) {
+            ((MediaController.MediaEditState) imagesArrLocals.get(currentIndex)).editedInfo = getCurrentVideoEditedInfo();
+        }
+        currentIndex = -1;
+        setImageIndex(imagesArrLocals.size() - 1);
+    }
+
+    // NagramX (#paste-images): the user closes the screen with an animation, the app lock and other screens without one
+    public boolean isClosingAnimated() {
+        return animationInProgress == 3;
+    }
+
+    // NagramX (#paste-images): null takes it off again. Works from Android 12, where the text field asks it about pasted images.
+    public void setPastedPhotoListener(androidx.core.view.OnReceiveContentListener listener) {
+        for (CaptionPhotoViewer caption : new CaptionPhotoViewer[]{captionEdit, topCaptionEdit}) {
+            if (caption != null) {
+                ViewCompat.setOnReceiveContentListener(caption.editText.getEditText(), listener == null ? null : new String[]{"image/*"}, listener);
+            }
+        }
+    }
+
     public void setAvatarFor(ImageUpdater.AvatarFor avatarFor) {
         setAvatarFor = avatarFor;
         if (sendPhotoType == SELECT_TYPE_AVATAR) {
@@ -10461,6 +10495,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
         final CaptionContainerView view = getCaptionView();
         if (view == null) {
+            return false;
+        }
+        // NagramX (#paste-images): one caption for all, and its entities can read back in another order than they were stored
+        if (placeProvider instanceof com.dazewell.gram.composer.PastedImages && TextUtils.equals(captionForAllMedia, view.getText())) {
             return false;
         }
         final Object object = imagesArrLocals.get(currentIndex);
