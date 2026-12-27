@@ -59,7 +59,7 @@ public final class MessageMenuIconRows {
             row.setMinimumWidth(dp(200));
             row.setPadding(dp(6), 0, dp(6), 0);
             for (int i = start; i < start + perRow; i++) {
-                // An empty place keeps the second row's icons under the first row's.
+                // An empty place keeps the last row's icons under the ones above.
                 View view = i < picked.size() ? strip(cells[picked.get(i)], resourcesProvider) : new Space(context);
                 row.addView(view, LayoutHelper.createLinear(0, 48, 1f));
             }

@@ -1,6 +1,5 @@
 package com.dazewell.gram.messagemenu;
 
-import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
@@ -167,11 +166,9 @@ public final class MessageMenuDialog {
             return position >= FIRST && !MENU_TITLE.equals(list.get(position));
         }
 
-        /** Past the Menu title is into the other section, so the title is a target too, unless the icons are full. */
+        /** Past the Menu title is into the other section, so the title is a target too. */
         boolean canMove(int from, int to) {
-            if (from < FIRST || to < FIRST) return false;
-            int title = list.indexOf(MENU_TITLE);
-            return from < title || to > title || title - FIRST < MessageMenuIcons.MAX;
+            return from >= FIRST && to >= FIRST;
         }
 
         void move(int from, int to) {
@@ -202,7 +199,6 @@ public final class MessageMenuDialog {
                 toggle.setConfigBool(true);
                 notifyItemChanged(list.indexOf(key), key);
             }
-            notifyItemChanged(FIRST - 1, ICONS_TITLE);
         }
 
         private boolean isOn(String key) {
@@ -246,9 +242,8 @@ public final class MessageMenuDialog {
             String key = list.get(position);
             Row row = byKey.get(key);
             if (row == null) {
-                ((HeaderCell) holder.itemView).setText(ICONS_TITLE.equals(key)
-                        ? formatString(R.string.MessageMenuIconsSection, list.indexOf(MENU_TITLE) - FIRST, MessageMenuIcons.MAX)
-                        : getString(R.string.MessageMenuRowsSection));
+                ((HeaderCell) holder.itemView).setText(getString(ICONS_TITLE.equals(key)
+                        ? R.string.MessageMenuIconsSection : R.string.MessageMenuRowsSection));
                 return;
             }
             TextCell cell = (TextCell) holder.itemView;

@@ -12,8 +12,7 @@ import java.util.List;
  */
 public final class MessageMenuIcons {
 
-    public static final int MAX = 8;
-    private static final int ONE_ROW = 5;
+    private static final int ROW_MAX = 5;
     /** Edited down to no icons, which has to differ from never edited. */
     private static final String NONE = "-";
 
@@ -28,13 +27,13 @@ public final class MessageMenuIcons {
         return stored != null && !stored.isEmpty();
     }
 
-    /** The icon keys in order: known ones, once each, {@link #MAX} at most. */
+    /** The icon keys in order: known ones, once each. No limit, as most messages offer only some of them. */
     public static List<String> parse(String stored, boolean fixedGroup) {
         if (!isEdited(stored)) return new ArrayList<>(fixedGroup ? FIXED_GROUP : Collections.emptyList());
         List<String> icons = new ArrayList<>();
         for (String part : stored.split(",")) {
             String key = part.trim();
-            if (icons.size() < MAX && MessageMenuOrder.isKey(key) && !icons.contains(key)) icons.add(key);
+            if (MessageMenuOrder.isKey(key) && !icons.contains(key)) icons.add(key);
         }
         return icons;
     }
@@ -54,8 +53,9 @@ public final class MessageMenuIcons {
         return picked;
     }
 
-    /** How many icons go in one row: all of them while they fit, else half, the first row taking the odd one. */
+    /** How many icons go in one row: as few rows as fit them, evenly filled, the last one taking what is left. */
     public static int perRow(int count) {
-        return count <= ONE_ROW ? count : (count + 1) / 2;
+        int rows = Math.max(1, (count + ROW_MAX - 1) / ROW_MAX);
+        return (count + rows - 1) / rows;
     }
 }

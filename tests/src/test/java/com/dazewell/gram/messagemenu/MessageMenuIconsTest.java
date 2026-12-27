@@ -36,10 +36,10 @@ public class MessageMenuIconsTest {
     }
 
     @Test
-    public void badValuesAreDroppedAndTheRestCapped() {
+    public void badValuesAreDroppedAndEveryItemCanBeAnIcon() {
         assertEquals(Arrays.asList("copy", "pin"), MessageMenuIcons.parse("copy, gone,,pin,copy", true));
-        final String all = String.join(",", MessageMenuOrder.parse(""));
-        assertEquals(MessageMenuIcons.MAX, MessageMenuIcons.parse(all, true).size());
+        final List<String> all = MessageMenuOrder.parse("");
+        assertEquals(all, MessageMenuIcons.parse(MessageMenuIcons.serialize(all), true));
     }
 
     @Test
@@ -54,8 +54,8 @@ public class MessageMenuIconsTest {
     }
 
     @Test
-    public void upToFiveShareARowThenTwoEvenOnes() {
-        final int[] perRow = {0, 1, 2, 3, 4, 5, 3, 4, 4};
+    public void upToFiveShareARowThenEvenRows() {
+        final int[] perRow = {0, 1, 2, 3, 4, 5, 3, 4, 4, 5, 5, 4, 4, 5};
         for (int count = 0; count < perRow.length; count++) assertEquals(perRow[count], MessageMenuIcons.perRow(count));
     }
 }
