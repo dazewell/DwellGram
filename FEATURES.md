@@ -363,7 +363,7 @@ Tap the outward chevrons, or swipe up on the composer toolbar, to grow the input
 
 ### Messages stay put when the keyboard opens <!-- #keyboard-hold -->
 
-Opening or closing the keyboard or the emoji panel leaves the chat where it is instead of scrolling it. If the keyboard would cover the message you're replying to or editing, the chat moves up just enough to keep it in view. At the very bottom of a chat, when you're not replying, it still moves up with the message field. Always on.
+Turn on *Keep chat still when keyboard opens* under N-Settings → Chat, and the keyboard and the emoji panel no longer scroll the chat. If they would cover the message you're replying to or editing, the chat moves up just enough to keep it in view. At the very bottom of a chat, when you're not replying, it still moves up. Off by default.
 
 ### Don't lose typed text on an accidental back <!-- #discard-guard --> <!-- #attach-caption-guard -->
 

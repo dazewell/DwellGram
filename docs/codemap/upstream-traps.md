@@ -2622,7 +2622,7 @@ chat scrolled up, the row is inserted off-screen, no cell binds, and the fallbac
 fires: the full-screen camera view stays up and swallows touches for about 3 s.
 
 Cause: `processNewMessages` asks for a jump to the newest message
-(`moveScrollToLastMessage(true)`, `:30085`, defined `:18470`), but the fork's
+(`moveScrollToLastMessage(true)`, `:30086`, defined `:18471`), but the fork's
 history pin (`#fullscreen-input`, `checkUi_chatListViewPaddings`, `:14398`)
 re-issues `scrollToPositionWithOffset` to the old position every frame while the
 composer resizes, which is what the recording UI leaving does. The
@@ -2633,7 +2633,7 @@ Any code that re-asserts a scroll position per frame has to yield to other scrol
 The pin does it in the layout manager's `scrollToPositionWithOffset` override
 (`:7577`), which every jump goes through, `chatScrollHelper`'s included: a call
 that isn't the pin's own drops the pin and blocks a new one until the list is laid
-out (`:5674`, `HistoryPin.java:40`).
+out (`:5674`, `HistoryPin.java:48`).
 
 *(Established 2026-10-11, `#round-send-hang-fix`; the yield moved to the layout manager 2026-12-27, `#keyboard-hold`.)*
 
@@ -2641,8 +2641,9 @@ out (`:5674`, `HistoryPin.java:40`).
 
 The chat window is not resized for the keyboard. The keyboard and emoji panel insets, the composer's height and
 the bottom tabs all add up into the list's bottom padding (`ChatActivity.java:14398`), and the list hangs from its
-bottom, so any of them growing pushes every message up. `#keyboard-hold` pins one message each frame instead
-(`HistoryPin.java:74`), except on the newest message with nothing on screen being answered. Between
+bottom, so any of them growing pushes every message up. With `NaConfig.keepChatStill` on (off by
+default), `#keyboard-hold` pins one message each frame instead (`HistoryPin.java:92`), except on the newest message
+with nothing on screen being answered. With it off, only a composer resize in a scrolled-up chat pins. Between
 `setPadding` and the next layout the children still stand at their old places, so anything that measures them there
 must know whether an unlaid move is pending (`HistoryPin.blocked`).
 

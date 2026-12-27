@@ -1289,4 +1289,6 @@
     <string name="MessageMenuOrderReset">Reset order</string>
     <string name="PastedImagesLimit">Images in one message: %1$d at most.</string>
     <string name="PastedImagesDiscarded">%1$d pasted images discarded.</string>
+    <string name="KeepChatStill">Keep chat still when keyboard opens</string>
+    <string name="KeepChatStillNotice">Messages stay where they are when the keyboard or the emoji panel opens. The message you reply to stays in view.</string>
 </resources>

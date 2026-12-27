@@ -14417,6 +14417,7 @@ public class ChatActivity extends BaseFragment implements
         }
         // NagramX (#keyboard-hold): measured before the new padding is set, held after
         final boolean holdHistory = historyPin.onPaddingChange(chatListView, chatLayoutManager, (int) paddingBottom, paddingTop,
+            (int) inputIslandHeightCurrent, com.dazewell.gram.composer.ComposerInlineRest.morphing(chatActivityEnterView),
             editingMessageObject != null ? editingMessageObject : replyingMessageObject != threadMessageObject ? replyingMessageObject : null);
         chatListViewPaddingsAnimator.setPaddings(paddingTop, paddingBottom, !chatListView.fastScrollAnimationRunning && newsAnchorMessageId == 0);
         if (holdHistory) {

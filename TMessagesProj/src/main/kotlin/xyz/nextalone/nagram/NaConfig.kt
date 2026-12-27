@@ -1741,6 +1741,13 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    // NagramX (#keyboard-hold): opening the keyboard or the emoji panel doesn't scroll the chat.
+    val keepChatStill =
+        addConfig(
+            "KeepChatStill",
+            ConfigItem.configTypeBool,
+            false
+        )
     // NagramX (#send-in-morning): the "Send at 09:00" pill while it is night in the chat's time zone.
     val sendInMorning =
         addConfig(
