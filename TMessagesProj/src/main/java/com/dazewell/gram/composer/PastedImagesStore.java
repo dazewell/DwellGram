@@ -166,7 +166,8 @@ public final class PastedImagesStore {
                 }
             }
             if (newest < System.currentTimeMillis() - KEEP_MS) {
-                delete(take(account, chat));
+                delete(list); // before the record goes, see remove()
+                take(account, chat);
             } else {
                 save(account, chat);
             }
