@@ -12,6 +12,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import tw.nekomimi.nekogram.helpers.MessageHelper;
@@ -24,12 +25,12 @@ final class SelfDestructKeeper {
 
     private final int account;
     private final SelfDestructEntry entry;
-    private final Utilities.Callback<List<Integer>> done;
+    private final Utilities.Callback2<List<Integer>, Boolean> done;
     private final long userId;
     private final int generation;
     private final ArrayList<Integer> ids;
 
-    private SelfDestructKeeper(int account, SelfDestructEntry entry, Utilities.Callback<List<Integer>> done) {
+    private SelfDestructKeeper(int account, SelfDestructEntry entry, Utilities.Callback2<List<Integer>, Boolean> done) {
         this.account = account;
         this.entry = entry;
         this.done = done;
@@ -39,10 +40,10 @@ final class SelfDestructKeeper {
     }
 
     /**
-     * Main thread, and so is {@code done}. It gets the ids that have a copy now: not all of them if the chat or the type is
-     * left out of Save Deleted Messages, and null when that couldn't be settled. Not called once the entry is gone.
+     * Main thread, and so is {@code done}. It gets the ids that have a copy now, and false when one that Save Deleted
+     * Messages covers has none, so that another try may help. Not called once the entry is gone.
      */
-    static void keep(int account, SelfDestructEntry entry, Utilities.Callback<List<Integer>> done) {
+    static void keep(int account, SelfDestructEntry entry, Utilities.Callback2<List<Integer>, Boolean> done) {
         new SelfDestructKeeper(account, entry, done).load();
     }
 
@@ -59,11 +60,9 @@ final class SelfDestructKeeper {
                     if (!absent.isEmpty()) absent.removeAll(saved());
                 } catch (Exception e) {
                     FileLog.e(e);
-                    finish(null);
-                    return;
                 }
                 if (absent.isEmpty()) {
-                    save(messages);
+                    save(messages, true);
                 } else {
                     AndroidUtilities.runOnUIThread(() -> fetch(messages, absent));
                 }
@@ -74,22 +73,19 @@ final class SelfDestructKeeper {
     /** The phone doesn't hold every message: a long time offline or a cleared database takes them out. */
     private void fetch(ArrayList<TLRPC.Message> messages, ArrayList<Integer> absent) {
         SelfDestructController.getMessages(account, entry.dialogId, entry.channel, absent, answer -> {
-            if (answer == null) {
-                finish(null);
-                return;
-            }
-            for (int i = 0; i < answer.size(); i++) {
+            for (int i = 0; answer != null && i < answer.size(); i++) {
                 TLRPC.Message m = answer.get(i);
                 if (!(m instanceof TLRPC.TL_messageEmpty) && absent.contains(m.id) && MessageObject.getDialogId(m) == entry.dialogId) messages.add(m);
             }
-            Utilities.globalQueue.postRunnable(() -> save(messages));
+            Utilities.globalQueue.postRunnable(() -> save(messages, answer != null));
         });
     }
 
-    private void save(ArrayList<TLRPC.Message> messages) {
+    private void save(ArrayList<TLRPC.Message> messages, boolean complete) {
         // after a logout it would be saved for no account
         if (SelfDestructStore.generation(account) != generation) return;
-        List<Integer> kept = null;
+        List<Integer> kept = Collections.emptyList();
+        boolean settled = complete;
         try {
             for (int i = 0; i < messages.size(); i++) {
                 AyuSavePreferences prefs = new AyuSavePreferences(messages.get(i), account);
@@ -98,23 +94,29 @@ final class SelfDestructKeeper {
             }
             // what is there, not what was asked for
             kept = saved();
+            for (int i = 0; i < messages.size(); i++) {
+                TLRPC.Message m = messages.get(i);
+                // a full disk fails without a word
+                if (!kept.contains(m.id) && AyuSavePreferences.saveDeletedMessageFor(account, entry.dialogId, m)) settled = false;
+            }
         } catch (Exception e) {
             FileLog.e(e);
+            settled = false;
         }
-        finish(kept);
+        finish(kept, settled);
     }
 
     private List<Integer> saved() {
         return AyuMessagesController.getInstance().getExistingMessageIds(userId, entry.dialogId, ids);
     }
 
-    private void finish(List<Integer> kept) {
+    private void finish(List<Integer> kept, boolean settled) {
         AndroidUtilities.runOnUIThread(() -> {
             // a save that took long may have been started twice, and the other one has sent the delete
             if (entry.deleteSent) return;
             if (SelfDestructStore.generation(account) == generation && SelfDestructStore.holds(account, entry)) {
-                done.run(kept);
-            } else if (kept != null) {
+                done.run(kept, settled);
+            } else {
                 drop(kept);
             }
         });

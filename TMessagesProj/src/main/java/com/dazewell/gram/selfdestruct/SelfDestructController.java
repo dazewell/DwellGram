@@ -484,12 +484,12 @@ public final class SelfDestructController {
             sendDelete(account, entry, Collections.emptyList());
             return;
         }
-        SelfDestructKeeper.keep(account, entry, kept -> {
-            if (kept == null && entry.attempts < KEEP_ATTEMPTS) {
+        SelfDestructKeeper.keep(account, entry, (kept, settled) -> {
+            if (!settled && entry.attempts < KEEP_ATTEMPTS) {
                 retry(account, entry, 0);
             } else {
                 // it has to go, with or without a copy
-                sendDelete(account, entry, kept != null ? kept : Collections.emptyList());
+                sendDelete(account, entry, kept);
             }
         });
     }
