@@ -9611,14 +9611,15 @@ public class ChatActivityEnterView extends FrameLayout implements
                         }
                     }
                     // NagramX: send() always posts a new message, so while editing everything goes through editPhoto
-                    if (editingMessageObject == null && (inputContentInfo.getDescription().hasMimeType("image/gif") || SendMessagesHelper.shouldSendWebPAsSticker(null, inputContentInfo.getContentUri()))) {
+                    final String mime = com.dazewell.gram.composer.PastedImages.imageType(inputContentInfo.getDescription());
+                    if (editingMessageObject == null && !com.dazewell.gram.composer.PastedImages.acceptsFromKeyboard(parentFragment, mime) && (inputContentInfo.getDescription().hasMimeType("image/gif") || SendMessagesHelper.shouldSendWebPAsSticker(null, inputContentInfo.getContentUri()))) {
                         if (isInScheduleMode()) {
                             AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> send(inputContentInfo, notify, scheduleDate, scheduleRepeatPeriod), resourcesProvider);
                         } else {
                             send(inputContentInfo, true, 0, 0);
                         }
                     } else {
-                        editPhoto(inputContentInfo.getContentUri(), inputContentInfo.getDescription().getMimeType(0));
+                        editPhoto(inputContentInfo.getContentUri(), mime);
                     }
                     return true;
                 };
@@ -9767,9 +9768,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                 ClipData clipData = clipboard.getPrimaryClip();
                 if (clipData != null) {
                     if (clipData.getItemCount() == 1 && clipData.getDescription().hasMimeType("image/*") && !isEditingBusinessLink()) {
-                        editPhoto(clipData.getItemAt(0).getUri(), clipData.getDescription().getMimeType(0));
+                        final String mime = com.dazewell.gram.composer.PastedImages.imageType(clipData.getDescription());
+                        editPhoto(clipData.getItemAt(0).getUri(), mime);
                         // NagramX: the text paste below would replace the selected part of the edited text, or of the pasted images' caption, with nothing
-                        if ((editingMessageObject != null || com.dazewell.gram.composer.PastedImages.accepts(parentFragment, clipData.getDescription().getMimeType(0))) && clipData.getItemAt(0).getUri() != null) {
+                        if ((editingMessageObject != null || com.dazewell.gram.composer.PastedImages.accepts(parentFragment, mime)) && clipData.getItemAt(0).getUri() != null) {
                             isPaste = false;
                             return true;
                         }

@@ -3,6 +3,7 @@ package com.dazewell.gram.composer;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.content.ClipDescription;
 import android.content.Context;
 import android.graphics.BitmapFactory;
 import android.graphics.PorterDuff;
@@ -92,6 +93,20 @@ public final class PastedImages {
     public static boolean accepts(ChatActivity fragment, String mime) {
         return fragment != null && fragment.pastedImages != null && mime != null
                 && mime.startsWith("image/") && !"image/gif".equals(mime);
+    }
+
+    /**
+     * Whether an image inserted by the keyboard waits too. The app sends anything under 800 pixels at once as a
+     * sticker, which a small screenshot from the keyboard's clipboard is not. Keyboard stickers are WebP.
+     */
+    public static boolean acceptsFromKeyboard(ChatActivity fragment, String mime) {
+        return accepts(fragment, mime) && (!mime.startsWith("image/webp") || fragment.pastedImages.count() > 0);
+    }
+
+    /** The image type of a clip. An image copied from a web page can list its text type first. */
+    public static String imageType(ClipDescription description) {
+        final String[] types = description.filterMimeTypes("image/*");
+        return types != null && types.length > 0 ? types[0] : description.getMimeType(0);
     }
 
     private String chat() {
