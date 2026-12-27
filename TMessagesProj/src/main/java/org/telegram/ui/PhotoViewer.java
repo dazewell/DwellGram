@@ -1321,14 +1321,23 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         updateSelectedCount();
         selectedPhotosAdapter.notifyDataSetChanged();
         if (currentEditMode != EDIT_MODE_NONE) {
+            if (currentIndex == imagesArrLocals.size() - 2) {
+                setIndexToImage(rightImage, currentIndex + 1, rightCropTransform); // or it can't be swiped to
+            }
             return;
         }
-        closeCaptionEnter(true);
+        applyCaptionForRescue();
+        closeCaptionEnter(false);
         if (currentIndex >= 0 && imagesArrLocals.get(currentIndex) instanceof MediaController.MediaEditState) {
             ((MediaController.MediaEditState) imagesArrLocals.get(currentIndex)).editedInfo = getCurrentVideoEditedInfo();
         }
         currentIndex = -1;
         setImageIndex(imagesArrLocals.size() - 1);
+    }
+
+    // NagramX (#paste-images): the user closes the screen with an animation, the app lock and other screens without one
+    public boolean isClosingAnimated() {
+        return animationInProgress == 3;
     }
 
     // NagramX (#paste-images): null takes it off again. Works from Android 12, where the text field asks it about pasted images.

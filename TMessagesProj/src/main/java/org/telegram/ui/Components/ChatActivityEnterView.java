@@ -15218,6 +15218,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             parentFragment.showQuoteMessageUpdate();
             return;
         }
+        if (slowModeTimer > 0 && scheduleDate == 0 && !isInScheduleMode()) {
+            if (delegate != null) {
+                delegate.onUpdateSlowModeButton(slowModeButton, true, slowModeButton.getText());
+            }
+            return;
+        }
         AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, count, payStars -> {
             if (delegate != null) {
                 delegate.beforeMessageSend(null, notify, scheduleDate, payStars);
