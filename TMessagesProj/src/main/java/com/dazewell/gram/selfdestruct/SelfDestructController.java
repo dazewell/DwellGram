@@ -11,6 +11,9 @@ import android.os.SystemClock;
 import com.dazewell.gram.background.BackgroundConnection;
 import com.dazewell.gram.eventschedule.EventScheduleNotifier;
 import com.dazewell.gram.eventschedule.EventScheduleWakeReceiver;
+import com.radolyn.ayugram.AyuConstants;
+import com.radolyn.ayugram.messages.AyuMessagesController;
+import com.radolyn.ayugram.messages.AyuSavePreferences;
 import com.radolyn.ayugram.utils.AyuState;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -32,7 +35,12 @@ import org.telegram.ui.Components.Reactions.ReactionsUtils;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
+
+import tw.nekomimi.nekogram.helpers.MessageHelper;
+import xyz.nextalone.nagram.NaConfig;
 
 /**
  * Self-destruct on interaction: deletes or replaces an own message once someone else reacts to it, replies to it, or a
@@ -85,6 +93,8 @@ public final class SelfDestructController {
     /** Any thread. */
     static SelfDestructEntry find(MessageObject message) {
         if (message == null || message.scheduled || message.messageOwner == null || message.getId() <= 0) return null;
+        // the copy that stays in the chat has nothing left to go off
+        if (message.isAyuDeleted()) return null;
         return SelfDestructStore.find(message.currentAccount, message.getDialogId(), message.getId());
     }
 
@@ -469,10 +479,56 @@ public final class SelfDestructController {
         });
     }
 
+    /** Save Deleted Messages keeps it as it does one that someone else deleted. Deleted only for the user, it really goes. */
     private static void delete(int account, SelfDestructEntry entry) {
+        if (!entry.forAll || !NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
+            sendDelete(account, entry, Collections.emptyList());
+            return;
+        }
+        final int generation = SelfDestructStore.generation(account);
+        final long userId = UserConfig.getInstance(account).getClientUserId();
+        final long dialogId = entry.dialogId;
+        final ArrayList<Integer> ids = new ArrayList<>(entry.ids);
+        final MessageHelper helper = MessageHelper.getInstance(account);
+        MessagesStorage.getInstance(account).getStorageQueue().postRunnable(() -> {
+            ArrayList<TLRPC.Message> messages = helper.getMessagesStorageMessages(dialogId, ids);
+            // before the delete goes out, which takes the message and its files off this phone
+            Utilities.globalQueue.postRunnable(() -> {
+                final AyuMessagesController saved = AyuMessagesController.getInstance();
+                List<Integer> kept = Collections.emptyList();
+                try {
+                    for (int i = 0; messages != null && i < messages.size(); i++) {
+                        AyuSavePreferences prefs = new AyuSavePreferences(messages.get(i), account);
+                        prefs.setDialogId(dialogId);
+                        saved.onMessageDeleted(prefs, false);
+                    }
+                    // not what was asked for but what is there: a chat or a type may be left out, and an earlier try may have saved it
+                    kept = saved.getExistingMessageIds(userId, dialogId, ids);
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+                final List<Integer> keptIds = kept;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!current(account, entry, generation)) {
+                        // disarmed meanwhile: the message stays, so its copy has to go
+                        Utilities.globalQueue.postRunnable(() -> saved.deleteMessages(userId, dialogId, keptIds));
+                    } else if (!entry.deleteSent) {
+                        sendDelete(account, entry, keptIds);
+                    }
+                });
+            });
+        });
+    }
+
+    private static void sendDelete(int account, SelfDestructEntry entry, List<Integer> kept) {
         ArrayList<Integer> ids = new ArrayList<>(entry.ids);
-        // or Save Deleted Messages keeps it in this chat, as with one that someone else deleted
-        for (int i = 0; i < ids.size(); i++) AyuState.permitDeleteMessage(account, entry.dialogId, ids.get(i));
+        for (int i = 0; i < ids.size(); i++) {
+            // takes it off the screen, and drops its copy if there is one
+            if (!kept.contains(ids.get(i))) AyuState.permitDeleteMessage(account, entry.dialogId, ids.get(i));
+        }
+        if (!kept.isEmpty()) {
+            NotificationCenter.getInstance(account).postNotificationName(AyuConstants.MESSAGES_DELETED_NOTIFICATION, entry.dialogId, new ArrayList<>(kept));
+        }
         entry.deleteSent = true;
         entry.busyUntil = 0;
         entry.retryAt = SystemClock.elapsedRealtime() + CONFIRM_AFTER_MS;

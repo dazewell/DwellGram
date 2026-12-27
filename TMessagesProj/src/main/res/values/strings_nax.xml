@@ -1245,6 +1245,7 @@
     <string name="SelfDestructDelete">Delete for everyone</string>
     <string name="SelfDestructForBoth">Delete for both</string>
     <string name="SelfDestructDeleteInfo">The message disappears from the chat</string>
+    <string name="SelfDestructDeleteKeptInfo">Save Deleted Messages keeps a copy that only you see</string>
     <string name="SelfDestructReplace">Replace</string>
     <string name="SelfDestructReplaceTextInfo">The message stays, with another text</string>
     <string name="SelfDestructReplaceMediaInfo">A broken image and another caption take its place</string>
