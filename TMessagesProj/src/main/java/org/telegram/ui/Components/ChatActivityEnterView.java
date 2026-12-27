@@ -15225,10 +15225,13 @@ public class ChatActivityEnterView extends FrameLayout implements
             return;
         }
         AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, count, payStars -> {
+            final ArrayList<SendMessagesHelper.SendingMediaInfo> media = images.run();
+            if (media.isEmpty()) {
+                return;
+            }
             if (delegate != null) {
                 delegate.beforeMessageSend(null, notify, scheduleDate, payStars);
             }
-            final ArrayList<SendMessagesHelper.SendingMediaInfo> media = images.run();
             SendMessagesHelper.prepareSendingMedia(accountInstance, media, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, forceDocument, true, null, notify, scheduleDate, scheduleRepeatPeriod, parentFragment.getChatMode(), SendMessagesHelper.checkUpdateStickersOrder(media.get(0).caption), null, parentFragment.getMessageChatSendParams(), 0, false, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
             if (delegate != null) {
                 delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);

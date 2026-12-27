@@ -6,6 +6,7 @@ import android.content.ClipDescription;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.util.Pair;
 import android.widget.Toast;
@@ -14,6 +15,7 @@ import androidx.core.view.ContentInfoCompat;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
@@ -27,6 +29,8 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.ChatActivityEnterView;
+import org.telegram.ui.Components.QuoteSpan;
+import org.telegram.ui.Components.TextStyleSpan;
 import org.telegram.ui.PhotoViewer;
 
 import java.io.File;
@@ -179,7 +183,9 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
         final PastedImages current = current();
         if (current != null) {
             if (current.fragment == fragment && current.chat.equals(chat) && current.opened && !current.done) {
-                for (PastedImagesStore.Image image : current.join()) {
+                final List<PastedImagesStore.Image> added = current.join();
+                current.shareCaption();
+                for (PastedImagesStore.Image image : added) {
                     PhotoViewer.getInstance().addPastedPhoto(image.entry);
                 }
             }
@@ -208,6 +214,7 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
             open = screen;
             screen.caption = screen.images.get(0).entry.caption;
             screen.entities = screen.images.get(0).entry.entities;
+            screen.shareCaption();
             viewer.setCaption(TextUtils.isEmpty(screen.caption) ? "" : screen.caption); // one for the album, whichever image is shown
             viewer.setPastedPhotoListener((view, payload) -> screen.receive(payload));
         }
@@ -322,20 +329,46 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
     @Override
     public void onApplyCaption(CharSequence text) {
         // the viewer has just put the parsed caption into the entry it shows
-        final CharSequence applied = PhotoViewer.getInstance().captionForAllMedia;
+        final int index = PhotoViewer.getInstance().getCurrentIndex();
+        if (index < 0 || index >= images.size()) {
+            return;
+        }
+        final MediaController.PhotoEntry shown = images.get(index).entry;
+        entities = shown.entities;
+        if (shown.caption != null && entities != null && shown.caption.length() != text.length()) {
+            // the markdown signs are gone and their style is only in the entities, the next image would show plain text
+            caption = styled(shown.caption, entities);
+            PhotoViewer.getInstance().captionForAllMedia = caption;
+        } else {
+            caption = shown.caption == null ? null : new SpannableStringBuilder(shown.caption); // it can be the live text of the field
+        }
+        shareCaption();
+    }
+
+    /** On every image, or the viewer takes it for not applied there and checks an image that was left out. */
+    private void shareCaption() {
         for (PastedImagesStore.Image image : images) {
-            if (image.entry.caption == applied) {
-                caption = applied;
-                entities = image.entry.entities;
-                if (applied != null && entities != null && applied.length() != text.length()) {
-                    // the markdown signs are gone and their style is only in the entities, the next image would show plain text
-                    final SpannableStringBuilder styled = new SpannableStringBuilder(applied);
-                    MessageObject.addEntitiesToText(styled, entities, false, true, false, false);
-                    caption = PhotoViewer.getInstance().captionForAllMedia = styled;
-                }
-                break;
+            image.entry.caption = caption;
+            image.entry.entities = entities;
+        }
+    }
+
+    private static CharSequence styled(CharSequence text, ArrayList<TLRPC.MessageEntity> entities) {
+        final SpannableStringBuilder styled = new SpannableStringBuilder(text);
+        final ArrayList<TLRPC.MessageEntity> missing = new ArrayList<>();
+        for (TLRPC.MessageEntity entity : entities) {
+            final int end = entity.offset + entity.length;
+            if (entity instanceof TLRPC.TL_messageEntityCode) {
+                final TextStyleSpan.TextStyleRun run = new TextStyleSpan.TextStyleRun();
+                run.flags = TextStyleSpan.FLAG_STYLE_MONO; // addEntitiesToText() uses a span that is not read back
+                styled.setSpan(new TextStyleSpan(run), entity.offset, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } else if (!(entity instanceof TLRPC.TL_messageEntityBlockquote && styled.getSpans(entity.offset, end, QuoteSpan.class).length > 0
+                    || entity instanceof TLRPC.TL_messageEntityPre && styled.getSpans(entity.offset, end, CodeHighlighting.Span.class).length > 0)) {
+                missing.add(entity);
             }
         }
+        MessageObject.addEntitiesToText(styled, missing, false, true, false, false);
+        return styled;
     }
 
     @Override
@@ -376,6 +409,9 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
         keepCaption(images.get(0)); // for when nothing is sent after all
         enterView.sendPastedImages(photos.size(), notify, scheduleDate, scheduleRepeatPeriod, forceDocument, () -> {
             final ArrayList<SendMessagesHelper.SendingMediaInfo> media = new ArrayList<>();
+            if (!PastedImagesStore.get(account, chat).contains(images.get(0))) {
+                return media; // sent or discarded from a new screen while the paid message prompt was up
+            }
             for (Object photo : photos) {
                 media.add(toSend((MediaController.PhotoEntry) photo));
             }
