@@ -5671,6 +5671,7 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 forceScrollToTop = false;
+                historyPin.onLaidOut(); // NagramX (#keyboard-hold)
                 if (textSelectionHelper != null && textSelectionHelper.isInSelectionMode()) {
                     textSelectionHelper.invalidate();
                 }
@@ -7573,6 +7574,7 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             public void scrollToPositionWithOffset(int position, int offset, boolean bottom) {
+                historyPin.onScrollRequested(); // NagramX (#keyboard-hold): any other scroll wins over the pin
                 if (!bottom) {
                     offset = (int) (offset - getPaddingTop() + chatListViewPaddingTop);
                 }
@@ -14390,15 +14392,9 @@ public class ChatActivity extends BaseFragment implements
         checkUi_chatListViewPaddings();
     }
 
-    // NagramX (#fullscreen-input): absolute anchor for keeping the chat list pinned across an input-island resize
-    // (see checkUi_chatListViewPaddings). The list is bottom-anchored, so the island growing/shrinking would
-    // otherwise shift every message; we re-pin one visible message to a fixed screen spot each frame.
-    private float lastIslandHeight = -1f;
-    private float lastPaddingBottom = -1f;
-    private boolean islandPinActive;
-    private int islandPinPosition;
-    private int islandPinOffset;
-    private int islandPinStartPadding;
+    // NagramX (#keyboard-hold): the messages stay put when the keyboard or the composer covers more or less of the list
+    private final com.dazewell.gram.composer.HistoryPin historyPin = new com.dazewell.gram.composer.HistoryPin();
+
     private void checkUi_chatListViewPaddings() {
         if (chatListView == null) {
             return;
@@ -14415,54 +14411,16 @@ public class ChatActivity extends BaseFragment implements
                 + windowInsetsStateHolder.getAnimatedMaxBottomInset();
         }
 
-        // NagramX (#fullscreen-input): keep the visible history in place while the input island animates its height.
-        // The list is bottom-anchored, so a growing island shifts every message up (wanted on the newest message,
-        // but a fling to the bottom while reading history). Capture one on-screen message when the resize starts,
-        // then below re-pin it to the same screen position each frame - absolute, so it can't build up the jitter a
-        // per-frame scrollBy would. Left alone when sitting on the newest message.
-        // Arm on the island, but correct by the whole bottom padding: in the fullscreen editor the field height is
-        // derived from a budget that subtracts the keyboard inset, so a keyboard that grows by d shrinks the island
-        // by d and leaves the padding - and the history - exactly where it was. Correcting by the island alone would
-        // scroll by that d for nothing. Plain keyboard moves never arm, because the island itself doesn't move.
-        final int islandHeightNow = (int) inputIslandHeightCurrent;
-        final boolean islandResizing = chatLayoutManager != null && lastIslandHeight >= 0
-            && islandHeightNow != (int) lastIslandHeight;
-        final boolean paddingMoving = lastPaddingBottom >= 0 && (int) paddingBottom != (int) lastPaddingBottom;
-        if (islandResizing && !islandPinActive && !chatListView.fastScrollAnimationRunning && !forceScrollToTop // NagramX (#round-send-hang-fix): a jump to the newest message is pending
-                && !com.dazewell.gram.composer.ComposerInlineRest.morphing(chatActivityEnterView) // NagramX (#composer-inline-rest): the composer folding or unfolding moves no message to hold
-                && chatLayoutManager.findFirstVisibleItemPosition() != 0) {
-            for (int i = 0; i < chatListView.getChildCount(); i++) {
-                final View child = chatListView.getChildAt(i);
-                if (child instanceof ChatMessageCell || child instanceof ChatActionCell) {
-                    final int position = chatListView.getChildAdapterPosition(child);
-                    if (position >= 0) {
-                        islandPinPosition = position;
-                        islandPinOffset = getScrollingOffsetForView(child);
-                        islandPinStartPadding = (int) lastPaddingBottom;
-                        islandPinActive = true;
-                        break;
-                    }
-                }
-            }
-        }
-        lastIslandHeight = inputIslandHeightCurrent;
-        lastPaddingBottom = paddingBottom;
-
         final int paddingTop = (int) chatListViewPaddingTop;
         if (topicsTabs != null) {
             topicsTabs.setSideMenuBackgroundMarginTop(0);//Math.max(0, paddingTop - blurredViewTopOffset - dp(5)));
         }
+        // NagramX (#keyboard-hold): measured before the new padding is set, held after
+        final boolean holdHistory = historyPin.onPaddingChange(chatListView, chatLayoutManager, (int) paddingBottom, paddingTop,
+            editingMessageObject != null ? editingMessageObject : replyingMessageObject != threadMessageObject ? replyingMessageObject : null);
         chatListViewPaddingsAnimator.setPaddings(paddingTop, paddingBottom, !chatListView.fastScrollAnimationRunning && newsAnchorMessageId == 0);
-        if (islandPinActive) {
-            if (islandResizing || paddingMoving) {
-                try {
-                    chatLayoutManager.scrollToPositionWithOffset(islandPinPosition, islandPinOffset - ((int) paddingBottom - islandPinStartPadding));
-                } catch (Throwable t) {
-                    FileLog.e(t);
-                }
-            } else {
-                islandPinActive = false;
-            }
+        if (holdHistory) {
+            historyPin.hold(chatLayoutManager);
         }
         if (messageMetricsView != null) {
             messageMetricsView.setViewportPadding(
@@ -18510,9 +18468,6 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void moveScrollToLastMessage(boolean skipSponsored) {
-        // NagramX (#round-send-hang-fix): the input island pin (checkUi_chatListViewPaddings) re-pins the old scroll
-        // position every frame while the composer resizes, e.g. when a recording ends on send, and would undo this jump.
-        islandPinActive = false;
         if (chatListView != null && !messages.isEmpty() && !pinchToZoomHelper.isInOverlayMode()) {
             int position = 0;
             if (skipSponsored) {

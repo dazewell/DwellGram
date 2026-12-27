@@ -826,10 +826,8 @@ The fold has no clock. The margin flip re-measures the edit container, `animator
 island, at 450ms ease-out for a fold instead of its stock 250ms (`ComposerInlineRest.java:43`, `:331`;
 `ChatActivityEnterView.java:2872`), and the field's draw offset (`:2912`), the tools inset
 (`:19253`) and the surface's field tone (`ComposerMd3Surface.java:684`, `:704`) all read that animation's
-remaining share (`ComposerInlineRest.java:345`). The morph must not end inside that frame's height tick: the
-`#fullscreen-input` history pin reads `ComposerInlineRest.morphing()` further down the same synchronous call
-(`ChatActivity.java:13760`), and ending first let it arm on the last frame and hold history still against the
-keyboard. It ends in `settleIfDone()`, after `checkUi_IslandTotalHeight()` (`ChatActivityEnterView.java:19366-19371`;
+remaining share (`ComposerInlineRest.java:345`). The morph must not end inside that frame's height tick,
+whose island height still has to go out. It ends in `settleIfDone()`, after `checkUi_IslandTotalHeight()` (`ChatActivityEnterView.java:19366-19371`;
 `ComposerInlineRest.java:483`, `:490`). Docked needs nothing of its own: the panel takes its top from the
 island's and keeps its bottom on the keyboard or screen edge (`ComposerMd3Surface.java:576`), so it folds from the
 top. A record, review or bot panel replacing the tools row is a third layout the fold does not model: the fold
