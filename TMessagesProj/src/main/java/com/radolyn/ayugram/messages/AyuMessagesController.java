@@ -209,7 +209,7 @@ public class AyuMessagesController {
     }
 
     private void onMessageDeletedInner(AyuSavePreferences prefs) {
-        if (!AyuSavePreferences.saveDeletedMessageFor(prefs.getAccountId(), prefs.getDialogId(), prefs.getMessage())) {
+        if (!prefs.isAlways() && !AyuSavePreferences.saveDeletedMessageFor(prefs.getAccountId(), prefs.getDialogId(), prefs.getMessage())) {
             return;
         }
 
@@ -485,7 +485,7 @@ public class AyuMessagesController {
         }
 
         deletedMessageDao.deleteMessages(userId, dialogId, messageIds);
-        editedMessageDao.deleteByDialogIdAndMessageIds(dialogId, messageIds);
+        editedMessageDao.deleteByDialogIdAndMessageIds(userId, dialogId, messageIds);
 
         for (String mediaPath : mediaPaths) {
             safeUnlinkAttachment(mediaPath);

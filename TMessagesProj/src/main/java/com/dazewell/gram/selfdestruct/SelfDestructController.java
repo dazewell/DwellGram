@@ -11,6 +11,7 @@ import android.os.SystemClock;
 import com.dazewell.gram.background.BackgroundConnection;
 import com.dazewell.gram.eventschedule.EventScheduleNotifier;
 import com.dazewell.gram.eventschedule.EventScheduleWakeReceiver;
+import com.radolyn.ayugram.AyuConstants;
 import com.radolyn.ayugram.utils.AyuState;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -32,7 +33,9 @@ import org.telegram.ui.Components.Reactions.ReactionsUtils;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 
 /**
  * Self-destruct on interaction: deletes or replaces an own message once someone else reacts to it, replies to it, or a
@@ -58,6 +61,8 @@ public final class SelfDestructController {
     private static final long WAKE_LOCK_MS = 60_000;
     private static final long SETTLE_MS = 10_000;
     private static final int MAX_ATTEMPTS = 8;
+    /** tries to save a copy before it is deleted without one */
+    private static final int KEEP_ATTEMPTS = 3;
     private static final long RETRY_ALARM_MS = 2 * 60_000;
     private static final long RETRY_ALARM_MAX_MS = 15 * 60_000;
 
@@ -85,6 +90,8 @@ public final class SelfDestructController {
     /** Any thread. */
     static SelfDestructEntry find(MessageObject message) {
         if (message == null || message.scheduled || message.messageOwner == null || message.getId() <= 0) return null;
+        // the copy that stays in the chat has nothing left to go off
+        if (message.isAyuDeleted()) return null;
         return SelfDestructStore.find(message.currentAccount, message.getDialogId(), message.getId());
     }
 
@@ -122,6 +129,7 @@ public final class SelfDestructController {
 
     static void disarm(int account, SelfDestructEntry entry) {
         SelfDestructStore.remove(account, entry);
+        SelfDestructKeeper.drop(account, entry);
         // unless its replacement is on the way, which an edit of the old text could undo
         if (!entry.fired) SelfDestructSigner.update(account, entry, true);
         sync(account);
@@ -469,10 +477,31 @@ public final class SelfDestructController {
         });
     }
 
+    /** A copy stays in the chat, as of one that someone else deleted. Deleted only for the user, it really goes. */
     private static void delete(int account, SelfDestructEntry entry) {
+        if (!entry.forAll) {
+            sendDelete(account, entry, Collections.emptyList());
+            return;
+        }
+        SelfDestructKeeper.keep(account, entry, (kept, settled) -> {
+            if (!settled && entry.attempts < KEEP_ATTEMPTS) {
+                retry(account, entry, 0);
+            } else {
+                // it has to go, with or without a copy
+                sendDelete(account, entry, kept);
+            }
+        });
+    }
+
+    private static void sendDelete(int account, SelfDestructEntry entry, List<Integer> kept) {
         ArrayList<Integer> ids = new ArrayList<>(entry.ids);
-        // or Save Deleted Messages keeps it in this chat, as with one that someone else deleted
-        for (int i = 0; i < ids.size(); i++) AyuState.permitDeleteMessage(account, entry.dialogId, ids.get(i));
+        for (int i = 0; i < ids.size(); i++) {
+            // takes it off the screen, and drops its copy if there is one
+            if (!kept.contains(ids.get(i))) AyuState.permitDeleteMessage(account, entry.dialogId, ids.get(i));
+        }
+        if (!kept.isEmpty()) {
+            NotificationCenter.getInstance(account).postNotificationName(AyuConstants.MESSAGES_DELETED_NOTIFICATION, entry.dialogId, new ArrayList<>(kept));
+        }
         entry.deleteSent = true;
         entry.busyUntil = 0;
         entry.retryAt = SystemClock.elapsedRealtime() + CONFIRM_AFTER_MS;
@@ -556,6 +585,7 @@ public final class SelfDestructController {
             if (connected(account)) entry.attempts++;
             if (entry.attempts >= MAX_ATTEMPTS) {
                 SelfDestructStore.remove(account, entry);
+                SelfDestructKeeper.drop(account, entry);
                 SelfDestructSigner.update(account, entry, true);
                 EventScheduleNotifier.notifySelfDestructFailed(account, entry.dialogId);
             } else {

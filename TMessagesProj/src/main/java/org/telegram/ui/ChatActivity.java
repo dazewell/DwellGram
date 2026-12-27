@@ -24691,7 +24691,7 @@ public class ChatActivity extends BaseFragment implements
             }
 
             // --- AyuGram history hook start
-            if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
+            if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() || com.dazewell.gram.selfdestruct.SelfDestructKept.hasAny(currentAccount, getDialogId())) { // NagramX: #self-destruct its copies are shown with the setting off too
                 long dialogId = getDialogId();
                 long topicId = getTopicId();
 
@@ -27272,7 +27272,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 // AyuHistoryHook: fix replyMessage
-                if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
+                if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() || com.dazewell.gram.selfdestruct.SelfDestructKept.hasAny(currentAccount, dialog_id)) { // NagramX: #self-destruct the reply that set it off quotes the copy
                     for (int a = 0, N = messages.size(); a < N; a++) {
                         MessageObject messageObject = messages.get(a);
                         if (messageObject.getReplyMsgId() != 0 && (messageObject.replyMessageObject == null || messageObject.replyMessageObject.messageOwner instanceof TLRPC.TL_messageEmpty)) {

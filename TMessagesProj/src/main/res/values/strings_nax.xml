@@ -1245,6 +1245,7 @@
     <string name="SelfDestructDelete">Delete for everyone</string>
     <string name="SelfDestructForBoth">Delete for both</string>
     <string name="SelfDestructDeleteInfo">The message disappears from the chat</string>
+    <string name="SelfDestructDeleteKeptInfo">You keep a copy, marked as deleted, that only you see</string>
     <string name="SelfDestructReplace">Replace</string>
     <string name="SelfDestructReplaceTextInfo">The message stays, with another text</string>
     <string name="SelfDestructReplaceMediaInfo">A broken image and another caption take its place</string>
@@ -1280,7 +1281,7 @@
     <string name="SelfDestructListReaction">reaction</string>
     <string name="SelfDestructListReply">reply</string>
     <string name="SelfDestructListDelete">Delete now</string>
-    <string name="SelfDestructListDeleteForAll">Delete this message for everyone now?</string>
+    <string name="SelfDestructListDeleteForAll">Delete this message for everyone now? You keep a copy.</string>
     <string name="SelfDestructListDeleteForMe">Delete this message now, only for you? The others keep it.</string>
     <string name="SelfDestructListDisarmAll">Disarm all</string>
     <string name="SelfDestructListDisarmCount_one">Disarm %1$d message?</string>

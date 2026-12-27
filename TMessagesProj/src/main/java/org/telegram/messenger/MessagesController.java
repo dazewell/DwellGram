@@ -7585,7 +7585,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
         // --- AyuGram hook
         int ayuDeletedMessagesCount = 0;
-        if (!scheduled && NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
+        if (!scheduled && (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() || taskId == 0 && !cacheOnly && com.dazewell.gram.selfdestruct.SelfDestructKept.hasAny(currentAccount, dialogId))) { // NagramX: #self-destruct its copies are kept with the setting off too, and deleting one has to remove it
             var ayuMessagesController = AyuMessagesController.getInstance();
             if (DialogObject.isEncryptedDialog(dialogId) && messages != null && !messages.isEmpty()) { // process TTL messages from secrets
                 final ArrayList<Integer> messagesCopy = new ArrayList<>(messages);
