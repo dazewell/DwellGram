@@ -30,12 +30,7 @@ public final class MessageMenuIcons {
     /** The icon keys in order: known ones, once each. No limit, as most messages offer only some of them. */
     public static List<String> parse(String stored, boolean fixedGroup) {
         if (!isEdited(stored)) return new ArrayList<>(fixedGroup ? FIXED_GROUP : Collections.emptyList());
-        List<String> icons = new ArrayList<>();
-        for (String part : stored.split(",")) {
-            String key = part.trim();
-            if (MessageMenuOrder.isKey(key) && !icons.contains(key)) icons.add(key);
-        }
-        return icons;
+        return MessageMenuOrder.keys(stored);
     }
 
     public static String serialize(List<String> icons) {

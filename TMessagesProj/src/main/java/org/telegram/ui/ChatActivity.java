@@ -35617,7 +35617,7 @@ public class ChatActivity extends BaseFragment implements
                 options.add(idx, OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC);
                 icons.add(idx, R.drawable.msg_download);
             }
-            com.dazewell.gram.messagemenu.MessageMenuOrder.apply(NaConfig.INSTANCE.getMessageMenuOrder().String(), icons, items, options); // NagramX: again, as the items above were added after fillMessageMenu sorted
+            com.dazewell.gram.messagemenu.MessageMenuOrder.apply(NaConfig.INSTANCE.getMessageMenuOrder().String(), NaConfig.INSTANCE.getMessageMenuHidden().String(), icons, items, options); // NagramX: again, as the items above were added after fillMessageMenu sorted
             // AyuMoments menu end
 
             if (options.isEmpty() && optionsView == null) {
@@ -54023,7 +54023,7 @@ public class ChatActivity extends BaseFragment implements
             options.add(nkbtn_detail);
             icons.add(R.drawable.msg_info);
         }
-        com.dazewell.gram.messagemenu.MessageMenuOrder.apply(NaConfig.INSTANCE.getMessageMenuOrder().String(), icons, items, options); // NagramX: the user's own order, for every menu filled here
+        com.dazewell.gram.messagemenu.MessageMenuOrder.apply(NaConfig.INSTANCE.getMessageMenuOrder().String(), NaConfig.INSTANCE.getMessageMenuHidden().String(), icons, items, options); // NagramX: the user's own order and hidden items, for every menu filled here
         this.lastMessageMenuStatus = new MessageMenuStatus(allowCopy, allowCopyPhoto, allowCopyLink, allowCopyLinkPm, allowDelete, allowEdit, allowReply, allowReplyPm, allowForward);
     }
 

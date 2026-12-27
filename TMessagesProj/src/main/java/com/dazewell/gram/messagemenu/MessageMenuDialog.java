@@ -32,12 +32,12 @@ import xyz.nextalone.nagram.NaConfig;
 
 /**
  * Message Menu settings: tap an item to show or hide it, hold and drag it to move it, like the Text
- * style list. Items above the Menu title show as icons at the bottom of the menu. Items without a switch
- * are always in the menu and can only be moved. Everything saves at once.
+ * style list. Items above the Menu title show as icons at the bottom of the menu. Everything saves
+ * at once.
  */
 public final class MessageMenuDialog {
 
-    /** @param toggle null for an item that can't be hidden */
+    /** @param toggle null for an item without a setting of its own, hidden through NaConfig.messageMenuHidden */
     private record Row(String title, int icon, ConfigItem toggle) {
     }
 
@@ -122,9 +122,8 @@ public final class MessageMenuDialog {
 
     private static final class ListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
-        private static final int TYPE_PLAIN = 0;
-        private static final int TYPE_SWITCH = 1;
-        private static final int TYPE_TITLE = 2;
+        private static final int TYPE_ITEM = 0;
+        private static final int TYPE_TITLE = 1;
 
         // Not order keys, but they sit in the same list.
         private static final String REACTIONS = "#reactions";
@@ -194,32 +193,45 @@ public final class MessageMenuDialog {
             else wanted.addAll(before);
             NaConfig.INSTANCE.getMessageMenuIcons().setConfigString(MessageMenuIcons.serialize(icons));
             for (String key : wanted) {
-                ConfigItem toggle = byKey.get(key).toggle;
-                if (toggle == null || toggle.Bool()) continue;
-                toggle.setConfigBool(true);
+                if (isShown(key)) continue;
+                setShown(key, true);
                 notifyItemChanged(list.indexOf(key), key);
             }
         }
 
-        private boolean isOn(String key) {
+        private boolean isShown(String key) {
             ConfigItem toggle = byKey.get(key).toggle;
-            return toggle != null && (toggle.Bool()
-                    || !MessageMenuIcons.isEdited(NaConfig.INSTANCE.getMessageMenuIcons().String()) && icons().contains(key));
+            return toggle != null ? toggle.Bool() : !MessageMenuOrder.keys(NaConfig.INSTANCE.getMessageMenuHidden().String()).contains(key);
+        }
+
+        private void setShown(String key, boolean shown) {
+            ConfigItem toggle = byKey.get(key).toggle;
+            if (toggle != null) {
+                toggle.setConfigBool(shown);
+                return;
+            }
+            List<String> hidden = MessageMenuOrder.keys(NaConfig.INSTANCE.getMessageMenuHidden().String());
+            hidden.remove(key);
+            if (!shown) hidden.add(key);
+            NaConfig.INSTANCE.getMessageMenuHidden().setConfigString(String.join(",", hidden));
+        }
+
+        private boolean isOn(String key) {
+            return isShown(key) || !MessageMenuIcons.isEdited(NaConfig.INSTANCE.getMessageMenuIcons().String()) && icons().contains(key);
         }
 
         private void toggle(String key, TextCell cell) {
             List<String> icons = icons();
             // The fixed group ignores the switches, so switching one of its icons makes the group the user's own.
             if (icons.contains(key) && !MessageMenuIcons.isEdited(NaConfig.INSTANCE.getMessageMenuIcons().String())) saveIcons(icons);
-            cell.setChecked(byKey.get(key).toggle.toggleConfigBool());
+            setShown(key, !isShown(key));
+            cell.setChecked(isShown(key));
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
         }
 
-        // A plain row has no switch at all: a hidden one would still be read out by TalkBack.
         @Override
         public int getItemViewType(int position) {
-            Row row = byKey.get(list.get(position));
-            return row == null ? TYPE_TITLE : row.toggle != null ? TYPE_SWITCH : TYPE_PLAIN;
+            return byKey.containsKey(list.get(position)) ? TYPE_ITEM : TYPE_TITLE;
         }
 
         @NonNull
@@ -229,7 +241,7 @@ public final class MessageMenuDialog {
             if (viewType == TYPE_TITLE) {
                 cell = new HeaderCell(context, 23, fragment.getResourceProvider());
             } else {
-                cell = new TextCell(context, 23, false, viewType == TYPE_SWITCH, fragment.getResourceProvider());
+                cell = new TextCell(context, 23, false, true, fragment.getResourceProvider());
                 cell.setBackground(Theme.getSelectorDrawable(false));
             }
             cell.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -248,7 +260,7 @@ public final class MessageMenuDialog {
             }
             TextCell cell = (TextCell) holder.itemView;
             cell.setTextAndCheckAndIcon(row.title, isOn(key), row.icon, false);
-            if (row.toggle != null) cell.setOnClickListener(v -> toggle(key, cell));
+            cell.setOnClickListener(v -> toggle(key, cell));
         }
 
         @Override
