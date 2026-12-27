@@ -14439,12 +14439,12 @@ public class ChatActivity extends BaseFragment implements
         if (pin == null) {
             return;
         }
-        islandPinHasTarget = targetBottom != Integer.MIN_VALUE;
+        // rows behind the keyboard are children too, and one the user scrolled away from is not brought back
+        islandPinHasTarget = targetTop < listBottom && targetBottom > chatListViewPaddingTop;
         if ((!growing || !islandPinHasTarget) && chatLayoutManager.findFirstVisibleItemPosition() == 0) {
-            // On the newest message the chat follows the composer. One the keyboard covered in part stays put as it
-            // goes, or it would keep hiding behind the composer.
+            // At the end of the newest message the chat follows the composer, scrolled up inside it the chat stays put.
             final View newest = chatLayoutManager.findViewByPosition(0);
-            if (growing || newest == null || newest.getBottom() <= listBottom) {
+            if (newest == null || newest.getBottom() <= listBottom + dp(5)) {
                 return;
             }
         }
