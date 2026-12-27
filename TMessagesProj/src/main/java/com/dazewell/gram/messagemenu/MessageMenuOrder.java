@@ -40,6 +40,7 @@ public final class MessageMenuOrder {
     public static final String TRANSLATE_LLM = "translate_llm";
     public static final String SHARE_MESSAGES = "share_messages";
     public static final String HIDE = "hide";
+    public static final String STATISTICS = "statistics";
     public static final String PIN = "pin";
     public static final String EDIT = "edit";
     public static final String REPORT = "report";
@@ -50,6 +51,7 @@ public final class MessageMenuOrder {
     public static final String PERMISSIONS = "permissions";
     public static final String DETAILS = "details";
 
+    private static final int OPTION_RETRY = 0;
     private static final Map<Integer, String> KEY_OF = new HashMap<>();
     /** Every key, in the order the menu of an ordinary message shows them. */
     private static final List<String> DEFAULT = new ArrayList<>();
@@ -86,6 +88,7 @@ public final class MessageMenuOrder {
         item(TRANSLATE_LLM, 2034);
         item(SHARE_MESSAGES, 2030);
         item(HIDE, 2009);
+        item(STATISTICS, 28);
         item(PIN, 13, 14); // pin, unpin
         item(EDIT, 12);
         item(REPORT, 23);
@@ -106,18 +109,28 @@ public final class MessageMenuOrder {
         for (int option : options) KEY_OF.put(option, key);
     }
 
+    /** The key of a menu option, or null for one the editor doesn't list. */
+    static String keyOf(int option) {
+        return KEY_OF.get(option);
+    }
+
+    /** The known keys of a stored list, once each. */
+    static List<String> keys(String stored) {
+        List<String> keys = new ArrayList<>();
+        if (stored == null) return keys;
+        for (String part : stored.split(",")) {
+            String key = part.trim();
+            if (DEFAULT.contains(key) && !keys.contains(key)) keys.add(key);
+        }
+        return keys;
+    }
+
     /**
      * Every key once, in the stored order. Unknown and repeated keys are dropped, and a key the value
      * never mentions (an item added since) goes right after the one it follows by default.
      */
     public static List<String> parse(String stored) {
-        List<String> order = new ArrayList<>();
-        if (stored != null) {
-            for (String part : stored.split(",")) {
-                String key = part.trim();
-                if (DEFAULT.contains(key) && !order.contains(key)) order.add(key);
-            }
-        }
+        List<String> order = keys(stored);
         if (order.isEmpty()) return new ArrayList<>(DEFAULT);
         for (int i = 0; i < DEFAULT.size(); i++) {
             String key = DEFAULT.get(i);
@@ -127,10 +140,12 @@ public final class MessageMenuOrder {
     }
 
     /**
-     * Sorts the menu's three parallel lists in place. Only items the editor lists trade places; anything
-     * else (Retry, poll actions, Send now...) stays in the slot the menu gave it.
+     * Takes the hidden items out of the menu's three parallel lists and sorts the rest in place.
+     * Only items the editor lists are hidden or trade places; anything else (Retry, poll actions, Send
+     * now...) stays in the slot the menu gave it.
      */
-    public static void apply(String stored, List<Integer> icons, List<CharSequence> items, List<Integer> options) {
+    public static void apply(String stored, String hidden, List<Integer> icons, List<CharSequence> items, List<Integer> options) {
+        hide(keys(hidden), icons, items, options);
         if (stored == null || stored.isEmpty()) return;
         List<String> order = parse(stored);
         List<Integer> slots = new ArrayList<>();
@@ -142,6 +157,18 @@ public final class MessageMenuOrder {
         permute(icons, slots, sorted);
         permute(items, slots, sorted);
         permute(options, slots, sorted);
+    }
+
+    private static void hide(List<String> hidden, List<Integer> icons, List<CharSequence> items, List<Integer> options) {
+        // A message that failed to send can only be retried or deleted, so Delete stays there.
+        boolean failed = options.contains(OPTION_RETRY);
+        for (int i = options.size() - 1; i >= 0; i--) {
+            String key = KEY_OF.get(options.get(i));
+            if (!hidden.contains(key) || failed && DELETE.equals(key)) continue;
+            icons.remove(i);
+            items.remove(i);
+            options.remove(i);
+        }
     }
 
     private static <T> void permute(List<T> list, List<Integer> slots, List<Integer> sorted) {

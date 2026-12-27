@@ -35618,7 +35618,7 @@ public class ChatActivity extends BaseFragment implements
                 options.add(idx, OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC);
                 icons.add(idx, R.drawable.msg_download);
             }
-            com.dazewell.gram.messagemenu.MessageMenuOrder.apply(NaConfig.INSTANCE.getMessageMenuOrder().String(), icons, items, options); // NagramX: again, as the items above were added after fillMessageMenu sorted
+            com.dazewell.gram.messagemenu.MessageMenuOrder.apply(NaConfig.INSTANCE.getMessageMenuOrder().String(), NaConfig.INSTANCE.getMessageMenuHidden().String(), icons, items, options); // NagramX: again, as the items above were added after fillMessageMenu sorted
             // AyuMoments menu end
 
             if (options.isEmpty() && optionsView == null) {
@@ -36754,6 +36754,7 @@ public class ChatActivity extends BaseFragment implements
                     var groupedIconsView = new GroupedIconsView(getContext(), ChatActivity.this, selectedObject, this.lastMessageMenuStatus.allowReply, this.lastMessageMenuStatus.allowReplyPm, this.lastMessageMenuStatus.allowEdit, this.lastMessageMenuStatus.allowDelete, this.lastMessageMenuStatus.allowForward, this.lastMessageMenuStatus.allowCopy, this.lastMessageMenuStatus.allowCopyPhoto, this.lastMessageMenuStatus.allowCopyLink, this.lastMessageMenuStatus.allowCopyLinkPm);
                     popupLayout.addView(groupedIconsView.linearLayout);
                 }
+                com.dazewell.gram.messagemenu.MessageMenuIconRows.move(popupLayout, scrimPopupWindowItems, options, themeDelegate); // NagramX: rows picked as icons go to the bottom, last so their listeners are all set
 
             }
 
@@ -53727,7 +53728,7 @@ public class ChatActivity extends BaseFragment implements
                         canViewStats = ChatObject.hasAdminRights(getCurrentChat());
                     }
                 }
-                if (canViewStats) {
+                if (canViewStats && NaConfig.INSTANCE.getShowViewStatistics().Bool()) {
                     items.add(LocaleController.getString(R.string.ViewStatistics));
                     options.add(OPTION_STATISTICS);
                     icons.add(R.drawable.msg_stats);
@@ -54023,7 +54024,7 @@ public class ChatActivity extends BaseFragment implements
             options.add(nkbtn_detail);
             icons.add(R.drawable.msg_info);
         }
-        com.dazewell.gram.messagemenu.MessageMenuOrder.apply(NaConfig.INSTANCE.getMessageMenuOrder().String(), icons, items, options); // NagramX: the user's own order, for every menu filled here
+        com.dazewell.gram.messagemenu.MessageMenuOrder.apply(NaConfig.INSTANCE.getMessageMenuOrder().String(), NaConfig.INSTANCE.getMessageMenuHidden().String(), icons, items, options); // NagramX: the user's own order and hidden items, for every menu filled here
         this.lastMessageMenuStatus = new MessageMenuStatus(allowCopy, allowCopyPhoto, allowCopyLink, allowCopyLinkPm, allowDelete, allowEdit, allowReply, allowReplyPm, allowForward);
     }
 
