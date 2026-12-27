@@ -11,7 +11,7 @@ import java.util.List;
 
 public class MessageMenuOrderTest {
 
-    private static final int RETRY = 0, DELETE = 1, FORWARD = 2, COPY = 3, REPLY = 8, UNPIN = 14, STOP_POLL = 26;
+    private static final int RETRY = 0, DELETE = 1, FORWARD = 2, COPY = 3, SHARE_FILE = 6, REPLY = 8, UNPIN = 14, STOP_POLL = 26, SHARE_TEXT = 2030;
 
     /** Applies the order and checks that titles and icons moved together with their options. */
     private static List<Integer> menu(String stored, Integer... options) {
@@ -67,6 +67,14 @@ public class MessageMenuOrderTest {
     @Test
     public void bothStatesOfAnItemShareItsPlace() {
         assertEquals(Arrays.asList(UNPIN, REPLY), menu("pin,reply", REPLY, UNPIN));
+    }
+
+    @Test
+    public void sharingAFileOrTextIsOneItem() {
+        for (int share : new int[]{SHARE_FILE, SHARE_TEXT}) {
+            assertEquals(Arrays.asList(share, REPLY), menu("share_messages,share_file,reply", REPLY, share));
+            assertEquals(Arrays.asList(REPLY), menuHiding("share_file", "", REPLY, share));
+        }
     }
 
     @Test

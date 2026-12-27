@@ -21,7 +21,7 @@ public final class MessageMenuOrder {
     public static final String COPY_PHOTO = "copy_photo";
     public static final String COPY_STICKER = "copy_sticker";
     public static final String SAVE_DOWNLOADS = "save_downloads";
-    public static final String SHARE_FILE = "share_file";
+    public static final String SHARE = "share_file"; // the stored name, from when sharing text was an item of its own
     public static final String ADD_STICKER = "add_sticker";
     public static final String FAVORITE = "favorite";
     public static final String FORWARD = "forward";
@@ -38,7 +38,6 @@ public final class MessageMenuOrder {
     public static final String VIEW_HISTORY = "view_history";
     public static final String TRANSLATE = "translate";
     public static final String TRANSLATE_LLM = "translate_llm";
-    public static final String SHARE_MESSAGES = "share_messages";
     public static final String HIDE = "hide";
     public static final String STATISTICS = "statistics";
     public static final String PIN = "pin";
@@ -69,7 +68,7 @@ public final class MessageMenuOrder {
         item(COPY_PHOTO, 150);
         item(COPY_STICKER, 151);
         item(SAVE_DOWNLOADS, 10);
-        item(SHARE_FILE, 6);
+        item(SHARE, 6, 2030); // the file, or the text of a message without one
         item(ADD_STICKER, 9);
         item(FAVORITE, 20, 21); // add, remove
         item(FORWARD, 2);
@@ -86,7 +85,6 @@ public final class MessageMenuOrder {
         item(VIEW_HISTORY, 2014);
         item(TRANSLATE, 2008);
         item(TRANSLATE_LLM, 2034);
-        item(SHARE_MESSAGES, 2030);
         item(HIDE, 2009);
         item(STATISTICS, 28);
         item(PIN, 13, 14); // pin, unpin
