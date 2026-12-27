@@ -37,7 +37,6 @@ import org.telegram.ui.Components.PlayPauseDrawable;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
 
 import java.util.ArrayList;
-import java.util.List;
 
 import xyz.nextalone.nagram.NaConfig;
 
@@ -74,8 +73,8 @@ public final class HeaderCollapse {
     private static final int DOT_GAP_DP = 14;
     /** Header buttons sit 48dp wide with -5dp margins on both sides, see ActionBarMenu.onMeasure. */
     private static final int BUTTON_PITCH_DP = 38;
-    /** Tags of this class's own menu rows. */
-    private static final int ROW_PINNED = 0x6e780000;
+    /** Ids of this class's own menu rows, clear of ChatActivity's. A menu held open under the finger skips ids from 3000 up. */
+    private static final int ROW_PINNED = 2200;
     private static final int ROW_BUTTONS = ROW_PINNED + 1;
 
     private final ActionBar actionBar;
@@ -120,10 +119,7 @@ public final class HeaderCollapse {
         this.container = container;
         this.overflow = overflow;
         this.host = host;
-        addRow(ROW_PINNED, R.drawable.msg_pin, R.string.PinnedMessage, v -> {
-            overflow.closeSubMenu();
-            host.openPinned();
-        });
+        addRow(ROW_PINNED, R.drawable.msg_pin, R.string.PinnedMessage);
         for (String key : chatMenu.headerKeys()) {
             final int id = chatMenu.headerId(key);
             buttonIds.add(id);
@@ -137,18 +133,25 @@ public final class HeaderCollapse {
     }
 
     private void addButtonRow(int buttonId, int icon, int title) {
-        addRow(ROW_BUTTONS + rowButtonIds.size(), icon, title, v -> {
-            overflow.closeSubMenu();
-            final View button = findButton(buttonId);
-            if (button != null) button.callOnClick();
-        });
+        addRow(ROW_BUTTONS + rowButtonIds.size(), icon, title);
         rowButtonIds.add(buttonId);
     }
 
-    private void addRow(int rowId, int icon, int title, View.OnClickListener onClick) {
-        final ActionBarMenuItem.Item row = overflow.lazilyAddSubItem(rowId, icon, LocaleController.getString(title));
-        row.setOnClickListener(onClick);
-        row.setVisibility(View.GONE);
+    private void addRow(int rowId, int icon, int title) {
+        overflow.lazilyAddSubItem(rowId, icon, LocaleController.getString(title)).setVisibility(View.GONE);
+    }
+
+    /** True when the row was one of this class's. */
+    public boolean onRowClick(int id) {
+        if (id == ROW_PINNED) {
+            host.openPinned();
+            return true;
+        }
+        final int index = id - ROW_BUTTONS;
+        if (index < 0 || index >= rowButtonIds.size()) return false;
+        final View button = findButton(rowButtonIds.get(index));
+        if (button != null) button.callOnClick();
+        return true;
     }
 
     private View findButton(int id) {
@@ -225,8 +228,9 @@ public final class HeaderCollapse {
         active = true;
         centered = container.isCenteredTitle();
         if (centered) {
-            // the avatar is the menu button here, and it is leaving
+            // the avatar is the menu button here, and it is leaving; a centered menu makes its buttons disabled
             overflow.setForceHidden(false);
+            overflow.setEnabled(true);
             overflow.setVisibility(View.VISIBLE);
         }
         if (pauseButton == null) pauseButton = new PauseButton(actionBar.getContext());
@@ -234,7 +238,7 @@ public final class HeaderCollapse {
         pauseProgress = pauseShown ? 1f : 0f;
         // attached last, so it sits over the buttons that slid away; it listens to the player while attached
         actionBar.addView(pauseButton, LayoutHelper.createFrame(BUTTON_PITCH_DP, BUTTON_PITCH_DP));
-        measureLine();
+        container.requestLayout(); // shares out the line, once ⋮ has a size too
     }
 
     private void finish() {
@@ -244,6 +248,7 @@ public final class HeaderCollapse {
         actionBar.removeView(pauseButton);
         if (centered) {
             overflow.setForceHidden(true);
+            overflow.setEnabled(false);
         }
         actionBar.checkMenuItemsWidth();
     }
@@ -275,9 +280,9 @@ public final class HeaderCollapse {
         return Math.round(shrunk() / 2f);
     }
 
-    /** What each glass pill gives up at the top and at the bottom: 46dp tall in a 56dp bar, 34dp in a 40dp one. */
+    /** What each glass pill gives up at the top and at the bottom: from 46dp tall to 34dp in the 40dp bar. */
     public int pillInset() {
-        return Math.round(shrunk() * 6f / 16f);
+        return active ? Math.round(dp(6) * progress) : 0;
     }
 
     public float progress() {
@@ -330,7 +335,7 @@ public final class HeaderCollapse {
     }
 
     private static int pitch(View button) {
-        int width = button.getWidth();
+        int width = button.getMeasuredWidth();
         if (button.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
             final ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) button.getLayoutParams();
             width += lp.leftMargin + lp.rightMargin;
@@ -379,7 +384,7 @@ public final class HeaderCollapse {
             child.setScaleY(1f - .4f * moved);
         }
         if (centered) {
-            overflow.setAlpha(active ? HeaderCollapseMath.part(progress, .4f, .9f) : 1f);
+            overflow.setAlpha(active ? HeaderCollapseMath.part(progress, .4f, .9f) : 0f);
         } else if (bounds.anchor != null && bounds.leaving > 0) {
             // a small nod as the buttons arrive
             final float arrive = active ? HeaderCollapseMath.part(progress, .35f, 1f) : 0;
@@ -441,9 +446,17 @@ public final class HeaderCollapse {
     }
 
     private void measureLine() {
-        final MenuBounds bounds = menuBounds();
-        final float menuLeft = (actionBar.menu == null ? actionBar.getWidth() : actionBar.menu.getX() + bounds.left + bounds.leaving)
-                - (pauseShown ? dp(BUTTON_PITCH_DP) : 0);
+        // Runs in the container's measure pass, after the menu's own and before either is laid out, so only measured sizes are current.
+        final ActionBarMenu menu = actionBar.menu;
+        float menuLeft = actionBar.getMeasuredWidth();
+        if (menu != null) {
+            menuLeft += menu.getTranslationX() - dp(5);
+            for (int i = 0; i < menu.getChildCount(); i++) {
+                final View child = menu.getChildAt(i);
+                if (child instanceof ActionBarMenuItem && child.getVisibility() == View.VISIBLE && !movesToMenu(child)) menuLeft -= pitch(child);
+            }
+        }
+        if (pauseShown) menuLeft -= dp(BUTTON_PITCH_DP);
         // the glass pills keep a gap between them and the text keeps clear of its pill's round end
         final int right = (int) menuLeft - container.getLeft() - (InterfaceStyleController.isMaterialDesign3() ? 0 : dp(16));
         lineLeft = container.getLeftPadding() + dp(13);

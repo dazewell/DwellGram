@@ -112,7 +112,7 @@ public class ComposerLayoutActivity extends BaseFragment {
     private static final int GROUP_CURSOR = -6;
     private static final int GROUP_SEND_PLACEMENT = -7;
     private static final int GROUP_EXTENSIONS = -8;
-    private static final int GROUP_COLLAPSE_HEADER = -9;
+    private static final int GROUP_COLLAPSE_HEADER = -10;
     private static final int GROUP_SEND_SIZE = -9;
     private static final int TAB_HEIGHT = 44;
     private boolean panelTab;

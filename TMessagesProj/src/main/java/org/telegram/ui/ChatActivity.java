@@ -4433,6 +4433,7 @@ public class ChatActivity extends BaseFragment implements
                 if (id != chat_menu_options && id != chat_menu_topics_panel && id != -1 && topicsPanel != null && topicsPanel.isOpen()) {
                     topicsPanel.close();
                 }
+                if (nkHeaderCollapse != null && nkHeaderCollapse.onRowClick(id)) return; // NagramX (#collapsing-header)
                 if (id == -1) {
                     if (isInPollAddOptionMode()) {
                         pollAddOptionModeClose();

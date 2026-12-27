@@ -2701,7 +2701,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             glassDrawable.setBounds(0, 0, getWidth(), naxFlatHeight);
             glassDrawable.draw(canvas);
             // NagramX: after the flat surface, before the children, so the title and icons stay on top.
-            if (naxHeaderBg != null) naxHeaderBg.draw(canvas, getWidth(), naxFlatHeight);
+            if (naxHeaderBg != null) {
+                // cut rather than sized to the thinner bar, or the photo would slide and split from the panel's part of it
+                canvas.save();
+                canvas.clipRect(0, 0, getWidth(), naxFlatHeight);
+                naxHeaderBg.draw(canvas, getWidth(), getHeight());
+                canvas.restore();
+            }
         } else if (centerTitleAndGlass && glassDrawable != null && !glassOnlyBack && drawGlassTitle && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
             // NagramX: upstream's pill around a centered title, which a screen with a centered header asks for.
             int titleWidth = (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(48);
