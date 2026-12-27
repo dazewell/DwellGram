@@ -106,8 +106,8 @@ public final class PastedImagesStore {
     /** Leaves the files alone when the image is no longer in the list, as they may be on their way out. */
     public static void remove(int account, String chat, Image image) {
         if (get(account, chat).remove(image)) {
+            delete(image); // before the record goes, or a kill in between leaves the file behind for good
             save(account, chat);
-            delete(image);
         }
     }
 
