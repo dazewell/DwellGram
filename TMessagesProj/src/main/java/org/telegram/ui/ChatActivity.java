@@ -35652,6 +35652,15 @@ public class ChatActivity extends BaseFragment implements
                     icons.add(idx, R.drawable.msg_view_file);
                 }
             }
+            // NagramX: fillMessageMenu offers no save for a voice message, nor for a scheduled one. Added here so the row
+            // follows the user's order like every other save row
+            if (selectedObject != null && !suggestEdit && !options.isEmpty() && (message.isVoice() && !message.isVoiceOnce() || message.probablyRingtone())
+                    && !options.contains(OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC)) {
+                int idx = Math.max(0, options.indexOf(OPTION_FORWARD));
+                items.add(idx, getString(message.isMusic() ? R.string.SaveToMusic : R.string.SaveToDownloads));
+                options.add(idx, OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC);
+                icons.add(idx, R.drawable.msg_download);
+            }
             com.dazewell.gram.messagemenu.MessageMenuOrder.apply(NaConfig.INSTANCE.getMessageMenuOrder().String(), icons, items, options); // NagramX: again, as the items above were added after fillMessageMenu sorted
             // AyuMoments menu end
 
@@ -36182,11 +36191,10 @@ public class ChatActivity extends BaseFragment implements
                 }
                 boolean showRateTranscription = false && selectedObject != null && selectedObject.isVoice() && selectedObject.messageOwner != null && getUserConfig().isPremium() && !TextUtils.isEmpty(selectedObject.messageOwner.voiceTranscription) && selectedObject.messageOwner != null && !selectedObject.messageOwner.voiceTranscriptionRated && selectedObject.messageOwner.voiceTranscriptionId != 0 && selectedObject.messageOwner.voiceTranscriptionOpen;
 
-                if (!showRateTranscription && (message.probablyRingtone() || message.isVoice() && !message.isVoiceOnce()) /* && currentEncryptedChat == null*/) {
+                if (!showRateTranscription && message.probablyRingtone() /* && currentEncryptedChat == null*/) {
                     ActionBarMenuSubItem saveForNotificationsCell = new ActionBarMenuSubItem(getParentActivity(), !showPrivateMessageSeen && !showPrivateMessageEdit && !showPrivateMessageFwdOriginal, false, themeDelegate);
                     saveForNotificationsCell.setMinimumWidth(AndroidUtilities.dp(200));
                     saveForNotificationsCell.setTextAndIcon(getString(R.string.SaveForNotifications), R.drawable.msg_tone_add);
-                    saveForNotificationsCell.setVisibility(message.probablyRingtone() ? View.VISIBLE : View.GONE);
                     popupLayout.addView(saveForNotificationsCell);
                     saveForNotificationsCell.setOnLongClickListener(v1 -> openMessageMenuSettings()); // NagramX: built outside the options loop
                     saveForNotificationsCell.setOnClickListener(v1 -> {
@@ -36207,18 +36215,6 @@ public class ChatActivity extends BaseFragment implements
                                 });
                             }
                         }
-                        closeMenu(true);
-                    });
-
-                    ActionBarMenuSubItem saveToDownloadsCell = new ActionBarMenuSubItem(getParentActivity(), false, false, themeDelegate);
-                    saveToDownloadsCell.setMinimumWidth(AndroidUtilities.dp(200));
-                    saveToDownloadsCell.setTextAndIcon(getString(R.string.SaveToDownloads), R.drawable.msg_download);
-                    popupLayout.addView(saveToDownloadsCell);
-                    saveToDownloadsCell.setOnLongClickListener(v1 -> openMessageMenuSettings()); // NagramX: built outside the options loop
-                    saveToDownloadsCell.setOnClickListener(v1 -> {
-                        selectedObject = message;
-                        selectedObjectGroup = null;
-                        processSelectedOption(OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC);
                         closeMenu(true);
                     });
                     addGap = true;
