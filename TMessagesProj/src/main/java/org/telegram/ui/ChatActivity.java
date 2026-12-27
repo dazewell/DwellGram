@@ -53730,7 +53730,7 @@ public class ChatActivity extends BaseFragment implements
                             icons.add(R.drawable.magic_stick_solar);
                         }
                     }
-                    // NagramX: one Share per message, the file where there is one and the text otherwise. Text follows Copy's rule, so protected chats don't offer it
+                    // NagramX: one Share per message, the file where there is one and the text otherwise. Text follows Copy's rule: offered in protected chats like Copy and the file are here, not on paid media
                     if (allowCopy && msg != null && !TextUtils.isEmpty(msg.messageOwner.message) && !options.contains(OPTION_SHARE)) {
                         items.add(LocaleController.getString(R.string.ShareMessages));
                         options.add(nkbtn_sharemessage);
