@@ -477,7 +477,8 @@ public final class ComposerInlineRest {
         applyReserve(true);
         moveColumn();
         if (remaining <= 0) {
-            // Not finished yet: this frame's island height still has to go out. settleIfDone() lets go once it has.
+            // Not finished yet: this frame's island height still has to go out, and the history pin reads morphing()
+            // while it does. settleIfDone() lets go once it has.
             pendingFinish = true;
         }
     }
