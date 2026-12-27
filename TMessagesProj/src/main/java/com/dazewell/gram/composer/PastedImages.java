@@ -249,7 +249,8 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
         }
         final Pair<ContentInfoCompat, ContentInfoCompat> split = payload.partition(item -> item.getUri() != null);
         if (split.first != null) {
-            if (accepts(fragment, mime)) {
+            final boolean keyboard = payload.getSource() == ContentInfoCompat.SOURCE_INPUT_METHOD;
+            if (keyboard ? acceptsFromKeyboard(fragment, mime) : accepts(fragment, mime)) {
                 for (int i = 0; i < split.first.getClip().getItemCount(); i++) {
                     paste(fragment, chat, split.first.getClip().getItemAt(i).getUri(), mime, payload);
                 }
@@ -404,8 +405,16 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
         if (enterView == null || done) {
             return;
         }
+        final PhotoViewer viewer = PhotoViewer.getInstance();
+        final CharSequence slowMode = scheduleDate == 0 && !enterView.isInScheduleMode() ? enterView.getSlowModeTimer() : null;
+        viewer.closePhotoAfterSelect = slowMode == null;
+        if (slowMode != null) { // the images stay on the screen until it runs out
+            viewer.doneButtonPressed = false;
+            error(fragment, LocaleController.formatString(R.string.SlowModeHint, slowMode));
+            return;
+        }
         if (isPhotoChecked(index)) { // applying checks a photo that was left out
-            PhotoViewer.getInstance().applyCaptionForRescue(); // typing reaches the entry with a delay
+            viewer.applyCaptionForRescue(); // typing reaches the entry with a delay
         }
         done = true;
         final ArrayList<Object> photos = new ArrayList<>(order);
@@ -458,17 +467,16 @@ public final class PastedImages extends PhotoViewer.EmptyPhotoViewerProvider {
             return true;
         }
         done = true;
-        final ArrayList<PastedImagesStore.Image> dropped = PastedImagesStore.take(account, chat);
-        dropped.removeIf(image -> !image.ready); // the end of its copy deletes the file
+        final ArrayList<PastedImagesStore.Image> dropped = PastedImagesStore.discard(account, chat);
         if (dropped.size() < 2) {
-            PastedImagesStore.delete(dropped);
+            PastedImagesStore.deleteDiscarded(account, chat, dropped);
             return true;
         }
         keepCaption(dropped.get(0));
         BulletinFactory.of(fragment).createUndoBulletin(LocaleController.formatString(R.string.PastedImagesDiscarded, dropped.size()), () -> {
-            PastedImagesStore.putBack(account, chat, dropped);
+            PastedImagesStore.undoDiscard(account, chat, dropped);
             show(fragment, chat);
-        }, () -> PastedImagesStore.delete(dropped)).show();
+        }, () -> PastedImagesStore.deleteDiscarded(account, chat, dropped)).show();
         return true;
     }
 

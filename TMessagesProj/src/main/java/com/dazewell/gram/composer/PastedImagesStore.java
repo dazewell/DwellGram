@@ -35,6 +35,8 @@ public final class PastedImagesStore {
     static final long KEEP_MS = 60 * 60 * 1000L;
 
     private static final String PREFIX = "pastedimages_";
+    /** Ends the key of a chat's discarded images. {@link #dropOld} deletes what a kill left there. */
+    private static final String DISCARDED = "_discarded";
 
     public static final class Image {
         public final MediaController.PhotoEntry entry;
@@ -122,6 +124,28 @@ public final class PastedImagesStore {
     public static void putBack(int account, String chat, List<Image> images) {
         get(account, chat).addAll(0, images);
         save(account, chat);
+    }
+
+    /** Takes the images off the chat but keeps them on record while Undo is offered, or a kill would leave their files behind. */
+    public static ArrayList<Image> discard(int account, String chat) {
+        final ArrayList<Image> discarded = new ArrayList<>(get(account, chat));
+        discarded.removeIf(image -> !image.ready); // the end of its copy deletes the file
+        putBack(account, chat + DISCARDED, discarded); // first, so a kill in between loses nothing
+        take(account, chat);
+        return discarded;
+    }
+
+    public static void undoDiscard(int account, String chat, ArrayList<Image> images) {
+        images.retainAll(get(account, chat + DISCARDED)); // a logout may have deleted them
+        get(account, chat + DISCARDED).removeAll(images);
+        putBack(account, chat, images);
+        save(account, chat + DISCARDED);
+    }
+
+    public static void deleteDiscarded(int account, String chat, List<Image> images) {
+        for (Image image : images) {
+            remove(account, chat + DISCARDED, image);
+        }
     }
 
     /** Drops what the user left behind in any chat, and images whose file is gone, which clearing the cache does. */

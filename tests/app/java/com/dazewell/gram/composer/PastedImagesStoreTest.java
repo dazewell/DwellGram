@@ -139,6 +139,44 @@ public class PastedImagesStoreTest extends AppTest {
     }
 
     @Test
+    public void undoBringsDiscardedImagesBack() throws Exception {
+        String first = file("1.jpg"), second = file("2.jpg");
+        paste(1, CHAT, first);
+        ArrayList<PastedImagesStore.Image> discarded = PastedImagesStore.discard(1, CHAT);
+        assertEquals(List.of(), shown(1, CHAT));
+        paste(1, CHAT, second);
+        PastedImagesStore.undoDiscard(1, CHAT, discarded);
+        PastedImagesStore.deleteDiscarded(1, CHAT, discarded);
+        killApp();
+        assertEquals(List.of(first, second), shown(1, CHAT));
+        assertTrue(new File(first).exists());
+    }
+
+    @Test
+    public void discardedImagesAreDeletedAlsoAfterAKill() throws Exception {
+        String now = file("1.jpg"), later = file("2.jpg");
+        paste(1, CHAT, now);
+        PastedImagesStore.deleteDiscarded(1, CHAT, PastedImagesStore.discard(1, CHAT));
+        assertFalse(new File(now).exists());
+        paste(1, CHAT, later);
+        PastedImagesStore.discard(1, CHAT);
+        killApp();
+        assertEquals(List.of(), shown(1, CHAT));
+        assertTrue(new File(later).setLastModified(System.currentTimeMillis() - 2 * PastedImagesStore.KEEP_MS));
+        PastedImagesStore.dropOld(1);
+        assertFalse(new File(later).exists());
+    }
+
+    @Test
+    public void undoAfterALogoutBringsNothingBack() throws Exception {
+        paste(1, CHAT, file("1.jpg"));
+        ArrayList<PastedImagesStore.Image> discarded = PastedImagesStore.discard(1, CHAT);
+        PastedImagesStore.clearAccountState(1);
+        PastedImagesStore.undoDiscard(1, CHAT, discarded);
+        assertEquals(List.of(), shown(1, CHAT));
+    }
+
+    @Test
     public void onlyImagesLeftBehindForLongAreDropped() throws Exception {
         String old = file("1.jpg"), recent = file("2.jpg"), otherChat = PastedImagesStore.chatKey(701, 0, 0);
         paste(1, CHAT, old);
