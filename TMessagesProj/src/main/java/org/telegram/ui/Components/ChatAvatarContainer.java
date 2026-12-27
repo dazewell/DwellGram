@@ -91,6 +91,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public BackupImageView avatarImageView;
     private ActionBarMenuItem avatarOptionsMenuItem;
     private boolean avatarImageIsHidden;
+    public com.dazewell.gram.headercollapse.HeaderCollapse naxHeaderCollapse; // NagramX (#collapsing-header): puts the name and the status on one line; null outside a chat
     private SimpleTextView titleTextView;
     private AtomicReference<SimpleTextView> titleTextLargerCopyView = new AtomicReference<>();
     private SimpleTextView subtitleTextView;
@@ -192,7 +193,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     connected.setText(value);
                 }
             }
-            return super.setText(value);
+            final boolean changed = super.setText(value);
+            if (changed && naxHeaderCollapse != null) naxHeaderCollapse.onTextChanged(); // NagramX: the two texts share a line
+            return changed;
         }
 
         @Override
@@ -582,6 +585,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
 
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
+        // NagramX (#collapsing-header): moves the two lines and fades the rest, for the drawing only
+        final int naxCollapseSave = naxHeaderCollapse != null ? naxHeaderCollapse.beginChild(canvas, child) : -1;
+        if (naxCollapseSave == com.dazewell.gram.headercollapse.HeaderCollapse.SKIP) return false;
         final boolean unscaleAvatar = glassMode && isCentered() && (child == avatarImageView || child == timeItem || child == communityItem);
         if (unscaleAvatar) {
             final float scale = bounce.getScale(.02f);
@@ -624,6 +630,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (unscaleAvatar) {
             canvas.restore();
         }
+        if (naxCollapseSave >= 0) canvas.restoreToCount(naxCollapseSave);
         return b;
     }
 
@@ -632,6 +639,12 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public boolean dispatchTouchEvent(MotionEvent ev) {
         if (ignoreTouches) return false;
         return super.dispatchTouchEvent(ev);
+    }
+
+    // NagramX (#collapsing-header): the collapsed header is one line that opens the profile; the avatar and the pills it hides keep their place under it
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        return naxHeaderCollapse != null && naxHeaderCollapse.collapsed() || super.onInterceptTouchEvent(ev);
     }
 
     protected boolean isCentered() {
@@ -801,7 +814,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     public void openProfile(boolean byAvatar, boolean fromChatAnimation, boolean removeLast) {
-        if (!byAvatar && com.dazewell.gram.statustrack.StatusTrackMenu.openFromHeader(this, parentFragment)) return; // NagramX: #status-track, a tracked person's last seen opens their history
+        if (!byAvatar && (naxHeaderCollapse == null || !naxHeaderCollapse.collapsed()) && com.dazewell.gram.statustrack.StatusTrackMenu.openFromHeader(this, parentFragment)) return; // NagramX: #status-track, a tracked person's last seen opens their history
         if (byAvatar && (AndroidUtilities.isTablet() || AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y || !avatarImageView.getImageReceiver().hasNotThumb())) {
             byAvatar = false;
         }
@@ -969,6 +982,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             starFgItem.measure(MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
         }
         setMeasuredDimension(width, MeasureSpec.getSize(heightMeasureSpec));
+        if (naxHeaderCollapse != null) naxHeaderCollapse.onContainerMeasured(); // NagramX: re-measures both lines to share one while collapsed
         if (lastWidth != -1 && lastWidth != width && lastWidth > width) {
             fadeOutToLessWidth(lastWidth);
         }

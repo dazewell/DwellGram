@@ -10691,6 +10691,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         updateExpandInputButton();
         // NagramX: the pinned bar hides while expanded, giving its rows to the field, so re-evaluate it on every toggle
         if (parentFragment != null) {
+            if (parentFragment.nkHeaderCollapse != null) parentFragment.nkHeaderCollapse.setExpanded(expanded); // NagramX (#collapsing-header): first, since it decides whether the pinned bar has to hide by itself
             parentFragment.updatePinnedMessageView(true);
         }
         // keep the line being edited on screen once the new height is applied

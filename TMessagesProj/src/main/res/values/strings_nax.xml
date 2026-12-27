@@ -1293,4 +1293,6 @@
     <string name="PastedImagesDiscarded">%1$d pasted images discarded.</string>
     <string name="KeepChatStill">Keep chat still when keyboard opens</string>
     <string name="KeepChatStillNotice">Messages stay where they are when the keyboard or the emoji panel opens. The message you reply to stays in view.</string>
+    <string name="CollapseChatHeader">Collapse chat header</string>
+    <string name="CollapseChatHeaderInfo">While the message field is expanded, the chat header shrinks to one line. Its buttons and the pinned message move into the ⋮ menu, and a playing track leaves a pause button.</string>
 </resources>

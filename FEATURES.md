@@ -355,7 +355,7 @@ Select messages to *Pin all* (applies your pin choice to the whole selection) or
 
 <img height="260" alt="chat with several messages replied-to in sequence, each carrying a small index number" src="docs/images/features/bulk-actions.png" />
 
-### Fullscreen message input <!-- #fullscreen-input -->
+### Fullscreen message input <!-- #fullscreen-input --> <!-- #collapsing-header -->
 
 Tap the outward chevrons, or swipe up on the composer toolbar, to grow the input between the chat header and the keyboard, taking over the pinned message bar's space. Tap the inward chevrons or swipe down to return to normal height. The swipe is on by default; turn it off under N-Settings → Chat → Composer Toolbar, where you can also hide the chevrons to free their slot.
 

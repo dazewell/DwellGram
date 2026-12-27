@@ -100,6 +100,8 @@ public class ComposerLayoutActivity extends BaseFragment {
     private static final int TYPE_LISTS = 14;
     /** Its own slider type, for the reason TYPE_ROW_GAP gives. */
     private static final int TYPE_SEND_SIZE = 15;
+    /** The one-line chat header of the fullscreen input (#collapsing-header). */
+    private static final int TYPE_COLLAPSE_HEADER = 16;
     /** Sentinel "zones" for the slider groups, so one header/footer lookup serves all of them. */
     private static final int GROUP_SCALE = -1;
     private static final int GROUP_ROW_GAP = -2;
@@ -110,6 +112,7 @@ public class ComposerLayoutActivity extends BaseFragment {
     private static final int GROUP_CURSOR = -6;
     private static final int GROUP_SEND_PLACEMENT = -7;
     private static final int GROUP_EXTENSIONS = -8;
+    private static final int GROUP_COLLAPSE_HEADER = -9;
     private static final int GROUP_SEND_SIZE = -9;
     private static final int TAB_HEIGHT = 44;
     private boolean panelTab;
@@ -341,6 +344,7 @@ public class ComposerLayoutActivity extends BaseFragment {
         if (focusTitle == R.string.ComposerScale) return TYPE_SCALE;
         if (focusTitle == R.string.ComposerRowGap) return TYPE_ROW_GAP;
         if (focusTitle == R.string.ComposerSwipeExpand) return TYPE_SWIPE_EXPAND;
+        if (focusTitle == R.string.CollapseChatHeader) return TYPE_COLLAPSE_HEADER;
         if (focusTitle == R.string.ComposerLists) return TYPE_LISTS;
         if (focusTitle == R.string.ComposerCursorStep) return TYPE_CURSOR_STEP;
         if (focusTitle == R.string.ComposerCursorSensitivity) return TYPE_SENSITIVITY;
@@ -432,6 +436,8 @@ public class ComposerLayoutActivity extends BaseFragment {
             items.add(new Item(TYPE_INFO, GROUP_ROW_GAP, null));
             items.add(new Item(TYPE_SWIPE_EXPAND, GROUP_SWIPE_EXPAND, null));
             items.add(new Item(TYPE_INFO, GROUP_SWIPE_EXPAND, null));
+            items.add(new Item(TYPE_COLLAPSE_HEADER, GROUP_COLLAPSE_HEADER, null));
+            items.add(new Item(TYPE_INFO, GROUP_COLLAPSE_HEADER, null));
             items.add(new Item(TYPE_SLIDER_HEADER, GROUP_EXTENSIONS, null));
             items.add(new Item(TYPE_LISTS, GROUP_EXTENSIONS, null));
             items.add(new Item(TYPE_INFO, GROUP_EXTENSIONS, null));
@@ -590,6 +596,7 @@ public class ComposerLayoutActivity extends BaseFragment {
         NaConfig.INSTANCE.getComposerSendSize().setConfigInt(InterfaceStyleController.SEND_SIZE_DEFAULT);
         NaConfig.INSTANCE.getInputTextSize().setConfigInt(TEXT_SIZE_DEFAULT);
         NaConfig.INSTANCE.getComposerSwipeExpand().setConfigBool(true);
+        NaConfig.INSTANCE.getCollapseChatHeader().setConfigBool(false);
         NaConfig.INSTANCE.getComposerCursorSensitivity().setConfigInt(100);
         NaConfig.INSTANCE.getComposerCursorStep().setConfigInt(0);
         lastSaved = ComposerLayout.snapshot();
@@ -618,7 +625,7 @@ public class ComposerLayoutActivity extends BaseFragment {
             // has no click behaviour, so it can stay disabled as before.
             final int type = baseType(holder.getItemViewType());
             return type == TYPE_BUTTON || type == TYPE_STYLE || type == TYPE_SEND_PLACEMENT || type == TYPE_SWIPE_EXPAND
-                    || type == TYPE_CURSOR_STEP || type == TYPE_LISTS;
+                    || type == TYPE_CURSOR_STEP || type == TYPE_LISTS || type == TYPE_COLLAPSE_HEADER;
         }
 
         @Override
@@ -682,11 +689,18 @@ public class ComposerLayoutActivity extends BaseFragment {
                     view = styleCell;
                     break;
                 case TYPE_SWIPE_EXPAND:
+                case TYPE_COLLAPSE_HEADER:
                 case TYPE_LISTS:
                     org.telegram.ui.Cells.TextCheckCell checkCell = new org.telegram.ui.Cells.TextCheckCell(context);
                     checkCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-                    var config = baseType(viewType) == TYPE_LISTS ? NaConfig.INSTANCE.getComposerLists() : NaConfig.INSTANCE.getComposerSwipeExpand();
-                    checkCell.setOnClickListener(v -> checkCell.setChecked(config.toggleConfigBool()));
+                    int checkType = baseType(viewType);
+                    var config = checkType == TYPE_LISTS ? NaConfig.INSTANCE.getComposerLists()
+                            : checkType == TYPE_COLLAPSE_HEADER ? NaConfig.INSTANCE.getCollapseChatHeader() : NaConfig.INSTANCE.getComposerSwipeExpand();
+                    checkCell.setOnClickListener(v -> {
+                        checkCell.setChecked(config.toggleConfigBool());
+                        // a chat reads this one as its header is made
+                        if (checkType == TYPE_COLLAPSE_HEADER) rebuildPending = true;
+                    });
                     view = checkCell;
                     break;
                 default:
@@ -819,6 +833,10 @@ public class ComposerLayoutActivity extends BaseFragment {
                     ((org.telegram.ui.Cells.TextCheckCell) holder.itemView).setTextAndCheck(
                             LocaleController.getString(R.string.ComposerSwipeExpand), NaConfig.INSTANCE.getComposerSwipeExpand().Bool(), false);
                     break;
+                case TYPE_COLLAPSE_HEADER:
+                    ((org.telegram.ui.Cells.TextCheckCell) holder.itemView).setTextAndCheck(
+                            LocaleController.getString(R.string.CollapseChatHeader), NaConfig.INSTANCE.getCollapseChatHeader().Bool(), false);
+                    break;
                 case TYPE_LISTS:
                     ((org.telegram.ui.Cells.TextCheckCell) holder.itemView).setTextAndCheck(
                             LocaleController.getString(R.string.ComposerLists), NaConfig.INSTANCE.getComposerLists().Bool(), false);
@@ -864,6 +882,8 @@ public class ComposerLayoutActivity extends BaseFragment {
                 return LocaleController.getString(R.string.ComposerSendSizeInfo);
             case GROUP_SWIPE_EXPAND:
                 return LocaleController.getString(R.string.ComposerSwipeExpandInfo);
+            case GROUP_COLLAPSE_HEADER:
+                return LocaleController.getString(R.string.CollapseChatHeaderInfo);
             case GROUP_EXTENSIONS:
                 return LocaleController.getString(R.string.ComposerListsInfo);
             case ComposerButtons.ZONE_START:

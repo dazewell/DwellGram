@@ -216,6 +216,26 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private boolean naxFlatGlassHeader;
     // NagramX: per-chat photo behind the MD3 flat header; set only by ChatActivity, null everywhere else.
     public com.dazewell.gram.headerbg.HeaderBgDrawer naxHeaderBg;
+    // NagramX (#collapsing-header): the thinner chat header of the fullscreen input; set only by ChatActivity.
+    public com.dazewell.gram.headercollapse.HeaderCollapse naxHeaderCollapse;
+
+    // NagramX (#collapsing-header): a radius over half the pill's height breaks the lens, so it follows the height.
+    // Leaves the forum cache unknown, which makes updateGlassForumRadius write its own again.
+    public void naxSetPillRadius(float radius) {
+        if (glassDrawable == null || naxFlatGlassHeader) return;
+        glassDrawable.setRadius(radius);
+        if (glassDrawableBack != null) glassDrawableBack.setRadius(radius);
+        if (glassDrawableMenu != null) glassDrawableMenu.setRadius(radius);
+        glassForumRadiusLeft = -1;
+        glassForumRadiusCentered = true;
+    }
+
+    // NagramX (#collapsing-header): the bar keeps its full height, and the field now starts above its bottom edge.
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (naxHeaderCollapse != null && naxHeaderCollapse.isBelowBar(ev)) return false;
+        return super.dispatchTouchEvent(ev);
+    }
 
     // NagramX: what updateGlassForumRadius last wrote. -1 means unknown; false is known, because
     // setupGlass leaves the drawable in exactly the non-centered state.
@@ -421,7 +441,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final float half = s / 2f;
         final View itemMenu = (View) item.getParent();
         final float cx = (itemMenu != null ? itemMenu.getX() : 0) + item.getX() + item.getWidth() / 2f;
-        final float cy = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2f + half;
+        final float cy = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2f + half - (naxHeaderCollapse != null ? naxHeaderCollapse.contentShift() : 0);
         out.set(cx - half, cy - half, cx + half, cy + half);
         return false;
     }
@@ -1817,6 +1837,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             int menuLeft = menu.searchFieldVisible() ? dp(menuOccupyBack ? 0 : AndroidUtilities.isTablet() ? 74 : 66) : (getMeasuredWidth()) - menu.getMeasuredWidth();
             menu.layout(menuLeft, additionalTop, menuLeft + menu.getMeasuredWidth(), additionalTop + menu.getMeasuredHeight());
         }
+        if (naxHeaderCollapse != null) naxHeaderCollapse.onBarLayout(); // NagramX: measuring reset the buttons' translation
 
         for (int i = 0; i < 2; i++) {
             if (titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
@@ -2596,6 +2617,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int width = /*isSearchFieldVisible ? searchMenuWidth :*/ (actionModeVisible ? actionMenuWidth : defaultMenuWidth);
 
         animatorHasMenuItems.setValue(width > 0, isAnimationsAllowed);
+        if (naxHeaderCollapse != null && naxHeaderCollapse.active()) return; // NagramX: getItemsWidth() counts the buttons it has slid under the menu button; it calls this again when done
         if (animatorMenuItemsWidth.getToFactor() != width) {
             if (isAnimationsAllowed) {
                 animatorMenuItemsWidth.animateTo(width);
@@ -2663,20 +2685,23 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         // Hug the bubble to its content only when the title is centered. Otherwise it stays
         // the full-width (back<->menu) bubble. Settings screens have no chatAvatarContainer.
         final boolean centeredTitle = chatAvatarContainer != null && chatAvatarContainer.isCenteredTitle();
-        final int menuWidthA = hasForcedMenuWidth ? forcedMenuWidth : (int) animatorMenuItemsWidth.getFactor();
+        final boolean naxCollapsing = naxHeaderCollapse != null && naxHeaderCollapse.active(); // NagramX (#collapsing-header): thinner bar and pills while the input is fullscreen
+        final int menuWidthA = hasForcedMenuWidth ? forcedMenuWidth : naxCollapsing ? naxHeaderCollapse.menuWidth() : (int) animatorMenuItemsWidth.getFactor();
         final int menuWidth = hasForcedMenuMinWidth ? Math.max((int) (forcedMenuMinWidth * (1f - searchFactor)), menuWidthA) : menuWidthA;
 
         final boolean hasBackButton = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
 
-        final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
-        final int b = t + s + p * 2;
+        final int naxPillInset = naxCollapsing ? naxHeaderCollapse.pillInset() : 0;
+        final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p + naxPillInset - (naxCollapsing ? naxHeaderCollapse.contentShift() : 0);
+        final int b = t + s + p * 2 - naxPillInset * 2;
         final boolean naxFlatHeader = glassDrawable != null && naxFlatGlassHeader;
 
         if (naxFlatHeader) {
-            glassDrawable.setBounds(0, 0, getWidth(), getHeight());
+            final int naxFlatHeight = getHeight() - (naxCollapsing ? Math.round(naxHeaderCollapse.shrunk()) : 0);
+            glassDrawable.setBounds(0, 0, getWidth(), naxFlatHeight);
             glassDrawable.draw(canvas);
             // NagramX: after the flat surface, before the children, so the title and icons stay on top.
-            if (naxHeaderBg != null) naxHeaderBg.draw(canvas, getWidth(), getHeight());
+            if (naxHeaderBg != null) naxHeaderBg.draw(canvas, getWidth(), naxFlatHeight);
         } else if (centerTitleAndGlass && glassDrawable != null && !glassOnlyBack && drawGlassTitle && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
             // NagramX: upstream's pill around a centered title, which a screen with a centered header asks for.
             int titleWidth = (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(48);
@@ -2688,7 +2713,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         } else if (glassDrawable != null && !glassOnlyBack && drawGlassTitle) {
             // NagramX: the pill's corners depend on the centering, which can change under a live
             // chat, so they are recomputed here alongside its bounds.
-            updateGlassForumRadius(centeredTitle);
+            if (!naxCollapsing) updateGlassForumRadius(centeredTitle);
             final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
             final int leftDefault = hasBackButton ? s + p : 0;
             final int avatarBubbleWidth = (int) (animatorAvatarContainerHasAvatar.getFloatValue() * (s + p));
@@ -2740,7 +2765,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
                 // Expand to the full back<->menu span as search or selection (action) mode opens,
                 // so the bubble backs the search field / action bar instead of staying a small pill.
-                final float expand = Math.max(searchFactor, getActionModeFactor());
+                final float expand = Math.max(naxCollapsing ? naxHeaderCollapse.progress() : 0, Math.max(searchFactor, getActionModeFactor()));
                 left = lerp(hugLeft, leftDefault, expand);
                 right = lerp(hugRight, rightDefault, expand);
             } else {
@@ -2758,7 +2783,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (!naxFlatHeader && glassDrawableMenu != null && (menuWidth > 0 || animatorAvatarContainerHasAvatar.getFloatValue() > 0) && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
             glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
-            glassDrawableMenu.setAlpha(hasForcedMenuWidth || hasForcedMenuMinWidth || menuWidth == 0 ? (int) (255 * animatorAvatarContainerHasAvatar.getFloatValue()) : (int) (255 * animatorHasMenuItems.getFloatValue()));
+            glassDrawableMenu.setAlpha(naxCollapsing ? 255 : hasForcedMenuWidth || hasForcedMenuMinWidth || menuWidth == 0 ? (int) (255 * animatorAvatarContainerHasAvatar.getFloatValue()) : (int) (255 * animatorHasMenuItems.getFloatValue()));
             glassDrawableMenu.draw(canvas);
         }
 
