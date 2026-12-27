@@ -359,6 +359,8 @@ Tap the outward chevrons, or swipe up on the composer toolbar, to grow the input
 
 ### Messages stay put when the keyboard opens <!-- #keyboard-hold -->
 
+Opening or closing the keyboard or the emoji panel leaves the chat where it is instead of scrolling it. If the keyboard would cover the message you're replying to or editing, the chat moves up just enough to keep it in view. At the very bottom of a chat, when you're not replying, it still moves up with the message field. Always on.
+
 ### Don't lose typed text on an accidental back <!-- #discard-guard --> <!-- #attach-caption-guard -->
 
 A swipe-back gesture while composing a scheduled or edited message will hold and prompt for confirmation so you don't accidentally discard it. Unsaved text in these states also survives an app-lock or if you minimize and return to the app. Captions typed for photos, videos or files come back in the message box after an app-lock (every photo's, with *Caption each photo separately* on); the attachment must be picked again.
