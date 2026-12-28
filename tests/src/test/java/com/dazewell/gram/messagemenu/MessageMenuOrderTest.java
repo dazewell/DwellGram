@@ -15,10 +15,6 @@ public class MessageMenuOrderTest {
 
     /** Applies the order and checks that titles and icons moved together with their options. */
     private static List<Integer> menu(String stored, Integer... options) {
-        return menuHiding("", stored, options);
-    }
-
-    private static List<Integer> menuHiding(String hidden, String stored, Integer... options) {
         final List<Integer> ids = new ArrayList<>(Arrays.asList(options));
         final List<Integer> icons = new ArrayList<>();
         final List<CharSequence> items = new ArrayList<>();
@@ -26,7 +22,7 @@ public class MessageMenuOrderTest {
             icons.add(id + 5000);
             items.add("title " + id);
         }
-        MessageMenuOrder.apply(stored, hidden, icons, items, ids);
+        MessageMenuOrder.apply(stored, icons, items, ids);
         for (int i = 0; i < ids.size(); i++) {
             assertEquals(ids.get(i) + 5000, (int) icons.get(i));
             assertEquals("title " + ids.get(i), items.get(i));
@@ -44,18 +40,6 @@ public class MessageMenuOrderTest {
     public void storedOrderSortsTheMenu() {
         assertEquals(Arrays.asList(DELETE, FORWARD, REPLY, COPY),
                 menu("delete,forward,reply,copy", REPLY, COPY, FORWARD, DELETE));
-    }
-
-    @Test
-    public void hiddenItemsAreTakenOutWithOrWithoutAnOrder() {
-        assertEquals(Arrays.asList(COPY, DELETE), menuHiding("reply,pin", "", REPLY, COPY, UNPIN, DELETE));
-        assertEquals(Arrays.asList(DELETE, COPY), menuHiding("reply,gone", "delete,copy", REPLY, COPY, DELETE));
-        assertEquals(Arrays.asList(STOP_POLL), menuHiding("reply", "", REPLY, STOP_POLL));
-    }
-
-    @Test
-    public void failedMessageKeepsDelete() {
-        assertEquals(Arrays.asList(RETRY, DELETE), menuHiding("copy,delete", "", RETRY, COPY, DELETE));
     }
 
     @Test
