@@ -116,6 +116,7 @@ public class GroupedIconsView extends FrameLayout {
         boolean failed = messageObject != null && messageObject.isSendError();
         for (OptionConfig config : options) {
             if (com.dazewell.gram.messagemenu.MessageMenuOrder.isHidden(hidden, config.shortPressOptionId, failed)) continue;
+            if (config.shortPressOptionId == OPTION_FORWARD && !NaConfig.INSTANCE.getShowForward().Bool()) continue;
             addOption(config);
         }
     }
