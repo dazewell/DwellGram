@@ -111,7 +111,11 @@ public class GroupedIconsView extends FrameLayout {
             options.add(new OptionConfig(R.drawable.msg_forward_noquote, OPTION_FORWARD, OPTION_FORWARD_NOQUOTE, allowForward, allowForward));
         }
 
+        // NagramX: items hidden in Message Menu settings leave no icon here either
+        String hidden = NaConfig.INSTANCE.getMessageMenuHidden().String();
+        boolean failed = messageObject != null && messageObject.isSendError();
         for (OptionConfig config : options) {
+            if (com.dazewell.gram.messagemenu.MessageMenuOrder.isHidden(hidden, config.shortPressOptionId, failed)) continue;
             addOption(config);
         }
     }

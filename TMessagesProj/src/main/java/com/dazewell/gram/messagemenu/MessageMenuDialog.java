@@ -29,11 +29,11 @@ import xyz.nextalone.nagram.NaConfig;
 
 /**
  * Message Menu settings: tap an item to show or hide it, hold and drag it to move it, like the Text
- * style list. Items without a switch are always in the menu and can only be moved. Both save at once.
+ * style list. Both save at once.
  */
 public final class MessageMenuDialog {
 
-    /** @param toggle null for an item that can't be hidden */
+    /** @param toggle null for an item without a setting of its own, hidden through NaConfig.messageMenuHidden */
     private record Row(String title, int icon, ConfigItem toggle) {
     }
 
@@ -71,6 +71,7 @@ public final class MessageMenuDialog {
         rows.put(MessageMenuOrder.TRANSLATE, new Row(getString(R.string.Translate), R.drawable.msg_translate, NekoConfig.showTranslate));
         rows.put(MessageMenuOrder.TRANSLATE_LLM, named(config.getShowTranslateMessageLLM(), R.drawable.magic_stick_solar));
         rows.put(MessageMenuOrder.HIDE, new Row(getString(R.string.Hide), R.drawable.msg_disable, NekoConfig.showMessageHide));
+        rows.put(MessageMenuOrder.STATISTICS, new Row(getString(R.string.ViewStatistics), R.drawable.msg_stats, config.getShowViewStatistics()));
         rows.put(MessageMenuOrder.PIN, new Row(getString(R.string.PinMessage), R.drawable.msg_pin, null));
         rows.put(MessageMenuOrder.EDIT, new Row(getString(R.string.Edit), R.drawable.msg_edit, null));
         rows.put(MessageMenuOrder.REPORT, new Row(getString(R.string.ReportChat), R.drawable.msg_report, NekoConfig.showReport));
@@ -88,6 +89,20 @@ public final class MessageMenuDialog {
         return new Row(getString(toggle.getKey()), icon, toggle);
     }
 
+    private static boolean isShown(String key, Row row) {
+        return row.toggle != null ? row.toggle.Bool() : !MessageMenuOrder.keys(NaConfig.INSTANCE.getMessageMenuHidden().String()).contains(key);
+    }
+
+    private static void toggle(String key, Row row) {
+        if (row.toggle != null) {
+            row.toggle.toggleConfigBool();
+            return;
+        }
+        List<String> hidden = MessageMenuOrder.keys(NaConfig.INSTANCE.getMessageMenuHidden().String());
+        if (!hidden.remove(key)) hidden.add(key);
+        NaConfig.INSTANCE.getMessageMenuHidden().setConfigString(String.join(",", hidden));
+    }
+
     public static AlertDialog create(BaseFragment fragment) {
         Context context = fragment.getContext();
         Map<String, Row> byKey = rows();
@@ -98,20 +113,10 @@ public final class MessageMenuDialog {
         RecyclerView listView = new RecyclerView(context);
         listView.setLayoutManager(new LinearLayoutManager(context));
         listView.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-            private Row row(int position) {
-                return position == 0 ? reactions : byKey.get(order.get(position - 1));
-            }
-
-            // 1 has a switch, 0 has none: a hidden one would still be read out by TalkBack.
-            @Override
-            public int getItemViewType(int position) {
-                return row(position).toggle != null ? 1 : 0;
-            }
-
             @NonNull
             @Override
             public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-                TextCell cell = new TextCell(context, 23, false, viewType == 1, fragment.getResourceProvider());
+                TextCell cell = new TextCell(context, 23, false, true, fragment.getResourceProvider());
                 cell.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 cell.setBackground(Theme.getSelectorDrawable(false));
                 return new RecyclerView.ViewHolder(cell) {
@@ -120,15 +125,15 @@ public final class MessageMenuDialog {
 
             @Override
             public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-                Row row = row(position);
+                String key = position == 0 ? null : order.get(position - 1);
+                Row row = position == 0 ? reactions : byKey.get(key);
                 TextCell cell = (TextCell) holder.itemView;
-                cell.setTextAndCheckAndIcon(row.title, row.toggle != null && row.toggle.Bool(), row.icon, false);
-                if (row.toggle != null) {
-                    cell.setOnClickListener(v -> {
-                        cell.setChecked(row.toggle.toggleConfigBool());
-                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
-                    });
-                }
+                cell.setTextAndCheckAndIcon(row.title, isShown(key, row), row.icon, false);
+                cell.setOnClickListener(v -> {
+                    toggle(key, row);
+                    cell.setChecked(isShown(key, row));
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+                });
             }
 
             @Override

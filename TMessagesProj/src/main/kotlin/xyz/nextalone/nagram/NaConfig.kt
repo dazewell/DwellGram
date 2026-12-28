@@ -1353,6 +1353,19 @@ object NaConfig {
             ConfigItem.configTypeString,
             ""
         )
+    // Hidden items that have no switch of their own, such as Reply. See MessageMenuOrder.
+    val messageMenuHidden =
+        addConfig(
+            "MessageMenuHidden",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val showViewStatistics =
+        addConfig(
+            "ShowViewStatistics",
+            ConfigItem.configTypeBool,
+            true
+        )
     val mediaViewerMenuItemForward =
         addConfig(
             "MediaViewerMenuItemForward",
