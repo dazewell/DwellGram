@@ -36748,6 +36748,7 @@ public class ChatActivity extends BaseFragment implements
                         }
                     }
                 }
+                com.dazewell.gram.messagemenu.MessageMenuMore.move(this, popupLayout, scrimPopupWindowItems, options, !hasGroupedIcons); // NagramX: rows past the first few go under More; here, so More follows them and their listeners are set
                 if (selectedObject != null && selectedObject.messageOwner != null && selectedObject.messageOwner.video_processing_pending) {
                     popupLayout.addView(new ActionBarPopupWindow.GapView(contentView.getContext(), themeDelegate), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
                     FrameLayout layout = new FrameLayout(getParentActivity());

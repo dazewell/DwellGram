@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -188,7 +189,7 @@ public final class MessageMenuDialog {
 
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
         builder.setTitle(getString(R.string.MessageMenu));
-        builder.setMessage(getString(R.string.MessageMenuOrderHint));
+        builder.setMessage(LocaleController.formatString(R.string.MessageMenuOrderHint, MessageMenuMore.ROWS));
         // A fixed height, so the list scrolls itself and a drag to its edge can carry on; the dialog's own
         // scroll view would lay every row out and never scroll under a drag.
         builder.setView(listView, (int) (AndroidUtilities.displaySize.y * 0.6f / AndroidUtilities.density));

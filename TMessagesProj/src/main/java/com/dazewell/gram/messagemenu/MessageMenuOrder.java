@@ -173,6 +173,23 @@ public final class MessageMenuOrder {
         }
     }
 
+    /**
+     * Indexes of the options that don't fit when a menu shows only so many. The ones the editor doesn't list
+     * always fit, as nobody could move them up. A single one left over fits too: More would take its place.
+     */
+    static List<Integer> overflow(List<Integer> options, int max) {
+        List<Integer> over = new ArrayList<>();
+        int room = max;
+        for (int option : options) {
+            if (!KEY_OF.containsKey(option)) room--;
+        }
+        for (int i = 0; i < options.size(); i++) {
+            if (KEY_OF.containsKey(options.get(i)) && room-- <= 0) over.add(i);
+        }
+        if (over.size() == 1) over.clear();
+        return over;
+    }
+
     private static <T> void permute(List<T> list, List<Integer> slots, List<Integer> sorted) {
         List<T> before = new ArrayList<>(list);
         for (int i = 0; i < slots.size(); i++) {
