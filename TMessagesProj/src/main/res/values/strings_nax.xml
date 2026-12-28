@@ -1288,7 +1288,10 @@
     <string name="SelfDestructListDisarmCount_other">Disarm %1$d messages?</string>
     <string name="SelfDestructListDisarmedSome">Disarmed %1$d of %2$d. The rest had gone off or changed already.</string>
     <string name="SelfDestructListDisarmConfirm">They stay in their chats and won\'t self-destruct.</string>
-    <string name="MessageMenuOrderHint">Hold and drag an item to move it. A message shows the first %1$d it has and keeps the rest under More.</string>
+    <string name="MessageMenuOrderHint">Hold and drag an item to move it.</string>
+    <string name="MessageMenuOrderHintMore">Hold and drag an item to move it. A message shows the first %1$d it has and keeps the rest under More.</string>
+    <string name="MessageMenuMore">Shorten Message Menu</string>
+    <string name="MessageMenuMoreNotice">A message menu shows its first %1$d items and keeps the rest under More.</string>
     <string name="MessageMenuOrderReset">Reset order</string>
     <string name="PastedImagesLimit">Images in one message: %1$d at most.</string>
     <string name="PastedImagesDiscarded">%1$d pasted images discarded.</string>

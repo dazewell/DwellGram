@@ -189,7 +189,8 @@ public final class MessageMenuDialog {
 
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
         builder.setTitle(getString(R.string.MessageMenu));
-        builder.setMessage(LocaleController.formatString(R.string.MessageMenuOrderHint, MessageMenuMore.ROWS));
+        builder.setMessage(NaConfig.INSTANCE.getMessageMenuMore().Bool()
+                ? LocaleController.formatString(R.string.MessageMenuOrderHintMore, MessageMenuMore.ROWS) : getString(R.string.MessageMenuOrderHint));
         // A fixed height, so the list scrolls itself and a drag to its edge can carry on; the dialog's own
         // scroll view would lay every row out and never scroll under a drag.
         builder.setView(listView, (int) (AndroidUtilities.displaySize.y * 0.6f / AndroidUtilities.density));

@@ -15,6 +15,8 @@ import org.telegram.ui.ChatActivity;
 import java.util.ArrayList;
 import java.util.List;
 
+import xyz.nextalone.nagram.NaConfig;
+
 /** Keeps a long message menu short: the first rows stay, the rest move to a page behind a More row. */
 public final class MessageMenuMore {
 
@@ -33,7 +35,7 @@ public final class MessageMenuMore {
      */
     public static void move(ChatActivity chat, ActionBarPopupWindow.ActionBarPopupWindowLayout popup,
                             ActionBarMenuSubItem[] cells, List<Integer> options, boolean last) {
-        if (popup.getSwipeBack() == null) return; // ChatActivity gives every menu longer than ROWS one
+        if (!NaConfig.INSTANCE.getMessageMenuMore().Bool() || popup.getSwipeBack() == null) return; // ChatActivity gives every menu longer than ROWS one
         List<ActionBarMenuSubItem> rows = new ArrayList<>();
         List<Integer> rowOptions = new ArrayList<>();
         for (int i = 0; i < cells.length; i++) {

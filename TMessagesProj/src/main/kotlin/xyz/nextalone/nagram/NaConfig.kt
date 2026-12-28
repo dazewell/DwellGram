@@ -1618,6 +1618,13 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    // Rows past the first few open from a More row. See MessageMenuMore.
+    val messageMenuMore =
+        addConfig(
+            "MessageMenuMore",
+            ConfigItem.configTypeBool,
+            true
+        )
     val autoUpdateChannel =
         addConfig(
             "AutoUpdateChannel",
