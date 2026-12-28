@@ -54,8 +54,8 @@ public class MessageMenuIconsTest {
     }
 
     @Test
-    public void upToFiveShareARowThenEvenRows() {
-        final int[] perRow = {0, 1, 2, 3, 4, 5, 3, 4, 4, 5, 5, 4, 4, 5};
+    public void upToFourShareARowThenEvenRows() {
+        final int[] perRow = {0, 1, 2, 3, 4, 3, 3, 4, 4, 3, 4, 4, 4, 4};
         for (int count = 0; count < perRow.length; count++) assertEquals(perRow[count], MessageMenuIcons.perRow(count));
     }
 }

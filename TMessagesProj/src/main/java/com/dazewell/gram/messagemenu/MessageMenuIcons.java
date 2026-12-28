@@ -12,7 +12,7 @@ import java.util.List;
  */
 public final class MessageMenuIcons {
 
-    private static final int ROW_MAX = 5;
+    private static final int ROW_MAX = 4;
     /** Edited down to no icons, which has to differ from never edited. */
     private static final String NONE = "-";
 
