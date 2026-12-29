@@ -112,7 +112,7 @@ N-Settings → Chats → Chat menu, or a long-press on ⋮ in a chat, places eac
 
 ### Message menu order and settings <!-- #message-menu-settings -->
 
-Long-press an item in a message's menu to open the Message Menu list in the chat. Tap an item to show or hide it, hold and drag to move it. Items under *Icons* become icons at the bottom; *Reset* restores the order and icons. Items with their own long-press action, such as *Copy* and *Forward*, keep it. The same list is under N-Settings → Chat → Message Menu.
+Long-press an item in a message's menu to open the Message Menu list, also under N-Settings → Chat → Message Menu. Tap an item to show or hide it, drag to move it; *Reset order* restores the order. Long menus keep items past the first 5 under *More*; *Shorten Message Menu* in Chat settings turns that off. Items with their own long-press action, such as *Copy*, keep it.
 
 ### Notification schedule per chat <!-- #notif-profile-schedules -->
 

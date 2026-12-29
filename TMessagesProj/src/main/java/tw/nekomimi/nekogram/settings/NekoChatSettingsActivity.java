@@ -436,6 +436,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
 
     // Interactions
     private final AbstractConfigCell headerInteractions = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.InteractionSettings)));
+    private final AbstractConfigCell groupedMessageMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGroupedMessageMenu(), getString(R.string.GroupedMessageMenuNotice)));
+    private final AbstractConfigCell messageMenuMoreRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageMenuMore(), org.telegram.messenger.LocaleController.formatString(R.string.MessageMenuMoreNotice, com.dazewell.gram.messagemenu.MessageMenuMore.ROWS)));
     private final AbstractConfigCell hideKeyboardOnChatScrollRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideKeyboardOnChatScroll));
     private final AbstractConfigCell keepChatStillRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepChatStill(), getString(R.string.KeepChatStillNotice)));
     private final AbstractConfigCell disableVibrationRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableVibration));

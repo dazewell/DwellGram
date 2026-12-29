@@ -107,11 +107,6 @@ public final class MessageMenuOrder {
         for (int option : options) KEY_OF.put(option, key);
     }
 
-    /** The key of a menu option, or null for one the editor doesn't list. */
-    static String keyOf(int option) {
-        return KEY_OF.get(option);
-    }
-
     /** The known keys of a stored list, once each. */
     static List<String> keys(String stored) {
         List<String> keys = new ArrayList<>();
@@ -157,16 +152,42 @@ public final class MessageMenuOrder {
         permute(options, slots, sorted);
     }
 
+    /** Whether an option is among the hidden items, for the grouped icons, which aren't in those lists. */
+    public static boolean isHidden(String hidden, int option, boolean failed) {
+        return isHidden(keys(hidden), option, failed);
+    }
+
+    // A message that failed to send can only be retried or deleted, so Delete stays there.
+    private static boolean isHidden(List<String> hidden, int option, boolean failed) {
+        String key = KEY_OF.get(option);
+        return hidden.contains(key) && !(failed && DELETE.equals(key));
+    }
+
     private static void hide(List<String> hidden, List<Integer> icons, List<CharSequence> items, List<Integer> options) {
-        // A message that failed to send can only be retried or deleted, so Delete stays there.
         boolean failed = options.contains(OPTION_RETRY);
         for (int i = options.size() - 1; i >= 0; i--) {
-            String key = KEY_OF.get(options.get(i));
-            if (!hidden.contains(key) || failed && DELETE.equals(key)) continue;
+            if (!isHidden(hidden, options.get(i), failed)) continue;
             icons.remove(i);
             items.remove(i);
             options.remove(i);
         }
+    }
+
+    /**
+     * Indexes of the options that don't fit when a menu shows only so many. The ones the editor doesn't list
+     * always fit, as nobody could move them up. A single one left over fits too: More would take its place.
+     */
+    static List<Integer> overflow(List<Integer> options, int max) {
+        List<Integer> over = new ArrayList<>();
+        int room = max;
+        for (int option : options) {
+            if (!KEY_OF.containsKey(option)) room--;
+        }
+        for (int i = 0; i < options.size(); i++) {
+            if (KEY_OF.containsKey(options.get(i)) && room-- <= 0) over.add(i);
+        }
+        if (over.size() == 1) over.clear();
+        return over;
     }
 
     private static <T> void permute(List<T> list, List<Integer> slots, List<Integer> sorted) {

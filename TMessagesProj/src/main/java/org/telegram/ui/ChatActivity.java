@@ -35713,7 +35713,7 @@ public class ChatActivity extends BaseFragment implements
             final boolean isReactionsAvailableFinal = !suggestEdit && isReactionsAvailable;
 
             int flags = 0;
-            if (isReactionsViewAvailable || showMessageSeen || showSponsorInfo || options.contains(OPTION_REPLY) || options.contains(OPTION_COPY) || options.contains(OPTION_COPY_PHOTO) || options.contains(OPTION_FORWARD) || options.contains(nkbtn_translate)) {
+            if (isReactionsViewAvailable || showMessageSeen || showSponsorInfo || options.contains(OPTION_REPLY) || options.contains(OPTION_COPY) || options.contains(OPTION_COPY_PHOTO) || options.contains(OPTION_FORWARD) || options.contains(nkbtn_translate) || options.size() > com.dazewell.gram.messagemenu.MessageMenuMore.ROWS /* NagramX: More opens a page, and the grouped icons take the options above */) {
                 flags |= ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK;
             }
 
@@ -36748,6 +36748,7 @@ public class ChatActivity extends BaseFragment implements
                         }
                     }
                 }
+                com.dazewell.gram.messagemenu.MessageMenuMore.move(this, popupLayout, scrimPopupWindowItems, options, !hasGroupedIcons); // NagramX: rows past the first few go under More; here, so More follows them and their listeners are set
                 if (selectedObject != null && selectedObject.messageOwner != null && selectedObject.messageOwner.video_processing_pending) {
                     popupLayout.addView(new ActionBarPopupWindow.GapView(contentView.getContext(), themeDelegate), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
                     FrameLayout layout = new FrameLayout(getParentActivity());
@@ -36778,12 +36779,12 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 if (GroupedIconsView.useGroupedIcons()) {
-                    popupLayout.addView(new ActionBarPopupWindow.GapView(contentView.getContext(), themeDelegate), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
-
                     var groupedIconsView = new GroupedIconsView(getContext(), ChatActivity.this, selectedObject, this.lastMessageMenuStatus.allowReply, this.lastMessageMenuStatus.allowReplyPm, this.lastMessageMenuStatus.allowEdit, this.lastMessageMenuStatus.allowDelete, this.lastMessageMenuStatus.allowForward, this.lastMessageMenuStatus.allowCopy, this.lastMessageMenuStatus.allowCopyPhoto, this.lastMessageMenuStatus.allowCopyLink, this.lastMessageMenuStatus.allowCopyLinkPm);
-                    popupLayout.addView(groupedIconsView.linearLayout);
+                    if (groupedIconsView.linearLayout.getChildCount() > 0) { // NagramX: every icon can be hidden
+                        popupLayout.addView(new ActionBarPopupWindow.GapView(contentView.getContext(), themeDelegate), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
+                        popupLayout.addView(groupedIconsView.linearLayout);
+                    }
                 }
-                com.dazewell.gram.messagemenu.MessageMenuIconRows.move(popupLayout, scrimPopupWindowItems, options, themeDelegate); // NagramX: rows picked as icons go to the bottom, last so their listeners are all set
 
             }
 

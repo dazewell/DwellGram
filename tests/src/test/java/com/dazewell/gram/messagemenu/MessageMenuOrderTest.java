@@ -78,6 +78,26 @@ public class MessageMenuOrderTest {
     }
 
     @Test
+    public void rowsPastTheLimitOverflow() {
+        final int pin = 13, edit = 12, report = 23, details = 2012;
+        assertEquals(Arrays.asList(5, 6), MessageMenuOrder.overflow(Arrays.asList(REPLY, COPY, FORWARD, pin, edit, DELETE, details), 5));
+        // One row left over would only trade places with More
+        assertEquals(Arrays.asList(), MessageMenuOrder.overflow(Arrays.asList(REPLY, COPY, FORWARD, pin, edit, DELETE), 5));
+        assertEquals(Arrays.asList(), MessageMenuOrder.overflow(Arrays.asList(), 5));
+        // Items the editor doesn't list stay wherever they are, and take a place
+        assertEquals(Arrays.asList(4, 5, 6), MessageMenuOrder.overflow(Arrays.asList(REPLY, COPY, FORWARD, pin, edit, report, DELETE, STOP_POLL), 5));
+        assertEquals(Arrays.asList(0, 1), MessageMenuOrder.overflow(Arrays.asList(REPLY, DELETE, STOP_POLL, STOP_POLL, STOP_POLL), 3));
+    }
+
+    @Test
+    public void groupedIconsFollowTheHiddenList() {
+        assertEquals(true, MessageMenuOrder.isHidden("reply,delete", REPLY, false));
+        assertEquals(false, MessageMenuOrder.isHidden("reply,delete", COPY, false));
+        assertEquals(true, MessageMenuOrder.isHidden("reply,delete", DELETE, false));
+        assertEquals(false, MessageMenuOrder.isHidden("reply,delete", DELETE, true));
+    }
+
+    @Test
     public void applyingTwiceChangesNothing() {
         final List<Integer> once = menu("delete,copy,reply", REPLY, COPY, STOP_POLL, DELETE);
         assertEquals(once, menu("delete,copy,reply", once.toArray(new Integer[0])));

@@ -111,15 +111,18 @@ public class GroupedIconsView extends FrameLayout {
             options.add(new OptionConfig(R.drawable.msg_forward_noquote, OPTION_FORWARD, OPTION_FORWARD_NOQUOTE, allowForward, allowForward));
         }
 
+        // NagramX: items hidden in Message Menu settings leave no icon here either
+        String hidden = NaConfig.INSTANCE.getMessageMenuHidden().String();
+        boolean failed = messageObject != null && messageObject.isSendError();
         for (OptionConfig config : options) {
+            if (com.dazewell.gram.messagemenu.MessageMenuOrder.isHidden(hidden, config.shortPressOptionId, failed)) continue;
+            if (config.shortPressOptionId == OPTION_FORWARD && !NaConfig.INSTANCE.getShowForward().Bool()) continue;
             addOption(config);
         }
     }
 
     public static boolean useGroupedIcons() {
-        // NagramX: once the icons are picked by hand, every action is listed as a row and MessageMenuIconRows moves the picked ones
-        return NaConfig.INSTANCE.getGroupedMessageMenu().Bool()
-                && !com.dazewell.gram.messagemenu.MessageMenuIcons.isEdited(NaConfig.INSTANCE.getMessageMenuIcons().String());
+        return NaConfig.INSTANCE.getGroupedMessageMenu().Bool();
     }
 
     private void addOption(OptionConfig config) {
