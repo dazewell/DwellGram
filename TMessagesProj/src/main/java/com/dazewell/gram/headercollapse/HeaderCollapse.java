@@ -485,7 +485,9 @@ public final class HeaderCollapse {
         if (pauseShown) menuLeft -= dp(BUTTON_PITCH_DP);
         // the glass pills keep a gap between them and the text keeps clear of its pill's round end
         final int right = (int) menuLeft - container.getLeft() - (InterfaceStyleController.isMaterialDesign3() ? 0 : dp(16));
-        lineLeft = container.getLeftPadding() + dp(13);
+        // The line moves into the room the avatar leaves: next to the back arrow on a flat bar, to the pill's round end
+        // on a glass one. A centered line there keeps its old start, which is what centers it in the pill.
+        lineLeft = container.getLeftPadding() + (InterfaceStyleController.isMaterialDesign3() ? -dp(4) : dp(centered ? 13 : 8));
         final int available = right - lineLeft;
         fullName = naturalWidth(title());
         fullStatus = hasStatus() ? naturalWidth(status()) : 0;
