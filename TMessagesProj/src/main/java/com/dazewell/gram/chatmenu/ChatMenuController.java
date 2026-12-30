@@ -6,6 +6,7 @@ import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewGroup;
 
+import com.dazewell.gram.helpers.InterfaceStyleController;
 import com.dazewell.gram.notifprofiles.NotificationProfileMenu;
 
 import org.telegram.messenger.LocaleController;
@@ -14,6 +15,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.Components.ChatAvatarContainer;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -192,11 +194,30 @@ public final class ChatMenuController {
     }
 
     /**
+     * Where the avatar, or the collapsed header's name, starts on a flat bar: as far from the back arrow as the arrow is
+     * from the screen's edge. BackDrawable draws from 19 to 35dp inside its 54dp button.
+     */
+    public static final int FLAT_CONTENT_LEFT_DP = 54;
+    private static final int STOCK_LEFT_MARGIN_DP = 52;
+
+    /** Upstream's 52dp leaves a wider gap after the arrow than before it; the glass pills need it, a flat bar doesn't. */
+    private static void applyArrowGap(View avatarContainer) {
+        if (!(avatarContainer instanceof ChatAvatarContainer) || !(avatarContainer.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return;
+        final ChatAvatarContainer container = (ChatAvatarContainer) avatarContainer;
+        final ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) container.getLayoutParams();
+        if (lp.leftMargin == 0) return; // a chat preview, with no back arrow
+        // the avatar sits a pixel past the container's padding; a centered title has its avatar on the right
+        lp.leftMargin = InterfaceStyleController.isMaterialDesign3() && !container.isCenteredTitle()
+                ? dp(FLAT_CONTENT_LEFT_DP) - container.getLeftPadding() - 1 : dp(STOCK_LEFT_MARGIN_DP);
+    }
+
+    /**
      * Reserves exactly the width of the action-bar icons on screen beside the title. Upstream's
      * fixed 52/92dp assumes one 48dp icon at most, while Glass overlaps icons to a 38dp pitch and
      * shifts the menu, so it over-reserves there and under-reserves for a second icon.
      */
     public static void applyTitleMargin(View avatarContainer, ActionBarMenu menu, boolean skip) {
+        applyArrowGap(avatarContainer);
         if (skip || avatarContainer == null || menu == null || menu.getVisibility() != View.VISIBLE
                 || !(avatarContainer.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) {
             return;
