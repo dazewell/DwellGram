@@ -355,7 +355,8 @@ public final class HeaderCollapse {
     public boolean interceptsTouch(MotionEvent event) {
         if (!expanded) return false;
         final View pill = container.naxTitlePill();
-        return !(pillShown() && pill.isClickable() && event.getX() >= pill.getX() && event.getX() < pill.getX() + pill.getWidth());
+        return !(pillShown() && pill.isClickable() && event.getX() >= pill.getX() && event.getX() < pill.getX() + pill.getWidth()
+                && event.getY() >= pill.getY() && event.getY() < pill.getY() + pill.getHeight());
     }
 
     /** Whether a touch falls under the thinner bar, where the field now is. */
@@ -557,7 +558,8 @@ public final class HeaderCollapse {
             nameWidth = cutWidth;
         }
         if (centered) {
-            final int group = nameWidth + pillSpace + (statusWidth > 0 ? dp(DOT_GAP_DP) + statusWidth : 0);
+            // the pill's space is already out of what is available
+            final int group = nameWidth + (statusWidth > 0 ? dp(DOT_GAP_DP) + statusWidth : 0);
             lineLeft += Math.max(0, (available - group) / 2);
         }
     }
@@ -615,9 +617,9 @@ public final class HeaderCollapse {
         if (!isTitle && statusWidth <= 0) return SKIP;
 
         final int width = isTitle ? Math.round(nameWidth / COLLAPSED_TITLE_SCALE) : statusWidth;
-        final int slack = isTitle ? nameSlack : 0;
-        final int shown = Math.min(isTitle ? fullName : fullStatus, view.getMeasuredWidth() - view.getPaddingRight() - slack);
-        final float fromX = view.getX() + (centered ? Math.max(0, (view.getMeasuredWidth() - shown - slack) / 2f) : 0);
+        final int shown = Math.min(isTitle ? fullName : fullStatus, view.getMeasuredWidth() - view.getPaddingRight() - (isTitle ? nameSlack : 0));
+        // a centered name's own start counts in how its icons sit
+        final float fromX = !centered ? view.getX() : isTitle ? Math.max(view.getX(), view.getTextStartX()) : view.getX() + Math.max(0, (view.getMeasuredWidth() - shown) / 2f);
         final float fromY = view.getY() + view.getPaddingTop() + view.getTextHeight() / 2f;
         final float toX = isTitle ? lineLeft : lineLeft + nameWidth + pillSpace + dp(DOT_GAP_DP);
         final float toY = barMiddle(container) + (isTitle ? 0 : dp(1)); // the smaller text shares the name's baseline
