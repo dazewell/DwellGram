@@ -2722,7 +2722,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (!naxCollapsing) updateGlassForumRadius(centeredTitle);
             final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
             final int leftDefault = hasBackButton ? s + p : 0;
-            final int avatarBubbleWidth = (int) (animatorAvatarContainerHasAvatar.getFloatValue() * (s + p));
+            final int avatarBubbleWidth = (int) ((naxCollapsing ? naxHeaderCollapse.rightPill(animatorAvatarContainerHasAvatar.getFloatValue()) : animatorAvatarContainerHasAvatar.getFloatValue()) * (s + p));
             final int rightDefault = getWidth() - Math.max(menuWidthWithPadding, avatarBubbleWidth);
             final int widthDefault = rightDefault - leftDefault;
             int left, right;
@@ -2789,7 +2789,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (!naxFlatHeader && glassDrawableMenu != null && (menuWidth > 0 || animatorAvatarContainerHasAvatar.getFloatValue() > 0) && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
             glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
-            glassDrawableMenu.setAlpha(naxCollapsing ? 255 : hasForcedMenuWidth || hasForcedMenuMinWidth || menuWidth == 0 ? (int) (255 * animatorAvatarContainerHasAvatar.getFloatValue()) : (int) (255 * animatorHasMenuItems.getFloatValue()));
+            glassDrawableMenu.setAlpha(naxCollapsing ? naxHeaderCollapse.menuPillAlpha(animatorAvatarContainerHasAvatar.getFloatValue()) : hasForcedMenuWidth || hasForcedMenuMinWidth || menuWidth == 0 ? (int) (255 * animatorAvatarContainerHasAvatar.getFloatValue()) : (int) (255 * animatorHasMenuItems.getFloatValue()));
             glassDrawableMenu.draw(canvas);
         }
 

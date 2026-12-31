@@ -10,6 +10,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.text.Layout;
+import android.text.TextUtils;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -43,16 +44,19 @@ import java.util.Map;
 import xyz.nextalone.nagram.NaConfig;
 
 /**
- * The chat header while the input is fullscreen: a thinner bar with the name and the status on one line. The avatar
- * fades out, the header's buttons slide into ⋮ and become rows at the top of its menu, and the strips under the header
- * go away: the pinned message becomes a menu row too, and the player leaves its pause button beside ⋮.
+ * The chat header while the input is fullscreen: a thinner bar with the name, its time zone pill (the unread count in
+ * the scheduled view) and a shorter status on one line. The avatar fades out, the header's buttons slide into ⋮ and
+ * become rows at the top of its menu, and the strips under the header go away: the pinned message becomes a menu row
+ * too, and the player leaves its pause button beside ⋮.
  *
- * Only the drawing changes. The action bar and its children keep their layout, so nothing that measures against the
+ * Only the drawing changes, and the pill's translation. The action bar and its children keep their layout, so nothing that measures against the
  * header moves; the one exception is the two lines of text, measured to their share of the line once the move ends, so
  * that they end in a real ellipsis. {@code progress} is 0 for the ordinary header and 1 for the collapsed one, and
  * everything here is a function of it, so the move can turn around at any point.
  *
- * Null where the switch is off or the chat has no ⋮, so every hook costs a null check there.
+ * The scheduled view has no buttons and no ⋮, so {@link #overflow} is null there and nothing moves into it.
+ *
+ * Null where the switch is off or the chat mode has no such header, so every hook costs a null check there.
  */
 public final class HeaderCollapse {
 
@@ -75,6 +79,7 @@ public final class HeaderCollapse {
     private static final float COLLAPSED_TITLE_SCALE = 16 / 17.5f;
     private static final int MIN_STATUS_DP = 96;
     private static final int DOT_GAP_DP = 14;
+    private static final int PILL_GAP_DP = 6;
     /** Header buttons sit 48dp wide with -5dp margins on both sides, see ActionBarMenu.onMeasure. */
     private static final int BUTTON_PITCH_DP = 38;
     /** Ids of this class's own menu rows, clear of ChatActivity's. A menu held open under the finger skips ids from 3000 up. */
@@ -83,6 +88,7 @@ public final class HeaderCollapse {
 
     private final ActionBar actionBar;
     private final ChatAvatarContainer container;
+    /** Null in the scheduled view. */
     private final ActionBarMenuItem overflow;
     private final Host host;
     private final int searchId;
@@ -107,8 +113,13 @@ public final class HeaderCollapse {
     private float pauseProgress;
     private ValueAnimator pauseAnimator;
 
-    /** The texts at full length, their shares of the collapsed line, and where that starts in the container. */
-    private int fullName, fullStatus, nameWidth, statusWidth, lineLeft;
+    /**
+     * The texts at full length, their shares of the collapsed line, and where that starts in the container. The name's
+     * widths end where its last icon visibly does; {@code nameSlack} is the empty rest of that icon's box.
+     */
+    private int fullName, fullStatus, nameWidth, nameSlack, statusWidth, lineLeft;
+    /** The pill with the gap before it, 0 without one. */
+    private int pillSpace;
 
     public static HeaderCollapse install(ActionBar actionBar, ChatAvatarContainer container, ActionBarMenuItem overflow, ChatMenuController chatMenu, int searchId, Host host) {
         if (!NaConfig.INSTANCE.getCollapseChatHeader().Bool() || container == null || !(container.getSubtitleTextView() instanceof SimpleTextView)) {
@@ -127,6 +138,11 @@ public final class HeaderCollapse {
         this.overflow = overflow;
         this.host = host;
         this.searchId = searchId;
+        // the pill is moved for real rather than only drawn elsewhere, so that it takes its taps where it is seen
+        container.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (active) placePill();
+        });
+        if (overflow == null) return;
         addRow(ROW_PINNED, R.drawable.msg_pin, R.string.PinnedMessage);
         for (String key : chatMenu.headerKeys()) {
             final int id = chatMenu.headerId(key);
@@ -232,13 +248,13 @@ public final class HeaderCollapse {
         return actionBar.getVisibility() == View.VISIBLE && actionBar.getWidth() > 0
                 && !actionBar.isSearchFieldVisible() && !actionBar.isActionModeShowed()
                 // the topics sidebar keeps the chat's menu in the sidebar and leaves ⋮ here with no width
-                && overflow.getLayoutParams().width != 0;
+                && (overflow == null || overflow.getLayoutParams().width != 0);
     }
 
     private void begin() {
         active = true;
         centered = container.isCenteredTitle();
-        if (centered) {
+        if (centered && overflow != null) {
             // the avatar is the menu button here, and it is leaving; a centered menu makes its buttons disabled
             overflow.setForceHidden(false);
             overflow.setEnabled(true);
@@ -250,14 +266,15 @@ public final class HeaderCollapse {
         // attached last, so it sits over the buttons that slid away; it listens to the player while attached
         actionBar.addView(pauseButton, LayoutHelper.createFrame(BUTTON_PITCH_DP, BUTTON_PITCH_DP));
         hideFadedFromAccessibility();
+        container.updateSubtitle(true); // the short one, until finish()
         container.requestLayout(); // shares out the line, once ⋮ has a size too
     }
 
-    /** The avatar and the pills are only left undrawn, so a screen reader would still find them. */
+    /** The avatar and its badges are only left undrawn, so a screen reader would still find them. */
     private void hideFadedFromAccessibility() {
         for (int i = 0; i < container.getChildCount(); i++) {
             final View child = container.getChildAt(i);
-            if (child == title() || child == status()) continue;
+            if (child == title() || child == status() || child == container.naxTitlePill()) continue;
             accessibilityModes.put(child, child.getImportantForAccessibility());
             child.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         }
@@ -272,11 +289,12 @@ public final class HeaderCollapse {
         apply();
         if (pauseAnimator != null) pauseAnimator.cancel();
         actionBar.removeView(pauseButton);
-        if (centered) {
+        if (centered && overflow != null) {
             overflow.setForceHidden(true);
             overflow.setEnabled(false);
         }
         actionBar.checkMenuItemsWidth();
+        container.updateSubtitle(true);
     }
 
     /** How much the bar gives up at its thinnest. */
@@ -317,10 +335,27 @@ public final class HeaderCollapse {
 
     /** The menu pill's width; only while {@link #active}. */
     public int menuWidth() {
+        if (overflow == null) return Math.round(dp(46) * pauseProgress * progress);
         final MenuBounds bounds = menuBounds();
         final int open = centered ? 0 : Math.max(0, bounds.right - bounds.left - dp(2));
         final int collapsed = Math.max(0, bounds.right - bounds.left - bounds.leaving - dp(2)) + Math.round(dp(BUTTON_PITCH_DP) * pauseProgress);
         return lerp(open, collapsed, progress);
+    }
+
+    /** How much of a pill's place is taken right of the title's. Without ⋮ the avatar's, if it has one, goes to the pause button or away. */
+    public float rightPill(float ordinary) {
+        return overflow != null ? ordinary : lerp(ordinary, pauseProgress, progress);
+    }
+
+    public int menuPillAlpha(float ordinary) {
+        return overflow != null ? 255 : Math.round(255 * rightPill(ordinary));
+    }
+
+    /** The collapsed line is one button, except for a pill that is one itself. */
+    public boolean interceptsTouch(MotionEvent event) {
+        if (!expanded) return false;
+        final View pill = container.naxTitlePill();
+        return !(pillShown() && pill.isClickable() && event.getX() >= pill.getX() && event.getX() < pill.getX() + pill.getWidth());
     }
 
     /** Whether a touch falls under the thinner bar, where the field now is. */
@@ -356,7 +391,8 @@ public final class HeaderCollapse {
                 bounds.anchor = child;
             }
         }
-        if (bounds.left > bounds.right) bounds.left = bounds.right;
+        // no buttons: where the one at the edge would end, its margin included
+        if (bounds.left > bounds.right) bounds.left = bounds.right = -dp(5);
         return bounds;
     }
 
@@ -378,6 +414,7 @@ public final class HeaderCollapse {
             menu.setTranslationY(-shift);
             applyButtons(menu);
         }
+        placePill();
         actionBar.naxSetPillRadius(dp(23) - pillInset());
         actionBar.invalidate();
         container.invalidate();
@@ -409,7 +446,7 @@ public final class HeaderCollapse {
             child.setScaleX(1f - .4f * moved);
             child.setScaleY(1f - .4f * moved);
         }
-        if (centered) {
+        if (centered && overflow != null) {
             overflow.setAlpha(active ? HeaderCollapseMath.part(progress, .4f, .9f) : 0f);
         } else if (bounds.anchor != null && bounds.leaving > 0) {
             // a small nod as the buttons arrive
@@ -460,15 +497,25 @@ public final class HeaderCollapse {
         return status().getVisibility() == View.VISIBLE && status().getText() != null && status().getText().length() > 0;
     }
 
-    /** The whole text's width with its icons, however much of it the view shows now. */
+    private boolean pillShown() {
+        final View pill = container.naxTitlePill();
+        return pill != null && pill.getVisibility() == View.VISIBLE;
+    }
+
+    /** Whoever is online is what changes; how many there are in all can wait for the ordinary header. */
+    public CharSequence shortChatStatus(CharSequence status, int online) {
+        // ChatAvatarContainer.getChatSubtitle joins the two with this comma, in every language
+        final int comma = online > 1 && status != null ? status.toString().lastIndexOf(", ") : -1;
+        return comma < 0 ? status : status.subSequence(comma + 2, status.length());
+    }
+
+    /** The whole text's width, however much of it the view shows now. */
     private static int naturalWidth(SimpleTextView view) {
-        if (view.getText() == null) return 0;
-        final CharSequence text = Emoji.replaceEmoji(view.getText(), view.getTextPaint().getFontMetricsInt(), false);
-        int width = (int) Math.ceil(Layout.getDesiredWidth(text, view.getTextPaint())) + 1;
-        if (view.getLeftDrawable() != null) width += view.getLeftDrawable().getIntrinsicWidth() + dp(4);
-        if (view.getRightDrawable() != null) width += view.getRightDrawable().getIntrinsicWidth() + dp(6);
-        if (view.getRightDrawable2() != null) width += view.getRightDrawable2().getIntrinsicWidth() + dp(4);
-        return width;
+        return view.getText() == null ? 0 : (int) Math.ceil(Layout.getDesiredWidth(drawnText(view), view.getTextPaint())) + 1;
+    }
+
+    private static CharSequence drawnText(SimpleTextView view) {
+        return Emoji.replaceEmoji(view.getText(), view.getTextPaint().getFontMetricsInt(), false);
     }
 
     private void measureLine() {
@@ -482,20 +529,35 @@ public final class HeaderCollapse {
                 if (child instanceof ActionBarMenuItem && child.getVisibility() == View.VISIBLE && !movesToMenu(child)) menuLeft -= pitch(child);
             }
         }
-        if (pauseShown) menuLeft -= dp(BUTTON_PITCH_DP);
+        if (pauseShown) {
+            menuLeft -= dp(BUTTON_PITCH_DP);
+        } else if (overflow == null && InterfaceStyleController.isMaterialDesign3()) {
+            menuLeft -= dp(11); // nothing but the screen's edge to keep clear of
+        }
         // the glass pills keep a gap between them and the text keeps clear of its pill's round end
         final int right = (int) menuLeft - container.getLeft() - (InterfaceStyleController.isMaterialDesign3() ? 0 : dp(16));
         // The line starts where the avatar was on a flat bar, and near the pill's round end on a glass one. A centered
         // line there keeps its old start, which is what centers it in the pill.
         lineLeft = InterfaceStyleController.isMaterialDesign3() ? dp(ChatMenuController.FLAT_CONTENT_LEFT_DP) - container.getLeft() : container.getLeftPadding() + dp(centered ? 13 : 8);
-        final int available = right - lineLeft;
-        fullName = naturalWidth(title());
-        fullStatus = hasStatus() ? naturalWidth(status()) : 0;
+        pillSpace = pillShown() ? dp(PILL_GAP_DP) + container.naxTitlePill().getMeasuredWidth() : 0;
+        final int available = right - lineLeft - pillSpace;
+        nameSlack = container.naxTitleSlack();
+        final int icons = title().getSideDrawablesSize() - nameSlack;
+        fullName = naturalWidth(title()) + icons;
+        fullStatus = hasStatus() ? naturalWidth(status()) + status().getSideDrawablesSize() : 0;
         final int[] widths = HeaderCollapseMath.share(available, Math.round(fullName * COLLAPSED_TITLE_SCALE), fullStatus, dp(DOT_GAP_DP), dp(MIN_STATUS_DP));
         nameWidth = widths[0];
         statusWidth = widths[1];
+        if (nameWidth < Math.round(fullName * COLLAPSED_TITLE_SCALE)) {
+            // an ellipsis cuts at a whole letter; the rest of that letter's room goes to the status, not in front of it
+            final float room = Math.max(0, nameWidth / COLLAPSED_TITLE_SCALE - icons);
+            final CharSequence cut = TextUtils.ellipsize(drawnText(title()), title().getTextPaint(), room, TextUtils.TruncateAt.END);
+            final int cutWidth = Math.min(nameWidth, (int) Math.ceil((Layout.getDesiredWidth(cut, title().getTextPaint()) + icons) * COLLAPSED_TITLE_SCALE));
+            statusWidth = Math.min(fullStatus, statusWidth + nameWidth - cutWidth);
+            nameWidth = cutWidth;
+        }
         if (centered) {
-            final int group = nameWidth + (statusWidth > 0 ? dp(DOT_GAP_DP) + statusWidth : 0);
+            final int group = nameWidth + pillSpace + (statusWidth > 0 ? dp(DOT_GAP_DP) + statusWidth : 0);
             lineLeft += Math.max(0, (available - group) / 2);
         }
     }
@@ -520,7 +582,7 @@ public final class HeaderCollapse {
         if (!active) return;
         measureLine();
         if (!settled) return;
-        measureTo(title(), Math.round(nameWidth / COLLAPSED_TITLE_SCALE) + 1);
+        measureTo(title(), Math.round(nameWidth / COLLAPSED_TITLE_SCALE) + 1 + nameSlack);
         if (hasStatus()) measureTo(status(), statusWidth + status().getPaddingRight());
     }
 
@@ -538,7 +600,7 @@ public final class HeaderCollapse {
      * to restore after the child is drawn, -1 for none, or {@link #SKIP} when there is nothing left to draw.
      */
     public int beginChild(Canvas canvas, View child) {
-        if (!active) return NOT_ACTIVE;
+        if (!active || child == container.naxTitlePill()) return NOT_ACTIVE; // placePill() moves that one
         if (child != title() && child != status()) {
             final float left = 1f - HeaderCollapseMath.part(progress, 0f, .42f);
             if (left <= 0) return SKIP;
@@ -553,17 +615,18 @@ public final class HeaderCollapse {
         if (!isTitle && statusWidth <= 0) return SKIP;
 
         final int width = isTitle ? Math.round(nameWidth / COLLAPSED_TITLE_SCALE) : statusWidth;
-        final int shown = Math.min(isTitle ? fullName : fullStatus, view.getMeasuredWidth() - view.getPaddingRight());
-        final float fromX = view.getX() + (centered ? Math.max(0, (view.getMeasuredWidth() - shown) / 2f) : 0);
+        final int slack = isTitle ? nameSlack : 0;
+        final int shown = Math.min(isTitle ? fullName : fullStatus, view.getMeasuredWidth() - view.getPaddingRight() - slack);
+        final float fromX = view.getX() + (centered ? Math.max(0, (view.getMeasuredWidth() - shown - slack) / 2f) : 0);
         final float fromY = view.getY() + view.getPaddingTop() + view.getTextHeight() / 2f;
-        final float toX = isTitle ? lineLeft : lineLeft + nameWidth + dp(DOT_GAP_DP);
+        final float toX = isTitle ? lineLeft : lineLeft + nameWidth + pillSpace + dp(DOT_GAP_DP);
         final float toY = barMiddle(container) + (isTitle ? 0 : dp(1)); // the smaller text shares the name's baseline
         // the status goes right first and up after, so it doesn't cross the name
         final float moveX = isTitle ? progress : HeaderCollapseMath.part(progress, 0f, .62f);
         final float moveY = isTitle ? progress : HeaderCollapseMath.part(progress, .38f, 1f);
         final float scale = isTitle ? lerp(1f, COLLAPSED_TITLE_SCALE, progress) : 1f;
 
-        if (!isTitle) drawDot(canvas, lineLeft + nameWidth + dp(DOT_GAP_DP) / 2f, barMiddle(container) + dp(1));
+        if (!isTitle) drawDot(canvas, lineLeft + nameWidth + pillSpace + dp(DOT_GAP_DP) / 2f, barMiddle(container) + dp(1));
 
         final int save = canvas.save();
         canvas.translate(lerp(fromX, toX, moveX) - fromX, lerp(fromY, toY, moveY) - fromY);
@@ -572,6 +635,16 @@ public final class HeaderCollapse {
             canvas.clipRect(fromX - dp(4), -container.getHeight(), fromX + lerp((float) shown, width, progress), container.getHeight() * 2);
         }
         return save;
+    }
+
+    /** The pill travels with the name's end. */
+    private void placePill() {
+        final View pill = container.naxTitlePill();
+        if (pill == null) return;
+        final float x = lineLeft + nameWidth + dp(PILL_GAP_DP) - pill.getLeft();
+        final float y = barMiddle(container) - (pill.getTop() + pill.getBottom()) / 2f;
+        pill.setTranslationX(active ? x * progress : 0);
+        pill.setTranslationY(active ? y * progress : 0);
     }
 
     private void drawDot(Canvas canvas, float x, float y) {

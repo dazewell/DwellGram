@@ -41,6 +41,25 @@ final class SeenAge {
         return "seen " + age + " " + rest;
     }
 
+    /** Only the age, or whatever stands in for it: "1½h ago", "yesterday", "recently". */
+    static String shorten(String status) {
+        if (status.startsWith("last seen ")) {
+            return status.substring("last seen ".length());
+        }
+        if (!status.startsWith("seen ")) {
+            return status;
+        }
+        String rest = status.substring("seen ".length());
+        if (rest.startsWith("now ")) {
+            return "seen now"; // a bare "now" could pass for being online
+        }
+        if (rest.startsWith("yesterday ")) {
+            return "yesterday";
+        }
+        int ago = rest.indexOf(" ago ");
+        return ago < 0 ? status : rest.substring(0, ago + " ago".length());
+    }
+
     /**
      * "now", "36m ago", "1½h ago", "3d ago", "2mo ago", "1y 3mo ago"; null for a future instant (clock skew).
      * {@code minutes} counts clock minutes, not full 60 seconds: 14:05:40 to 14:07:00 is 2, as the printed times say.

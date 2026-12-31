@@ -107,6 +107,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
     private boolean leftDrawableOutside, rightDrawableOutside;
     private boolean rightDrawableInside;
     private boolean ellipsizeByGradient, ellipsizeByGradientLeft;
+    public boolean naxEllipsizeMiddle; // NagramX (#seen-at): a text that doesn't fit loses its middle and keeps its end
     private Boolean forceEllipsizeByGradientLeft;
     private int ellipsizeByGradientWidthDp = 16;
     private int paddingRight;
@@ -434,6 +435,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
                         width += drawablePadding;
                     }
                 }
+                if (naxEllipsizeMiddle) text = TextUtils.ellipsize(text, textPaint, Math.max(0, width), TextUtils.TruncateAt.MIDDLE); // NagramX
                 if (buildFullLayout) {
                     CharSequence string = text;
                     if (!ellipsizeByGradient) {
