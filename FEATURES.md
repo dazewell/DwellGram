@@ -150,9 +150,9 @@ Track when someone is online: profile ⋮ → **Online tracking** opens their pa
 
 ### Composer toolbar <!-- #composer-toolbar --> <!-- #composer-bubbles --> <!-- #toggle-formatting --> <!-- #glass-lone-circle -->
 
-The compose field sits in a glass text pill with Send or mic at its trailing end, and a row of action bubbles below it — Quote, Spoiler, Select All and Clear — which enable when there's text to act on.
+The compose field sits in a glass text pill, with a row of action bubbles below it — Quote, Spoiler, Select All and Clear — enabled when there's text to act on. Near the length limit, an edit shows the characters left inside the field.
 
-Style buttons (Bold, Italic, Monospace, Strikethrough, Underline, Spoiler, Quote, Code) toggle off if you re-apply them to already-styled text, here or in the platform's selection popup.
+Style buttons (Bold, Italic, Monospace, Strikethrough, Underline, Spoiler, Quote, Code) toggle off if re-applied to styled text, here or in the selection popup.
 
 <img height="180" alt="compose field with a phrase selected, so the action bubbles in the row below render enabled rather than greyed out" src="docs/images/features/composer-toolbar-live.png" />
 
