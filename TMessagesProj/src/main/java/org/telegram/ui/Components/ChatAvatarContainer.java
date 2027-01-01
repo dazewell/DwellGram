@@ -92,6 +92,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private ActionBarMenuItem avatarOptionsMenuItem;
     private boolean avatarImageIsHidden;
     public com.dazewell.gram.headercollapse.HeaderCollapse naxHeaderCollapse; // NagramX (#collapsing-header): puts the name and the status on one line; null outside a chat
+    public CharSequence naxShortStatus; // NagramX (#collapsing-header): the part of the status that the collapsed header shows
     private SimpleTextView titleTextView;
     private AtomicReference<SimpleTextView> titleTextLargerCopyView = new AtomicReference<>();
     private SimpleTextView subtitleTextView;
@@ -630,7 +631,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (unscaleAvatar) {
             canvas.restore();
         }
-        if (naxCollapseSave >= 0) canvas.restoreToCount(naxCollapseSave);
+        if (naxCollapseSave >= 0) naxHeaderCollapse.endChild(canvas, child, naxCollapseSave);
         return b;
     }
 
@@ -1631,7 +1632,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             } else if (chat != null) {
                 TLRPC.ChatFull info = parentFragment.getCurrentChatInfo();
                 newSubtitle = getChatSubtitle(chat, info, onlineCount);
-                if (naxHeaderCollapse != null && naxHeaderCollapse.active()) newSubtitle = naxHeaderCollapse.shortChatStatus(newSubtitle, onlineCount); // NagramX
+                naxShortStatus = com.dazewell.gram.headercollapse.HeaderCollapse.shortChatStatus(newSubtitle, onlineCount); // NagramX
             } else if (user != null) {
                 TLRPC.User newUser = MessagesController.getInstance(currentAccount).getUser(user.id);
                 if (newUser != null) {
@@ -1662,9 +1663,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     useOnlineColor = isOnline[0];
                     // Append the peer's local time of their last-seen moment (no-op when not configured
                     // or when the status has no concrete timestamp, e.g. online/recently/week/month).
-                    // NagramX (#collapsing-header): the collapsed line has room for the age only
-                    newStatus = naxHeaderCollapse != null && naxHeaderCollapse.active() ? com.dazewell.gram.seenat.SeenRelative.shorten(newStatus)
-                            : com.dazewell.gram.chattimezone.ChatTimeZoneRenderer.augmentLastSeen(newStatus, currentAccount, user);
+                    naxShortStatus = com.dazewell.gram.seenat.SeenRelative.shorten(newStatus); // NagramX
+                    newStatus = com.dazewell.gram.chattimezone.ChatTimeZoneRenderer.augmentLastSeen(newStatus, currentAccount, user);
                 }
                 newSubtitle = newStatus;
             } else {

@@ -8,7 +8,12 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.Shader;
 import android.text.Layout;
 import android.text.TextUtils;
 import android.view.MotionEvent;
@@ -50,8 +55,8 @@ import xyz.nextalone.nagram.NaConfig;
  * too, and the player leaves its pause button beside ⋮.
  *
  * Only the drawing changes, and the pill's translation. The action bar and its children keep their layout, so nothing that measures against the
- * header moves; the one exception is the two lines of text, measured to their share of the line once the move ends, so
- * that they end in a real ellipsis. {@code progress} is 0 for the ordinary header and 1 for the collapsed one, and
+ * header moves; the one exception is the name, resized after each layout and on each frame, so that the shade at a long
+ * name's end travels with it. The status keeps its full text, and the line shows a window on the part that matters. {@code progress} is 0 for the ordinary header and 1 for the collapsed one, and
  * everything here is a function of it, so the move can turn around at any point.
  *
  * The scheduled view has no buttons and no ⋮, so {@link #overflow} is null there and nothing moves into it.
@@ -80,6 +85,8 @@ public final class HeaderCollapse {
     private static final int MIN_STATUS_DP = 96;
     private static final int DOT_GAP_DP = 14;
     private static final int PILL_GAP_DP = 6;
+    /** SimpleTextView's own. */
+    private static final int SHADE_DP = 16;
     /** Header buttons sit 48dp wide with -5dp margins on both sides, see ActionBarMenu.onMeasure. */
     private static final int BUTTON_PITCH_DP = 38;
     /** Ids of this class's own menu rows, clear of ChatActivity's. A menu held open under the finger skips ids from 3000 up. */
@@ -98,6 +105,9 @@ public final class HeaderCollapse {
     /** What the faded children had, to give back. */
     private final HashMap<View, Integer> accessibilityModes = new HashMap<>();
     private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final LinearGradient shade = new LinearGradient(0, 0, 1, 0, 0xffffffff, 0x00ffffff, Shader.TileMode.CLAMP);
+    private final Matrix shadeMatrix = new Matrix();
+    private final Paint shadePaint = new Paint();
 
     private boolean inputExpanded;
     /** The input is expanded and the header went along; it stays as it is when it can't, as during a search. */
@@ -117,7 +127,13 @@ public final class HeaderCollapse {
      * The texts at full length, their shares of the collapsed line, and where that starts in the container. The name's
      * widths end where its last icon visibly does; {@code nameSlack} is the empty rest of that icon's box.
      */
-    private int fullName, fullStatus, nameWidth, nameSlack, statusWidth, lineLeft;
+    private int fullName, nameWidth, nameSlack, statusWidth, lineLeft;
+    /** The name's width in the ordinary header. */
+    private int ordinaryName;
+    /** The short status within the whole one, from where that visibly starts. */
+    private int shortLeft, shortWidth;
+    /** What the status shows in this frame, in the container, and how much of each end is shaded. */
+    private float windowLeft, windowRight, shadeLeft, shadeRight;
     /** The pill with the gap before it, 0 without one. */
     private int pillSpace;
 
@@ -138,8 +154,10 @@ public final class HeaderCollapse {
         this.overflow = overflow;
         this.host = host;
         this.searchId = searchId;
+        shadePaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
         // the pill is moved for real rather than only drawn elsewhere, so that it takes its taps where it is seen
         container.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            sizeName();
             if (active) placePill();
         });
         if (overflow == null) return;
@@ -266,7 +284,6 @@ public final class HeaderCollapse {
         // attached last, so it sits over the buttons that slid away; it listens to the player while attached
         actionBar.addView(pauseButton, LayoutHelper.createFrame(BUTTON_PITCH_DP, BUTTON_PITCH_DP));
         hideFadedFromAccessibility();
-        container.updateSubtitle(true); // the short one, until finish()
         container.requestLayout(); // shares out the line, once ⋮ has a size too
     }
 
@@ -294,7 +311,8 @@ public final class HeaderCollapse {
             overflow.setEnabled(false);
         }
         actionBar.checkMenuItemsWidth();
-        container.updateSubtitle(true);
+        if (!centered) title().setEllipsizeByGradient(SHADE_DP);
+        container.requestLayout();
     }
 
     /** How much the bar gives up at its thinnest. */
@@ -415,6 +433,7 @@ public final class HeaderCollapse {
             menu.setTranslationY(-shift);
             applyButtons(menu);
         }
+        sizeName();
         placePill();
         actionBar.naxSetPillRadius(dp(23) - pillInset());
         actionBar.invalidate();
@@ -504,7 +523,7 @@ public final class HeaderCollapse {
     }
 
     /** Whoever is online is what changes; how many there are in all can wait for the ordinary header. */
-    public CharSequence shortChatStatus(CharSequence status, int online) {
+    public static CharSequence shortChatStatus(CharSequence status, int online) {
         // ChatAvatarContainer.getChatSubtitle joins the two with this comma, in every language
         final int comma = online > 1 && status != null ? status.toString().lastIndexOf(", ") : -1;
         return comma < 0 ? status : status.subSequence(comma + 2, status.length());
@@ -545,16 +564,16 @@ public final class HeaderCollapse {
         nameSlack = container.naxTitleSlack();
         final int icons = title().getSideDrawablesSize() - nameSlack;
         fullName = naturalWidth(title()) + icons;
-        fullStatus = hasStatus() ? naturalWidth(status()) + status().getSideDrawablesSize() : 0;
-        final int[] widths = HeaderCollapseMath.share(available, Math.round(fullName * COLLAPSED_TITLE_SCALE), fullStatus, dp(DOT_GAP_DP), dp(MIN_STATUS_DP));
+        measureStatus();
+        final int[] widths = HeaderCollapseMath.share(available, Math.round(fullName * COLLAPSED_TITLE_SCALE), shortWidth, dp(DOT_GAP_DP), dp(MIN_STATUS_DP));
         nameWidth = widths[0];
         statusWidth = widths[1];
-        if (nameWidth < Math.round(fullName * COLLAPSED_TITLE_SCALE)) {
+        if (centered && nameWidth < Math.round(fullName * COLLAPSED_TITLE_SCALE)) {
             // an ellipsis cuts at a whole letter; the rest of that letter's room goes to the status, not in front of it
             final float room = Math.max(0, nameWidth / COLLAPSED_TITLE_SCALE - icons);
             final CharSequence cut = TextUtils.ellipsize(drawnText(title()), title().getTextPaint(), room, TextUtils.TruncateAt.END);
             final int cutWidth = Math.min(nameWidth, (int) Math.ceil((Layout.getDesiredWidth(cut, title().getTextPaint()) + icons) * COLLAPSED_TITLE_SCALE));
-            statusWidth = Math.min(fullStatus, statusWidth + nameWidth - cutWidth);
+            statusWidth = Math.min(shortWidth, statusWidth + nameWidth - cutWidth);
             nameWidth = cutWidth;
         }
         if (centered) {
@@ -564,28 +583,66 @@ public final class HeaderCollapse {
         }
     }
 
+    /** Finds the short status in what the status line draws, which may have lost its middle. All of it where it isn't there. */
+    private void measureStatus() {
+        shortLeft = shortWidth = 0;
+        final Layout layout = status().getLayout();
+        if (!hasStatus() || layout == null || layout.getLineCount() == 0) return;
+        shortWidth = shownStatus();
+        final CharSequence part = container.naxShortStatus;
+        final int from = TextUtils.isEmpty(part) ? -1 : layout.getText().toString().indexOf(part.toString());
+        if (from < 0 || status().getSideDrawablesSize() > 0) return;
+        final float a = layout.getPrimaryHorizontal(from) - layout.getLineLeft(0);
+        final float b = layout.getPrimaryHorizontal(from + part.length()) - layout.getLineLeft(0);
+        final int left = (int) Math.min(a, b), right = (int) Math.ceil(Math.max(a, b));
+        if (left < 0 || right > shortWidth) return; // faded out at the ordinary header's end
+        shortLeft = left;
+        shortWidth = right - left;
+    }
+
+    /** The ordinary status line's visible width. */
+    private int shownStatus() {
+        return Math.max(0, Math.min(status().getTextWidth() + status().getSideDrawablesSize(), status().getMeasuredWidth() - status().getPaddingRight()));
+    }
+
     /**
-     * Stock titles fade out at their end; a collapsed one ends in an ellipsis. SimpleTextView refuses to change the fade
-     * while scrolling is set to the same value, hence the order here.
+     * A centered name scrolls when it is too long; a collapsed one ends in an ellipsis. SimpleTextView refuses to change
+     * the fade while scrolling is set to the same value, hence the order here.
      */
     private void setSettled(boolean value) {
         if (settled == value) return;
         settled = value;
-        for (SimpleTextView view : new SimpleTextView[]{title(), status()}) {
-            view.setScrollNonFitText(value);
-            view.setEllipsizeByGradient(!value);
-            view.setScrollNonFitText(!value && centered && view == title());
-        }
+        if (!centered) return;
+        title().setScrollNonFitText(value);
+        title().setEllipsizeByGradient(!value);
+        title().setScrollNonFitText(!value);
         container.requestLayout();
     }
 
     /** After the container measured its lines the ordinary way. */
     public void onContainerMeasured() {
         if (!active) return;
+        ordinaryName = title().getMeasuredWidth();
         measureLine();
-        if (!settled) return;
-        measureTo(title(), Math.round(nameWidth / COLLAPSED_TITLE_SCALE) + 1 + nameSlack);
-        if (hasStatus()) measureTo(status(), statusWidth + status().getPaddingRight());
+        if (settled && centered) measureTo(title(), Math.round(nameWidth / COLLAPSED_TITLE_SCALE) + 1 + nameSlack);
+    }
+
+    /**
+     * Gives the name its width for this frame. The container lays everything out by the ordinary width first, which the
+     * pill starts from. The shade grows or goes with the move where only one of the two headers cuts the name.
+     */
+    private void sizeName() {
+        if (!active || centered || ordinaryName == 0) return;
+        final int whole = fullName + nameSlack;
+        final int width = lerp(Math.min(ordinaryName, whole), Math.round(nameWidth / COLLAPSED_TITLE_SCALE) + 1 + nameSlack, progress);
+        final int shade = lerp(whole > ordinaryName ? SHADE_DP : 0, nameWidth < Math.round(fullName * COLLAPSED_TITLE_SCALE) ? SHADE_DP : 0, progress);
+        final SimpleTextView view = title();
+        view.setEllipsizeByGradient(Math.max(1, shade));
+        if (view.getWidth() != width || view.getMeasuredWidth() != width) {
+            measureTo(view, width);
+            view.layout(view.getLeft(), view.getTop(), view.getLeft() + width, view.getBottom());
+        }
+        view.invalidate();
     }
 
     private static void measureTo(View view, int width) {
@@ -612,31 +669,76 @@ public final class HeaderCollapse {
             canvas.scale(scale, scale, child.getX() + child.getWidth() / 2f, child.getY() + child.getHeight() / 2f);
             return save;
         }
-        final SimpleTextView view = (SimpleTextView) child;
-        final boolean isTitle = view == title();
-        if (!isTitle && statusWidth <= 0) return SKIP;
+        return child == title() ? beginName(canvas) : beginStatus(canvas);
+    }
 
-        final int width = isTitle ? Math.round(nameWidth / COLLAPSED_TITLE_SCALE) : statusWidth;
-        final int shown = Math.min(isTitle ? fullName : fullStatus, view.getMeasuredWidth() - view.getPaddingRight() - (isTitle ? nameSlack : 0));
+    private int beginName(Canvas canvas) {
+        final SimpleTextView view = title();
         // a centered name's own start counts in how its icons sit
-        final float fromX = !centered ? view.getX() : isTitle ? Math.max(view.getX(), view.getTextStartX()) : view.getX() + Math.max(0, (view.getMeasuredWidth() - shown) / 2f);
+        final float fromX = centered ? Math.max(view.getX(), view.getTextStartX()) : view.getX();
         final float fromY = view.getY() + view.getPaddingTop() + view.getTextHeight() / 2f;
-        final float toX = isTitle ? lineLeft : lineLeft + nameWidth + pillSpace + dp(DOT_GAP_DP);
-        final float toY = barMiddle(container) + (isTitle ? 0 : dp(1)); // the smaller text shares the name's baseline
-        // the status goes right first and up after, so it doesn't cross the name
-        final float moveX = isTitle ? progress : HeaderCollapseMath.part(progress, 0f, .62f);
-        final float moveY = isTitle ? progress : HeaderCollapseMath.part(progress, .38f, 1f);
-        final float scale = isTitle ? lerp(1f, COLLAPSED_TITLE_SCALE, progress) : 1f;
-
-        if (!isTitle) drawDot(canvas, lineLeft + nameWidth + pillSpace + dp(DOT_GAP_DP) / 2f, barMiddle(container) + dp(1));
-
+        final float scale = lerp(1f, COLLAPSED_TITLE_SCALE, progress);
         final int save = canvas.save();
-        canvas.translate(lerp(fromX, toX, moveX) - fromX, lerp(fromY, toY, moveY) - fromY);
+        canvas.translate((lineLeft - fromX) * progress, (barMiddle(container) - fromY) * progress);
         canvas.scale(scale, scale, fromX, fromY);
-        if (!settled && width < shown) {
-            canvas.clipRect(fromX - dp(4), -container.getHeight(), fromX + lerp((float) shown, width, progress), container.getHeight() * 2);
+        if (centered && !settled) {
+            final int width = Math.round(nameWidth / COLLAPSED_TITLE_SCALE);
+            final int shown = Math.min(fullName, view.getMeasuredWidth() - view.getPaddingRight() - nameSlack);
+            if (width < shown) {
+                canvas.clipRect(fromX - dp(4), -container.getHeight(), fromX + lerp((float) shown, width, progress), container.getHeight() * 2);
+            }
         }
         return save;
+    }
+
+    /** The window closes around the short status on the way in and opens up again on the way out. */
+    private int beginStatus(Canvas canvas) {
+        if (statusWidth <= 0) return SKIP;
+        final SimpleTextView view = status();
+        final int shown = shownStatus();
+        final float fromX = view.getX() + (centered ? Math.max(0, (view.getMeasuredWidth() - shown) / 2f) : 0);
+        final float fromY = view.getY() + view.getPaddingTop() + view.getTextHeight() / 2f;
+        final float toX = lineLeft + nameWidth + pillSpace + dp(DOT_GAP_DP);
+        final float toY = barMiddle(container) + dp(1); // the smaller text shares the name's baseline
+        // it goes right first and up after, so it doesn't cross the name
+        final float moveX = HeaderCollapseMath.part(progress, 0f, .62f);
+        final float moveY = HeaderCollapseMath.part(progress, .38f, 1f);
+        drawDot(canvas, toX - dp(DOT_GAP_DP) / 2f, toY);
+
+        windowLeft = fromX + shortLeft * progress;
+        windowRight = windowLeft + lerp((float) shown, statusWidth, progress);
+        // soft edges while the window moves, and a shaded end where even the short status doesn't fit
+        final float soft = dp(10) * 4 * progress * (1f - progress);
+        shadeLeft = Math.min(soft, windowLeft - fromX);
+        shadeRight = Math.max(Math.min(soft, fromX + shown - windowRight), statusWidth < shortWidth ? dp(SHADE_DP) * progress : 0);
+
+        final int save = canvas.save();
+        canvas.translate(lerp(fromX, toX, moveX) - windowLeft, (toY - fromY) * moveY);
+        // a pixel or so wider than the text, for letters that lean out of their box
+        canvas.clipRect(windowLeft - dp(1), -container.getHeight(), windowRight + dp(1), container.getHeight() * 2);
+        if (shadeLeft >= 1 || shadeRight >= 1) {
+            canvas.saveLayer(windowLeft - dp(1), view.getY(), windowRight + dp(1), view.getY() + view.getHeight(), null);
+        }
+        return save;
+    }
+
+    /** After the container drew a child that {@link #beginChild} gave a save for. */
+    public void endChild(Canvas canvas, View child, int save) {
+        if (child == status()) {
+            shadeEdge(canvas, windowLeft - dp(1), shadeLeft);
+            shadeEdge(canvas, windowRight + dp(1), -shadeRight);
+        }
+        canvas.restoreToCount(save);
+    }
+
+    /** Fades out what is drawn from {@code edge} on, over {@code width} to the right, or to the left where it is negative. */
+    private void shadeEdge(Canvas canvas, float edge, float width) {
+        if (Math.abs(width) < 1) return;
+        shadeMatrix.setScale(width, 1);
+        shadeMatrix.postTranslate(edge, 0);
+        shade.setLocalMatrix(shadeMatrix);
+        shadePaint.setShader(shade);
+        canvas.drawRect(Math.min(edge, edge + width), -container.getHeight(), Math.max(edge, edge + width), container.getHeight() * 2, shadePaint);
     }
 
     /** The pill travels with the name's end. */
