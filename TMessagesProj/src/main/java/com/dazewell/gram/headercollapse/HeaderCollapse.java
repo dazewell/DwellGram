@@ -705,12 +705,13 @@ public final class HeaderCollapse {
         final float moveY = HeaderCollapseMath.part(progress, .38f, 1f);
         drawDot(canvas, toX - dp(DOT_GAP_DP) / 2f, toY);
 
-        windowLeft = fromX + shortLeft * progress;
-        windowRight = windowLeft + lerp((float) shown, statusWidth, progress);
+        // in step with the way right, or its end would run over the menu button
+        windowLeft = fromX + shortLeft * moveX;
+        windowRight = windowLeft + lerp((float) shown, statusWidth, moveX);
         // soft edges while the window moves, and a shaded end where even the short status doesn't fit
-        final float soft = dp(10) * 4 * progress * (1f - progress);
+        final float soft = dp(10) * 4 * moveX * (1f - moveX);
         shadeLeft = Math.min(soft, windowLeft - fromX);
-        shadeRight = Math.max(Math.min(soft, fromX + shown - windowRight), statusWidth < shortWidth ? dp(SHADE_DP) * progress : 0);
+        shadeRight = Math.max(Math.min(soft, fromX + shown - windowRight), statusWidth < shortWidth ? dp(SHADE_DP) * moveX : 0);
 
         final int save = canvas.save();
         canvas.translate(lerp(fromX, toX, moveX) - windowLeft, (toY - fromY) * moveY);
