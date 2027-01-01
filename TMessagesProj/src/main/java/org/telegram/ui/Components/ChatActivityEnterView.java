@@ -5581,6 +5581,14 @@ public class ChatActivityEnterView extends FrameLayout implements
         addView(captionLimitView, Math.min(2, getChildCount()), LayoutHelper.createFrame(DEFAULT_HEIGHT, 20, Gravity.BOTTOM | Gravity.RIGHT, 3, 0, 0, DEFAULT_HEIGHT));
     }
 
+    // NagramX (#composer-toolbar): inside the field the counter takes the tools' colour, which both styles keep legible on
+    // it. NumberTextView draws at full alpha whatever its colour's, so the tools' translucency is mixed in beforehand.
+    private int captionLimitColor() {
+        return composerToolbarEnabled
+                ? ColorUtils.compositeColors(getThemedColor(Theme.key_glass_defaultIcon), ColorUtils.setAlphaComponent(getThemedColor(Theme.key_chat_messagePanelBackground), 255))
+                : getThemedColor(Theme.key_windowBackgroundWhiteGrayText);
+    }
+
     private void createScheduledButton() {
         if (scheduledButton != null || parentFragment == null) {
             return;
@@ -10558,7 +10566,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         doneButtonEnabledLocal = false;
                         captionLimitView.setTextColor(getThemedColor(Theme.key_text_RedRegular));
                     } else {
-                        captionLimitView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+                        captionLimitView.setTextColor(captionLimitColor());
                     }
                 } else if (captionLimitView != null) {
                     captionLimitView.animate().alpha(0).scaleX(0.5f).scaleY(0.5f).setDuration(100).setListener(new AnimatorListenerAdapter() {
@@ -10567,6 +10575,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                             captionLimitView.setVisibility(View.GONE);
                         }
                     });
+                }
+
+                // NagramX (#composer-toolbar): the text wraps clear of the counter, which sits in the field here.
+                if (composerToolbarEnabled && captionLimitView != null) {
+                    applyComposerTextGeometry();
                 }
 
                 if (doneButtonEnabled != doneButtonEnabledLocal && (doneButton != null)) {
@@ -16255,21 +16268,25 @@ public class ChatActivityEnterView extends FrameLayout implements
                 onChangedInputPrimaryWidth(); // NagramX (#composer-send-inline): a crowded flip moves the drawn inset too
             }
             applyComposerFieldPadding(); // NagramX (#composer-send-inline): layoutField may just have flipped crowded, which moves Send beside the field
+            com.dazewell.gram.composer.ComposerCounter.place(captionLimitView, messageEditText);
             return;
         }
         applyComposerTextMargins(messageEditText, inset, endInset);
         if (richDraftPreview != null) {
             applyComposerTextMargins(richDraftPreview, inset, endInset);
         }
+        com.dazewell.gram.composer.ComposerCounter.place(captionLimitView, messageEditText);
     }
 
     // NagramX (#composer-send-inline): a Send above 100% beside the field, set or crowded there, grows the field's row to
     // hold it. Through the floor, not the padding: one line plus padding measures under DEFAULT_HEIGHT, so the floor is
     // what sets the row, and the text stays centred in it.
     private void applyComposerFieldPadding() {
+        // (#composer-toolbar) the end padding is the characters-left counter's room, while it shows
+        final int counterGutter = composerToolbarEnabled ? com.dazewell.gram.composer.ComposerCounter.gutterPx(captionLimitView, currentLimit > 0 && currentLimit - codePointCount <= 100) : 0;
         if (messageEditText.getPaddingLeft() != 0 || messageEditText.getPaddingTop() != dp(9)
-                || messageEditText.getPaddingRight() != 0 || messageEditText.getPaddingBottom() != dp(10)) {
-            messageEditText.setPadding(0, dp(9), 0, dp(10));
+                || messageEditText.getPaddingRight() != counterGutter || messageEditText.getPaddingBottom() != dp(10)) {
+            messageEditText.setPadding(0, dp(9), counterGutter, dp(10));
         }
         final int grow = composerInlineRest != null ? com.dazewell.gram.composer.ComposerGeometry.fieldRowGrowthDp(composerInlineRest.fieldStopsAtColumn()) : 0;
         if (composerToolbarEnabled && messageEditText.getMinimumHeight() != dp(DEFAULT_HEIGHT + grow)) {
@@ -18530,10 +18547,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         if (captionLimitView != null && messageEditText != null) {
-            if (codePointCount - currentLimit < 0) {
+            if (currentLimit - codePointCount < 0) { // NagramX: upstream has this backwards, so a theme change turned it red early
                 captionLimitView.setTextColor(getThemedColor(Theme.key_text_RedRegular));
             } else {
-                captionLimitView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+                captionLimitView.setTextColor(captionLimitColor());
             }
         }
         int color = getThemedColor(Theme.key_chat_messagePanelVoicePressed);
