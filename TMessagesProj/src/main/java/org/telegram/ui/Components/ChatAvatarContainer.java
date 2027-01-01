@@ -1699,6 +1699,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 }
             }
             newSubtitle = printString;
+            naxShortStatus = null; // NagramX: someone's name in it could match the previous one
             Integer type = MessagesController.getInstance(currentAccount).getPrintingStringType(parentFragment.getDialogId(), parentFragment.getThreadId());
             if (type != null && type == 5) {
                 newSubtitle = Emoji.replaceEmoji(newSubtitle, getSubtitlePaint().getFontMetricsInt(), false);
@@ -1709,7 +1710,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         lastSubtitleColorKey = useOnlineColor ? Theme.key_chat_status : Theme.key_actionBarDefaultSubtitle;
         // Refresh peer time-zone clock pill (no-op when not configured).
         updateTimeZonePill();
-        if (subtitleTextView != null) subtitleTextView.naxEllipsizeMiddle = chat == null && !useOnlineColor; // NagramX (#seen-at): a long last seen keeps its times, which come last
+        if (subtitleTextView != null) subtitleTextView.naxEllipsizeMiddle = (chat == null || onlineCount > 1) && !useOnlineColor; // NagramX (#seen-at): a long last seen keeps its times, and a group its online count, which come last
         if (lastSubtitle == null) {
             if (subtitleTextView != null) {
                 // NagramX: only between two plain statuses; "online" and typing have their own colour, and one paint draws both texts
