@@ -357,9 +357,9 @@ Select messages to *Pin all* (applies your pin choice to the whole selection) or
 
 ### Fullscreen message input <!-- #fullscreen-input --> <!-- #collapsing-header -->
 
-Tap the outward chevrons, or swipe up on the composer toolbar, to grow the input up to the chat header. Swipe down to shrink it. Swiping is on by default, under N-Settings → Chat → Composer Toolbar.
+Tap the chevrons, or swipe up on the composer toolbar, to grow the input up to the chat header. Swipe down to shrink it. Swiping is on by default, under N-Settings → Chat → Composer Toolbar.
 
-*Collapse chat header*, under N-Settings → Chat and off by default, thins the header to one line meanwhile. Its buttons and the pinned message move into ⋮; a playing track keeps its pause.
+*Collapse chat header*, in N-Settings → Chat, off by default, thins the header to one line meanwhile: name, time zone pill and a short status like *1½h ago*. Buttons and the pinned message move into ⋮; a playing track keeps its pause.
 
 <img height="260" alt="message input expanded to fill the space between the chat header and the keyboard, with a text formatting row along the bottom" src="docs/images/features/fullscreen-input-on.png" />
 
@@ -554,7 +554,7 @@ The chat title and its status line sit centered in the action bar, in a pill tha
 
 ### Shorter last-seen time <!-- #seen-at -->
 
-In English, a person's status reads **seen 1½h ago 14:05** or **seen 2mo ago Oct 03 14:05** instead of "last seen …", leaving the chat title more room in the header. The age is in minutes for the first hour, half hours for the first day, then calendar days and months. As time passes, only the changed digits roll over, in the time zone pill too. Always on.
+In English, a person's status reads **seen 1½h ago 14:05** or **seen 2mo ago Oct 03 14:05** instead of "last seen …", leaving the chat title more room in the header. The age is in minutes for the first hour, half hours for the first day, then calendar days and months. As time passes, only the changed digits roll over, in the time zone pill too. A status too long for the header is cut in the middle. Always on.
 
 ### Pinned message and player in one row <!-- #combined-pinned-player -->
 
