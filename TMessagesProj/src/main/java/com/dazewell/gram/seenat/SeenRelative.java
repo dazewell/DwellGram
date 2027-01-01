@@ -24,6 +24,11 @@ public final class SeenRelative {
         return "last seen %1$s".equals(LocaleController.getString(R.string.LastSeenFormatted));
     }
 
+    /** The status for a line it shares with the name: {@code 1½h ago}. A status that isn't English stays as it is. */
+    public static CharSequence shorten(CharSequence status) {
+        return status == null ? null : SeenAge.shorten(status.toString());
+    }
+
     /** {@code unixSec} is the last-seen moment the status was formatted from. */
     public static String append(String status, long unixSec) {
         if (status == null || "LOC_ERR".equals(status) || !applies()) {

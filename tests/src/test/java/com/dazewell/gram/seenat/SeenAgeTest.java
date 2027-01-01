@@ -116,4 +116,22 @@ public class SeenAgeTest {
         assertEquals("online", insert("online", "2026-06-10T14:05", "2026-06-10T15:35"));
         assertEquals("seen 14:05", insert("seen at 14:05", "2026-06-10T14:05", "2026-06-10T14:00"));
     }
+
+    @Test
+    public void theShortStatusKeepsOnlyTheAge() {
+        assertEquals("1½h ago", SeenAge.shorten("seen 1½h ago 14:05"));
+        assertEquals("2h ago", SeenAge.shorten("seen 2h ago yesterday 23:00"));
+        assertEquals("1y 3mo ago", SeenAge.shorten("seen 1y 3mo ago 10.03.25 12:00"));
+        assertEquals("yesterday", SeenAge.shorten("seen yesterday 13:00"));
+        assertEquals("seen now", SeenAge.shorten("seen now 14:05"));
+        assertEquals("recently", SeenAge.shorten("last seen recently"));
+        assertEquals("a long time ago", SeenAge.shorten("last seen a long time ago"));
+    }
+
+    @Test
+    public void aStatusWithNoAgeIsNotShortened() {
+        assertEquals("online", SeenAge.shorten("online"));
+        assertEquals("seen 14:05", SeenAge.shorten("seen 14:05"));
+        assertEquals("был(а) в 14:05", SeenAge.shorten("был(а) в 14:05"));
+    }
 }

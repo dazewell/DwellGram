@@ -92,6 +92,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private ActionBarMenuItem avatarOptionsMenuItem;
     private boolean avatarImageIsHidden;
     public com.dazewell.gram.headercollapse.HeaderCollapse naxHeaderCollapse; // NagramX (#collapsing-header): puts the name and the status on one line; null outside a chat
+    public CharSequence naxShortStatus; // NagramX (#collapsing-header): the part of the status that the collapsed header shows
     private SimpleTextView titleTextView;
     private AtomicReference<SimpleTextView> titleTextLargerCopyView = new AtomicReference<>();
     private SimpleTextView subtitleTextView;
@@ -630,7 +631,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (unscaleAvatar) {
             canvas.restore();
         }
-        if (naxCollapseSave >= 0) canvas.restoreToCount(naxCollapseSave);
+        if (naxCollapseSave >= 0) naxHeaderCollapse.endChild(canvas, child, naxCollapseSave);
         return b;
     }
 
@@ -641,10 +642,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         return super.dispatchTouchEvent(ev);
     }
 
-    // NagramX (#collapsing-header): the collapsed header is one line that opens the profile; the avatar and the pills it hides keep their place under it
+    // NagramX (#collapsing-header): the collapsed header is one line that opens the profile, but for its time zone pill; the avatar it hides keeps its place under it
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
-        return naxHeaderCollapse != null && naxHeaderCollapse.collapsed() || super.onInterceptTouchEvent(ev);
+        return naxHeaderCollapse != null && naxHeaderCollapse.interceptsTouch(ev) || super.onInterceptTouchEvent(ev);
     }
 
     protected boolean isCentered() {
@@ -1631,6 +1632,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             } else if (chat != null) {
                 TLRPC.ChatFull info = parentFragment.getCurrentChatInfo();
                 newSubtitle = getChatSubtitle(chat, info, onlineCount);
+                naxShortStatus = com.dazewell.gram.headercollapse.HeaderCollapse.shortChatStatus(newSubtitle, onlineCount); // NagramX
             } else if (user != null) {
                 TLRPC.User newUser = MessagesController.getInstance(currentAccount).getUser(user.id);
                 if (newUser != null) {
@@ -1661,6 +1663,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     useOnlineColor = isOnline[0];
                     // Append the peer's local time of their last-seen moment (no-op when not configured
                     // or when the status has no concrete timestamp, e.g. online/recently/week/month).
+                    naxShortStatus = com.dazewell.gram.seenat.SeenRelative.shorten(newStatus); // NagramX
                     newStatus = com.dazewell.gram.chattimezone.ChatTimeZoneRenderer.augmentLastSeen(newStatus, currentAccount, user);
                 }
                 newSubtitle = newStatus;
@@ -1696,6 +1699,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 }
             }
             newSubtitle = printString;
+            naxShortStatus = null; // NagramX: someone's name in it could match the previous one
             Integer type = MessagesController.getInstance(currentAccount).getPrintingStringType(parentFragment.getDialogId(), parentFragment.getThreadId());
             if (type != null && type == 5) {
                 newSubtitle = Emoji.replaceEmoji(newSubtitle, getSubtitlePaint().getFontMetricsInt(), false);
@@ -1706,6 +1710,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         lastSubtitleColorKey = useOnlineColor ? Theme.key_chat_status : Theme.key_actionBarDefaultSubtitle;
         // Refresh peer time-zone clock pill (no-op when not configured).
         updateTimeZonePill();
+        if (subtitleTextView != null) subtitleTextView.naxEllipsizeMiddle = (chat == null || onlineCount > 1) && !useOnlineColor; // NagramX (#seen-at): a long last seen keeps its times, and a group its online count, which come last
         if (lastSubtitle == null) {
             if (subtitleTextView != null) {
                 // NagramX: only between two plain statuses; "online" and typing have their own colour, and one paint draws both texts
@@ -2207,6 +2212,16 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     - com.dazewell.gram.chattimezone.ChatTimeZoneRenderer.emojiStatusGlyphWidth(emojiStatusDrawable);
         }
         return 0;
+    }
+
+    // NagramX (#collapsing-header): the pill shares the collapsed line
+    public View naxTitlePill() {
+        return tzClockPill;
+    }
+
+    // NagramX (#collapsing-header): how far the title's icon boxes reach past what they show
+    public int naxTitleSlack() {
+        return trailingDecorationSlack() + (titleTextView.getRightDrawable2() != null ? titleRightDrawable2Offset : 0);
     }
 
     // Unclamped left edge of the time-zone pill, from the title's current content.

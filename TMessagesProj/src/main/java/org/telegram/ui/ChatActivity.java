@@ -5139,28 +5139,7 @@ public class ChatActivity extends BaseFragment implements
             headerItem.setForceHidden(isTitleCentered());
             headerItem.setOnLongClickListener(v -> { presentFragment(new com.dazewell.gram.chatmenu.ChatMenuLayoutActivity()); return true; }); // NagramX: long-press ⋮ edits what it and the header show
             // NagramX (#collapsing-header): before any other row, so its own come first in the menu
-            nkHeaderCollapse = com.dazewell.gram.headercollapse.HeaderCollapse.install(actionBar, avatarContainer, headerItem, nkChatMenu, search, new com.dazewell.gram.headercollapse.HeaderCollapse.Host() {
-                @Override
-                public void onHeaderCollapseProgress() {
-                    checkUi_topPanelPositions();
-                    checkUi_topPanelLayoutVisibility();
-                }
-
-                @Override
-                public boolean hasPinnedStrip() {
-                    return pinnedMessageView != null && pinnedMessageView.getTag() == null && (!isThreadChat() || isTopic);
-                }
-
-                @Override
-                public void shrinkInput() {
-                    chatActivityEnterView.setMessageEditExpanded(false);
-                }
-
-                @Override
-                public void openPinned() {
-                    pinnedMessageView.performClick();
-                }
-            });
+            nkInstallHeaderCollapse();
 
             if (currentUser != null && currentUser.self && chatMode != MODE_SAVED) {
                 savedChatsItem = headerItem.lazilyAddSubItem(view_as_topics, R.drawable.msg_topics, LocaleController.getString(R.string.SavedViewAsChats));
@@ -5395,6 +5374,8 @@ public class ChatActivity extends BaseFragment implements
                 feeItemText.setVisibility(View.GONE);
             }
             nkChatMenu.finish(headerItem); // NagramX: the configurable rows take the user's order among the slots they occupy
+        } else if (chatMode == MODE_SCHEDULED) {
+            nkInstallHeaderCollapse(); // NagramX (#collapsing-header): no menu here, so nothing moves into one
         } else if (chatMode == MODE_EDIT_BUSINESS_LINK) {
             headerItem = menu.addItem(chat_menu_options, otherIcon);
             updateTopicsPanelItem();
@@ -14480,6 +14461,32 @@ public class ChatActivity extends BaseFragment implements
         }
 
         checkUi_topPanelPositions();
+    }
+
+    // NagramX (#collapsing-header)
+    private void nkInstallHeaderCollapse() {
+        nkHeaderCollapse = com.dazewell.gram.headercollapse.HeaderCollapse.install(actionBar, avatarContainer, headerItem, nkChatMenu, search, new com.dazewell.gram.headercollapse.HeaderCollapse.Host() {
+            @Override
+            public void onHeaderCollapseProgress() {
+                checkUi_topPanelPositions();
+                checkUi_topPanelLayoutVisibility();
+            }
+
+            @Override
+            public boolean hasPinnedStrip() {
+                return pinnedMessageView != null && pinnedMessageView.getTag() == null && (!isThreadChat() || isTopic);
+            }
+
+            @Override
+            public void shrinkInput() {
+                chatActivityEnterView.setMessageEditExpanded(false);
+            }
+
+            @Override
+            public void openPinned() {
+                pinnedMessageView.performClick();
+            }
+        });
     }
 
     private void checkUi_topPanelPositions() {
