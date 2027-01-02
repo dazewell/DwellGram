@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Loads the rest of an account's chat list, then finds out in which of the chats the user ever wrote (#chat-cleanup).
+ * Loads the rest of an account's chat list and Archive, then finds out in which of the chats the user ever wrote (#chat-cleanup).
  *
  * <p>LIST to CHECK to DONE, never back, all on the UI thread. Every answer that comes in later than its phase is dropped,
  * so {@link #stop} may be called at any time. A chat without an answer is UNKNOWN.
@@ -29,6 +29,7 @@ final class ChatCleanupScan implements NotificationCenter.NotificationCenterDele
     private static final int CHECK = 1;
     private static final int DONE = 2;
 
+    private static final int[] FOLDERS = {0, 1}; // the main list, the Archive
     private static final int PAGE = 100;
     private static final int MAX_PAGES = 3;
     private static final int PARALLEL = 4;
@@ -67,7 +68,7 @@ final class ChatCleanupScan implements NotificationCenter.NotificationCenterDele
     void skip() {
         if (phase == LIST) {
             MessagesController controller = MessagesController.getInstance(account);
-            listCut = !controller.isDialogsEndReached(0) || !controller.isServerDialogsEndReached(0);
+            for (int folder : FOLDERS) listCut |= !controller.isDialogsEndReached(folder) || !controller.isServerDialogsEndReached(folder);
             check();
         } else if (phase == CHECK) {
             finish();
@@ -114,15 +115,17 @@ final class ChatCleanupScan implements NotificationCenter.NotificationCenterDele
         if (phase != LIST) return;
         if (!contactsReady()) return;
         MessagesController controller = MessagesController.getInstance(account);
-        // loadDialogs itself posts dialogsNeedReload, so this also ends the recursion. After a failed page the flag stays
-        // set for good, which only skip() gets past.
-        if (controller.isLoadingDialogs(0)) return;
-        boolean fromCache = !controller.isDialogsEndReached(0);
-        if (fromCache || !controller.isServerDialogsEndReached(0)) {
-            controller.loadDialogs(0, -1, 100, fromCache);
-        } else {
-            check();
+        for (int folder : FOLDERS) {
+            // loadDialogs itself posts dialogsNeedReload, so this also ends the recursion. After a failed page the flag
+            // stays set for good, which only skip() gets past.
+            if (controller.isLoadingDialogs(folder)) return;
+            boolean fromCache = !controller.isDialogsEndReached(folder);
+            if (fromCache || !controller.isServerDialogsEndReached(folder)) {
+                controller.loadDialogs(folder, -1, 100, fromCache);
+                return;
+            }
         }
+        check();
     }
 
     private boolean contactsReady() {

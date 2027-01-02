@@ -31,7 +31,7 @@ final class ChatCleanupChats {
     private ChatCleanupChats() {}
 
     /**
-     * The private chats of the main list that may be offered at all, in the list's order. Left out is whatever the user
+     * The private chats that may be offered at all, those in the Archive too, in the list's order. Left out is whatever the user
      * has singled out: pinned chats, chats added to a folder by hand, tracked people, and chats with a setting of their
      * own, which may also hide their name or last message.
      */
@@ -49,7 +49,7 @@ final class ChatCleanupChats {
         Map<Long, TLRPC.User> chats = new LinkedHashMap<>();
         for (TLRPC.Dialog dialog : controller.getAllDialogs()) {
             long id = dialog.id;
-            if (dialog.folder_id != 0 || dialog.pinned || !DialogObject.isUserDialog(id) || kept.contains(id)
+            if (dialog.pinned || !DialogObject.isUserDialog(id) || kept.contains(id)
                     || UserObject.isReplyUser(id) || controller.isPromoDialog(id, false) || tracker.hasEntry(id)) continue;
             TLRPC.User user = controller.getUser(id);
             // without the access hash the server refuses the whole request that names the chat

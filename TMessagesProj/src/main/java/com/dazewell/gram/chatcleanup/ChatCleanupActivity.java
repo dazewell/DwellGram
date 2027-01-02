@@ -52,7 +52,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Private chats of the main list that are likely junk, to archive, delete or block many at once (#chat-cleanup).
+ * Private chats that are likely junk, to archive, delete or block many at once (#chat-cleanup). The main list and the
+ * Archive are shown one at a time, and a button only ever acts on the one shown.
  *
  * <p>Nothing is listed until {@link ChatCleanupScan} is done, and the selection it starts with is made once, then. From
  * there a chat is only ever selected by hand. The rows are made anew from the app's current state on every change and
@@ -61,6 +62,8 @@ import java.util.Set;
 public class ChatCleanupActivity extends UniversalFragment implements NotificationCenter.NotificationCenterDelegate {
 
     private static final int BUTTON_SKIP = 1;
+    private static final int RADIO_MAIN = 2;
+    private static final int RADIO_ARCHIVE = 3;
     private static final int[] GROUPS = {ChatCleanupRules.DELETED, ChatCleanupRules.STRANGER, ChatCleanupRules.SPAM, ChatCleanupRules.BOT};
     private static final int BOTTOM_HEIGHT = 68;
     private static final int PREVIEW_LENGTH = 100;
@@ -82,7 +85,11 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         }
     }
 
+    /** Of the shown place only, while the selection is kept for both. */
     private final ArrayList<Row> rows = new ArrayList<>();
+    private boolean inArchive;
+    private int countMain;
+    private int countArchive;
     private final Set<Long> selected = new HashSet<>();
     /** Dealt with here, though the app may still hold the chat for a moment. */
     private final Set<Long> gone = new HashSet<>();
@@ -95,7 +102,7 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
     private Bulletin pendingBulletin;
 
     private FrameLayout bottom;
-    private ButtonWithCounterView archiveButton;
+    private ButtonWithCounterView mainButton;
     private ImageView removeButton;
     private ItemOptions menu;
 
@@ -165,7 +172,7 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         AndroidUtilities.cancelRunOnUIThread(refresh);
         if (!scan.isDone()) return;
         rows.clear();
-        unchecked = 0;
+        unchecked = countMain = countArchive = 0;
         Set<Long> listed = new HashSet<>();
         for (Map.Entry<Long, TLRPC.User> chat : ChatCleanupChats.eligible(currentAccount).entrySet()) {
             long id = chat.getKey();
@@ -174,20 +181,30 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
                 scan.markWrote(id);
                 selected.remove(id); // answered since it was selected
             }
+            TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(id);
+            boolean archived = dialog != null && dialog.folder_id != 0;
             int wrote = scan.wrote(id);
             int group = ChatCleanupChats.group(currentAccount, chat.getValue(), wrote);
             if (group == ChatCleanupRules.NONE) {
-                if (wrote == ChatCleanupRules.UNKNOWN && ChatCleanupChats.group(currentAccount, chat.getValue(), ChatCleanupRules.NEVER_WROTE) != ChatCleanupRules.NONE) unchecked++;
+                if (archived == inArchive && wrote == ChatCleanupRules.UNKNOWN && ChatCleanupChats.group(currentAccount, chat.getValue(), ChatCleanupRules.NEVER_WROTE) != ChatCleanupRules.NONE) unchecked++;
                 continue;
             }
             listed.add(id);
             if (!selectionMade && scan.areContactsKnown() && ChatCleanupRules.selectedAtFirst(group, wrote)) selected.add(id);
-            TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(id);
+            if (archived) countArchive++;
+            else countMain++;
+            if (archived != inArchive) continue;
             int date = dialog == null ? 0 : dialog.last_message_date;
             rows.add(new Row(chat.getValue(), group, date, status(id, date)));
         }
-        selectionMade = true;
         selected.retainAll(listed);
+        boolean first = !selectionMade;
+        selectionMade = true;
+        if (first && countMain == 0 && countArchive > 0) {
+            inArchive = true;
+            refreshRows();
+            return;
+        }
         // the list's own order, newest first, except for the bots: the silent ones are the likely junk
         rows.sort((a, b) -> a.group != b.group ? Integer.compare(a.group, b.group)
                 : a.group == ChatCleanupRules.BOT ? Integer.compare(a.date, b.date) : 0);
@@ -216,6 +233,12 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         return ids;
     }
 
+    private int countSelected() {
+        int count = 0;
+        for (int group : GROUPS) count += countSelected(group);
+        return count;
+    }
+
     private int countSelected(int group) {
         int count = 0;
         for (Row row : rows) {
@@ -242,6 +265,11 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
                 items.add(UItem.asShadow(getString(R.string.ChatCleanupSkipInfo)));
             }
             return;
+        }
+        if (inArchive || countArchive > 0) {
+            items.add(UItem.asRadio(RADIO_MAIN, getString(R.string.ChatCleanupMainList), String.valueOf(countMain)).setChecked(!inArchive));
+            items.add(UItem.asRadio(RADIO_ARCHIVE, getString(R.string.ChatCleanupInArchive), String.valueOf(countArchive)).setChecked(inArchive));
+            items.add(UItem.asShadow(null));
         }
         for (int group : GROUPS) {
             int count = countAll(group);
@@ -289,10 +317,12 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
     private void updateList(boolean animated) {
         if (listView == null) return;
         listView.adapter.update(animated);
-        archiveButton.setCount(selected.size(), animated);
-        archiveButton.setEnabled(!selected.isEmpty());
-        removeButton.setEnabled(!selected.isEmpty());
-        removeButton.setAlpha(selected.isEmpty() ? 0.5f : 1f);
+        int count = countSelected();
+        mainButton.setText(getString(inArchive ? R.string.Delete : R.string.ChatCleanupArchive), false);
+        mainButton.setCount(count, animated);
+        mainButton.setEnabled(count > 0);
+        removeButton.setEnabled(count > 0);
+        removeButton.setAlpha(count > 0 ? 1f : 0.5f);
         int visibility = rows.isEmpty() ? View.GONE : View.VISIBLE;
         if (bottom.getVisibility() != visibility) {
             bottom.setVisibility(visibility);
@@ -304,6 +334,9 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
     protected void onClick(UItem item, View view, int position, float x, float y) {
         if (item.id == BUTTON_SKIP && !scan.isDone()) {
             scan.skip();
+        } else if (item.id == RADIO_MAIN || item.id == RADIO_ARCHIVE) {
+            inArchive = item.id == RADIO_ARCHIVE;
+            refreshRows();
         } else if (item.object instanceof Row) {
             long id = ((Row) item.object).user.id;
             if (!selected.remove(id)) selected.add(id);
@@ -330,7 +363,10 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         if (ids.isEmpty()) return;
         commitArchive(); // the previous one, whose bar this one's replaces
         ChatCleanupChats.Choice choice = new ChatCleanupChats.Choice(currentAccount, ids);
-        Runnable commit = () -> ChatCleanupActions.archiveAndMute(currentAccount, choice);
+        Runnable commit = () -> {
+            ChatCleanupActions.archiveAndMute(currentAccount, choice);
+            gone.removeAll(ids); // they are listed in the Archive now
+        };
         hideRows(ids);
         if (!BulletinFactory.canShowBulletin(this)) {
             commit.run();
@@ -382,7 +418,8 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
     }
 
     private void confirmDelete() {
-        int count = selection().size();
+        ArrayList<Long> asked = selection();
+        int count = asked.size();
         if (count == 0 || getParentActivity() == null) return;
         // most of them were selected by the page and not by hand, so say what is among them
         StringBuilder message = new StringBuilder();
@@ -396,6 +433,7 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
                 .setMessage(message)
                 .setPositiveButton(getString(R.string.Delete), (d, which) -> {
                     ArrayList<Long> ids = selection();
+                    ids.retainAll(asked); // a selected chat may have been archived on another device meanwhile
                     hideRows(ids);
                     ChatCleanupActions.delete(currentAccount, ids);
                 })
@@ -453,9 +491,11 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         listView.setSections();
         listView.setSectionsDrawBackground(true);
 
-        archiveButton = new ButtonWithCounterView(context, getResourceProvider()).setRound();
-        archiveButton.setText(getString(R.string.ChatCleanupArchive), false);
-        archiveButton.setOnClickListener(v -> archive());
+        mainButton = new ButtonWithCounterView(context, getResourceProvider()).setRound();
+        mainButton.setOnClickListener(v -> {
+            if (inArchive) confirmDelete();
+            else archive();
+        });
 
         removeButton = new ImageView(context);
         removeButton.setScaleType(ImageView.ScaleType.CENTER);
@@ -471,7 +511,7 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         boolean rtl = LocaleController.isRTL;
         bottom = new FrameLayout(context);
         bottom.setBackground(getBaseSimpleGlass().createNavigationBarFadeDrawable(bottom));
-        bottom.addView(archiveButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, rtl ? 66 : 10, 10, rtl ? 10 : 66, 10));
+        bottom.addView(mainButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, rtl ? 66 : 10, 10, rtl ? 10 : 66, 10));
         bottom.addView(removeButton, LayoutHelper.createFrame(48, 48, Gravity.BOTTOM | (rtl ? Gravity.LEFT : Gravity.RIGHT), 10, 10, 10, 10));
         bottom.setVisibility(View.GONE);
         contentView.addView(bottom, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, BOTTOM_HEIGHT, Gravity.BOTTOM));

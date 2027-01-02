@@ -118,6 +118,8 @@
     <string name="ChatCleanupSkip">Show what\'s found so far</string>
     <string name="ChatCleanupSkipInfo">Telegram is answering slowly. You can keep waiting, or go on without the chats that aren\'t checked yet.</string>
     <string name="ChatCleanupEmpty">Nothing to clean up</string>
+    <string name="ChatCleanupMainList">Main list</string>
+    <string name="ChatCleanupInArchive">Archive</string>
     <string name="ChatCleanupDeleted">Deleted accounts</string>
     <string name="ChatCleanupDeletedInfo">Chats you wrote in aren\'t selected.</string>
     <string name="ChatCleanupStrangers">Strangers</string>
