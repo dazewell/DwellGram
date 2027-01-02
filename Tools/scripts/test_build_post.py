@@ -120,6 +120,10 @@ class UsersBlockTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self.sources("## For users\n### New: X\nY.\n" + text)[0].where, ["A → B"])
 
+    def test_a_one_step_path_needs_no_bullet(self):
+        text = "## For users\n### New: X\nY.\n**Where:**\nMain screen\nMore words."
+        self.assertEqual(self.sources(text)[0].where, ["Main screen"])
+
     def test_headings_and_rules_between_things(self):
         text = "## For users\nIntro.\n### New — X\nY.\n\n---\n\n### Z\nW.\n\n---\n_Generated_"
         self.assertEqual([(s.kind, s.feature, s.changed) for s in self.sources(text)], [("new", "X", "Y."), ("", "Z", "W.")])

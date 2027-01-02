@@ -195,7 +195,7 @@ def read_users_block(block: str, change=None) -> list | None:
                 listing, labelled = False, True
             elif listing and where and not bullet and re.match(r"\s+\S", line):  # a wrapped path
                 content = f"{where.pop()} {content}"
-            elif listing and content and not bullet and not re.search(r"→|->|›| > ", content):
+            elif listing and where and content and not bullet and not re.search(r"→|->|›| > ", content):
                 listing = False
             if listing:
                 where += [content] if content else []
