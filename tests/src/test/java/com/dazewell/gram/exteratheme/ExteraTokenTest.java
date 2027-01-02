@@ -50,6 +50,7 @@ public class ExteraTokenTest {
     public void aTrailingHHarmonizesOnlyAValue() {
         assertTrue(ExteraToken.parse("#327fe5h").harmonized);
         assertEquals("#327fe5", ExteraToken.parse("#327fe5h").name);
+        assertEquals("#abcdef", ExteraToken.parse("#abcdefh").name);
         assertEquals("-14643754", ExteraToken.parse("-14643754h").name);
         assertFalse(ExteraToken.parse("surfaceContainerHigh").harmonized);
         assertEquals("surfaceContainerHigh", ExteraToken.parse("surfaceContainerHigh").name);

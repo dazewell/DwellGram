@@ -575,7 +575,7 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
                     boolean showReorder = uiCallback.actionModeShowing() && position >= downloadingFilesStartRow && position < downloadingFilesEndRow;
                     if (type == 1) {
                         Cell view = (Cell) holder.itemView;
-                        ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(null));
+                        ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(null)); // NagramX: Extera Dark's lists sit on its page tone
                         int oldId = view.sharedDocumentCell.getMessage() == null ? 0 : view.sharedDocumentCell.getMessage().getId();
                         view.sharedDocumentCell.setDocument(messageObject, true);
                         messageHashIdTmp.set(view.sharedDocumentCell.getMessage().getId(), view.sharedDocumentCell.getMessage().getDialogId());

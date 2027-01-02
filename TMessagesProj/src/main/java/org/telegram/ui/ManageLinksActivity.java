@@ -683,8 +683,7 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
         linkIcon = ContextCompat.getDrawable(context, R.drawable.msg_link_1).mutate();
         linkIconRevoked = ContextCompat.getDrawable(context, R.drawable.msg_link_2).mutate();
         linkIconRevenue = ContextCompat.getDrawable(context, R.drawable.large_income);
-        linkIcon.setColorFilter(new PorterDuffColorFilter(com.dazewell.gram.exteratheme.ExteraMonet.onAccentColor(), PorterDuff.Mode.MULTIPLY)); // NagramX: white is unreadable on Extera's pale circles
-        if (com.dazewell.gram.exteratheme.ExteraMonet.paints(null)) linkIconRevoked.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_sharedMedia_linkPlaceholderText), PorterDuff.Mode.SRC_IN));
+        updateLinkIcons();
         updateRows(true);
 
         timeDif = getConnectionsManager().getCurrentTime() - (System.currentTimeMillis() / 1000L);
@@ -1787,7 +1786,15 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
         }
     }
 
+    private void updateLinkIcons() {
+        linkIcon.setColorFilter(new PorterDuffColorFilter(com.dazewell.gram.exteratheme.ExteraMonet.onAccentColor(), PorterDuff.Mode.MULTIPLY)); // NagramX: white is unreadable on Extera's pale circles
+        linkIconRevoked.setColorFilter(com.dazewell.gram.exteratheme.ExteraMonet.paints(null) ? new PorterDuffColorFilter(Theme.getColor(Theme.key_sharedMedia_linkPlaceholderText), PorterDuff.Mode.SRC_IN) : null);
+    }
+
     private void cellDelegateThemeColors() {
+        if (linkIcon != null) {
+            updateLinkIcons();
+        }
         if (listView != null) {
             int count = listView.getChildCount();
             for (int a = 0; a < count; a++) {

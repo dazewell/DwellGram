@@ -52,8 +52,8 @@ final class ExteraToken {
         if (reference) {
             name = name.substring(1);
         }
-        // A role such as surfaceContainerHigh ends in h too, but only a value to harmonize has a digit in it.
-        final boolean harmonized = !reference && name.endsWith("h") && name.chars().anyMatch(Character::isDigit);
+        // A role such as surfaceContainerHigh ends in h too, but only a value to harmonize is a # literal or has a digit in it.
+        final boolean harmonized = !reference && name.endsWith("h") && (name.startsWith("#") || name.chars().anyMatch(Character::isDigit));
         if (harmonized) {
             name = name.substring(0, name.length() - 1);
         }

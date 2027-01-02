@@ -600,7 +600,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             }
         };
 
-        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundWhite, com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(getResourceProvider()));
+        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundWhite, com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(getResourceProvider())); // NagramX: Extera Dark's lists sit on its page tone
         actionBar.setAddToContainer(false);
         actionBar.setCastShadows(false);
         actionBar.setClipContent(true);
@@ -1396,7 +1396,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         searchContainer.setVisibility(View.GONE);
         fullscreenView.addView(searchContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 44, 0, 0));
 
-        ThemeBind.backgroundColor(searchContainer, Theme.key_windowBackgroundWhite, com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(getResourceProvider()));
+        ThemeBind.backgroundColor(searchContainer, Theme.key_windowBackgroundWhite, com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(getResourceProvider())); // NagramX: Extera Dark's lists sit on its page tone
 
         actionBar.setDrawBlurBackground(this::drawActionBarBlur);
 
@@ -2114,7 +2114,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         if (searchTabsView == null) {
             searchTabsView = searchContainer.createTabsView(false, 8);
             if (parentDialogsActivity != null) {
-                ThemeBind.backgroundColor(searchTabsView, Theme.key_windowBackgroundWhite, com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(getResourceProvider()));
+                ThemeBind.backgroundColor(searchTabsView, Theme.key_windowBackgroundWhite, com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(getResourceProvider())); // NagramX: Extera Dark's lists sit on its page tone
             }
             fullscreenView.addView(searchTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44));
         }

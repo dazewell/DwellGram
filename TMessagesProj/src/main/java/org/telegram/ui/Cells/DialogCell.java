@@ -5274,9 +5274,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
 
-    // NagramX: Extera Dark's lists sit on its page tone, not its card tone, so anything that blends into the row does too
-    private static int listBackgroundKey() {
-        return com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_windowBackgroundWhite);
+    // NagramX: Extera Dark's lists sit on its page tone, not its card tone, so anything that blends into the row does too; a profile's Saved Messages rows are cards
+    private int listBackgroundKey() {
+        return isSavedDialog ? Theme.key_windowBackgroundWhite : com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_windowBackgroundWhite);
     }
 
     private int reorderGradientLastColor;

@@ -70,6 +70,7 @@ public final class ExteraMonet {
 
     /** The color of one {@code key=value} line. A reference reads as 0 until {@link #resolveReferences}. */
     public int read(String key, String value) {
+        references.remove(key); // the last line for a key wins
         final Integer cached = cache.get(value);
         if (cached != null) {
             return cached;
@@ -184,6 +185,11 @@ public final class ExteraMonet {
         }
         final Theme.ThemeInfo theme = Theme.getActiveTheme();
         return theme != null && theme.isExteraFamily() && theme.isMonetDark() ? Theme.key_windowBackgroundGray : key;
+    }
+
+    /** For surfaces that are also drawn inside a chat, which may have its own theme. */
+    public static int chatListKey(int key, Theme.ResourcesProvider provider) {
+        return paints(provider) ? chatListKey(key) : key;
     }
 
     // Static, because ThemeBind holds providers weakly and re-reads them when the theme changes.

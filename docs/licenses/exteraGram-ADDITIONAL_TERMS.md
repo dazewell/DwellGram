@@ -1,7 +1,7 @@
 # Additional terms
 
 exteraGram is licensed under the GNU General Public License, version 3 or any later version (see
-[LICENSE](LICENSE)). The terms below supplement that license as permitted by its section 7.
+[LICENSE](../../LICENSE)). The terms below supplement that license as permitted by its section 7.
 
 ## Covered material
 

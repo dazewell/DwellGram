@@ -1078,7 +1078,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             rect.set(x, countTop, x + countWidth + dp(11), countTop + dp(23));
             final boolean countMuted = MessagesController.getInstance(currentAccount).isDialogMuted(dialog_id, 0);
             canvas.drawRoundRect(rect, 11.5f * AndroidUtilities.density, 11.5f * AndroidUtilities.density, countMuted ? Theme.dialogs_countGrayPaint : Theme.dialogs_countPaint);
-            if (countMuted) Theme.dialogs_countTextPaint.setColor(Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.mutedCounterTextKey(resourcesProvider), resourcesProvider)); // NagramX: the shared paint is set back below
+            if (countMuted) Theme.dialogs_countTextPaint.setColor(Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.mutedCounterTextKey(resourcesProvider), resourcesProvider)); // NagramX: the normal text is unreadable on Extera's muted counter; the shared paint is set back below
             canvas.save();
             canvas.translate(countLeft, countTop + dp(4));
             countLayout.draw(canvas);
