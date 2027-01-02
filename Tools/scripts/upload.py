@@ -85,6 +85,9 @@ def get_document() -> list["InputMediaDocument"]:
     documents[-1].caption = get_caption()
     return documents
 
+class Refused(Exception):
+    """Telegram answered no, so nothing was sent. Any other failure may hide a yes."""
+
 def call_bot_api(token: str, method: str, **params):
     # Pyrogram doesn't know rich messages, so these few calls go over HTTP.
     request = urllib.request.Request(
@@ -97,13 +100,15 @@ def call_bot_api(token: str, method: str, **params):
             with urllib.request.urlopen(request, timeout=120) as response:
                 return json.load(response)["result"]
         except urllib.error.HTTPError as e:
+            if e.code >= 500:
+                raise
             try:
                 answer = json.loads(e.read())
             except ValueError:
                 answer = {}
             wait = (answer.get("parameters") or {}).get("retry_after")
             if not wait or wait > MAX_FLOOD_WAIT or attempt == 2:
-                raise RuntimeError(f"{method}: {answer.get('description') or e.code}") from None
+                raise Refused(f"{method}: {answer.get('description') or e.code}") from None
             print(f"flood wait {wait}s, sleeping", flush=True)
             time.sleep(wait + 1)
 
@@ -112,7 +117,10 @@ def get_file_id(token: str, chat_id: int, message_id: int) -> str:
     # onto itself for a moment.
     copy = call_bot_api(token, "forwardMessage", chat_id=chat_id, from_chat_id=chat_id,
                         message_id=message_id, disable_notification=True)
-    call_bot_api(token, "deleteMessage", chat_id=chat_id, message_id=copy["message_id"])
+    try:
+        call_bot_api(token, "deleteMessage", chat_id=chat_id, message_id=copy["message_id"])
+    except Exception as e:
+        print(f"::warning::message {copy['message_id']} in {chat_id} needs deleting by hand: {e!r}", flush=True)
     return copy["document"]["file_id"]
 
 def send_rich_post(token: str, target: str, album_chat: int, album_ids: list) -> bool:
@@ -131,7 +139,7 @@ def send_rich_post(token: str, target: str, album_chat: int, album_ids: list) ->
             try:
                 call_bot_api(token, "sendRichMessage", chat_id=target, rich_message={"html": version, "media": media})
                 return True
-            except RuntimeError as e:
+            except Refused as e:
                 print(f"::warning::rich post refused: {e}", flush=True)
     except Exception as e:
         print(f"::warning::rich post not sent: {e!r}", flush=True)
@@ -295,7 +303,12 @@ async def deliver(client: "Client", token: str, target: str):
             print(f"::warning::the update channel did not take the album: {e!r}", flush=True)
         else:
             if not await to_thread(send_rich_post, token, target, album_chat, [m.id for m in sent]):
-                await copy_album(client, target, album_chat, sent[0].id, [""] * (len(sent) - 1) + [caption])
+                try:
+                    await copy_album(client, target, album_chat, sent[0].id, [""] * (len(sent) - 1) + [caption])
+                except Exception:
+                    # The run fails, but the app can still have the build.
+                    await publish_update(client, sent, caption)
+                    raise
             return sent, caption
     return await send_to_channel(client, target)
 

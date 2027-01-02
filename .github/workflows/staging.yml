@@ -394,7 +394,7 @@ jobs:
             export BRANCH="$PUSH_BRANCH"
           fi
           export COMMIT_ID="$SHA"
-          # Send both package variants as one Telegram album.
+          # Send both package variants in one post.
           python -m pip install -r Tools/scripts/requirements.txt
           export ARTIFACTS_PATH="artifacts"
           python Tools/scripts/upload.py ${{ secrets.HELPER_BOT_TOKEN }} ${{ secrets.HELPER_BOT_TARGET }} "$BUILD_TYPE"

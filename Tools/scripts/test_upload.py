@@ -1,5 +1,6 @@
 """Unit tests for upload.py: the caption it sends and the self-update posts."""
 import asyncio
+import io
 import json
 import os
 import sys
@@ -87,7 +88,7 @@ class DeliverTests(unittest.TestCase):
     """Where a dev build's album and rich post go, and what happens when Telegram says no."""
     RICH = f"<h2>News</h2>{upload.FILES}<details><summary>Screenshot</summary><img src=\"u\"/></details>end"
 
-    def _deliver(self, refuse=lambda method, params: False, album_fails=False, target="-100999", **env):
+    def _deliver(self, refuse=lambda method, params: False, error=upload.Refused, album_fails=False, target="-100999", **env):
         upload.build_type = env.pop("build_type", "staging")
         sent_to, copied, calls = [], [], []
 
@@ -104,7 +105,7 @@ class DeliverTests(unittest.TestCase):
         def api(token, method, **params):
             calls.append((method, params))
             if refuse(method, params):
-                raise RuntimeError("refused")
+                raise error("no")
             return {"message_id": 50, "document": {"file_id": f"f{params.get('message_id')}"}}
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -135,12 +136,29 @@ class DeliverTests(unittest.TestCase):
         self.assertTrue(calls[-1][1]["rich_message"]["html"].endswith("end"))
 
     def test_any_refusal_still_delivers_the_album(self):
-        for method in ("forwardMessage", "deleteMessage", "sendRichMessage"):
+        for method in ("forwardMessage", "sendRichMessage"):
             with self.subTest(method=method):
                 _, copied, _ = self._deliver(refuse=lambda m, _: m == method)
                 self.assertEqual(copied, [(-100999, -100123, 10, ["", "caption"])])
         sent_to, _, calls = self._deliver(album_fails=True)
         self.assertEqual((sent_to, calls), ([-100123, "-100999"], []))
+
+    def test_a_lost_answer_is_not_sent_again_as_a_rich_post(self):
+        _, copied, calls = self._deliver(refuse=lambda m, _: m == "sendRichMessage", error=TimeoutError)
+        self.assertEqual([m for m, _ in calls].count("sendRichMessage"), 1)
+        self.assertEqual(len(copied), 1)
+
+    def test_a_forward_left_behind_does_not_cost_the_post(self):
+        _, copied, calls = self._deliver(refuse=lambda m, _: m == "deleteMessage", error=TimeoutError)
+        self.assertEqual((copied, calls[-1][0]), ([], "sendRichMessage"))
+
+    def test_only_a_real_no_counts_as_refused(self):
+        for code, expected in ((400, upload.Refused), (502, upload.urllib.error.HTTPError)):
+            answer = upload.urllib.error.HTTPError("https://x/botSECRET/y", code, "m", {}, io.BytesIO(b'{"description":"d"}'))
+            with self.subTest(code=code), mock.patch.object(upload.urllib.request, "urlopen", side_effect=answer), \
+                    self.assertRaises(expected) as caught:
+                upload.call_bot_api("SECRET", "sendRichMessage")
+            self.assertNotIn("SECRET", repr(caught.exception))
 
     def test_everything_else_goes_straight_to_the_target(self):
         for env in ({"build_type": "test"}, {"BRANCH": "x"}, {"UPDATE_CHANNEL_ID": "0"}, {"RICH_FILE": ""},
