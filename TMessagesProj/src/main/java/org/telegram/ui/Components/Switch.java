@@ -622,7 +622,8 @@ public class Switch extends View implements Theme.Colorable {
         int thumbCheckedKey = thumbCheckedColorKey;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MonetHelper.useMonetMd3Colors()) {
             trackCheckedFillKey = Theme.key_dialogRoundCheckBox;
-            thumbCheckedKey = Theme.getActiveTheme().isMonetNight()
+            thumbCheckedKey = Theme.getActiveTheme().isExteraFamily() ? Theme.key_switchTrackBlueThumbChecked // NagramX: onPrimary; the keys below hold other tones in Extera's palette
+                    : Theme.getActiveTheme().isMonetNight()
                     ? Theme.key_statisticChartRipple // a1_800
                     : Theme.key_chat_outInstant; // a1_10
         }

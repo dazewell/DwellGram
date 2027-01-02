@@ -20,6 +20,7 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
     private int translationRow;
     private int datacenterStatusRow;
     private int acknowledgmentsRow;
+    private int exteraThemesRow;
 
     @Override
     protected void updateRows() {
@@ -29,11 +30,13 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
         translationRow = addRow();
         datacenterStatusRow = addRow();
         acknowledgmentsRow = addRow();
+        exteraThemesRow = addRow();
 
         nameRow(R.string.SourceCode, sourceCodeRow);
         nameRow(R.string.TransSite, translationRow);
         nameRow(R.string.DatacenterStatus, datacenterStatusRow);
         nameRow(R.string.Acknowledgments, acknowledgmentsRow);
+        nameRow(R.string.ExteraThemesCredit, exteraThemesRow);
     }
 
     @Override
@@ -52,6 +55,9 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
         } else if (position == acknowledgmentsRow) {
             // NagramX: credits the upstream project this fork is built on, not this app itself
             Browser.openUrl(getParentActivity(), "https://github.com/risin42/NagramX");
+        } else if (position == exteraThemesRow) {
+            // NagramX: exteraGram's license asks for this notice and link wherever the app shows its own legal notices
+            Browser.openUrl(getParentActivity(), "https://github.com/exteraSquad/exteraGram");
         }
     }
 
@@ -77,7 +83,9 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
                 } else if (position == datacenterStatusRow) {
                     textCell.setText(getString(R.string.DatacenterStatus), true);
                 } else if (position == acknowledgmentsRow) {
-                    textCell.setTextAndValue(getString(R.string.Acknowledgments), "NagramX", false);
+                    textCell.setTextAndValue(getString(R.string.Acknowledgments), "NagramX", true);
+                } else if (position == exteraThemesRow) {
+                    textCell.setTextAndValue(getString(R.string.ExteraThemesCredit), "exteraGram", false);
                 }
             }
         }

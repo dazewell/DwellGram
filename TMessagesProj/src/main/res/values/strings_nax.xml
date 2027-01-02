@@ -1297,4 +1297,5 @@
     <string name="PastedImagesDiscarded">%1$d pasted images discarded.</string>
     <string name="KeepChatStill">Keep chat still when keyboard opens</string>
     <string name="KeepChatStillNotice">Messages stay where they are when the keyboard or the emoji panel opens. The message you reply to stays in view.</string>
+    <string name="ExteraThemesCredit">Extera themes are based on</string>
 </resources>

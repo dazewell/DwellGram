@@ -297,7 +297,7 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
         super(fragment.getParentActivity());
         parentFragment = fragment;
         Context context = parentActivity = fragment.getParentActivity();
-        ThemeBind.backgroundColor(this, Theme.key_windowBackgroundWhite);
+        ThemeBind.backgroundColor(this, Theme.key_windowBackgroundWhite, com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(null));
         recyclerListView = new RecyclerListView(context) {
 
             @Override

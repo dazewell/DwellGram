@@ -3233,15 +3233,31 @@ first (`EmojiHelper.java:348`).
 
 ## A Monet token in an `.attheme` must start with `a`, `n` or `monet`
 
-`Theme.getThemeFileValues()` (`Theme.java:7778`) passes a value to
+`Theme.getThemeFileValues()` (`Theme.java:7519`) passes a value to
 `MonetHelper.getColor()` only when it starts with `a`, `n` or `monet`
-(`Theme.java:7818`). Any other value goes to `Utilities.parseInt()` (`:7821`)
+(`Theme.java:7564`). Any other value goes to `Utilities.parseInt()` (`:7567`)
 and comes out as 0, which is transparent. Registering a new token in
 `MonetHelper`'s `ids` map is not enough. A token named `gboardSurfaceDark`
-painted the composer black on device. `Tools/scripts/VerifyExteraThemes.java`
-now fails on such a token.
+painted the composer black on device.
 
-*(Established 2026-11-14, `#gboard-themes`.)*
+A file whose first line is `monetScheme=light` or `monetScheme=dark` is exempt:
+every value in it goes to `ExteraMonet.read()` instead (`Theme.java:7557`), which
+has exteraGram's grammar (`surfaceContainer`, `primary(a=12)`, `@otherKey`). The
+Extera and Gboard assets are such files, and `Tools/scripts/VerifyExteraThemes.java`
+fails on a value it can't read.
+
+*(Established 2026-11-14, `#gboard-themes`; updated 2027-01-02, `#extera-themes`.)*
+
+## Extera Dark's `windowBackgroundWhite` is a card, not a page
+
+In `monet_extera_dark.attheme` `windowBackgroundWhite` is brighter than
+`windowBackgroundGray`, and the chat list belongs on the grey one. Upstream paints
+chat lists with the white key, so those places go through
+`ExteraMonet.chatListKey()`. A new or merged line that fills or outlines something
+on a chat row with `key_windowBackgroundWhite` shows up as a lighter patch in Extera
+Dark and Gboard Dark only.
+
+*(Established 2027-01-02, `#extera-themes`; read from exteraGram's source.)*
 
 ## Typed emoji only get the emoji pack once something spans them
 

@@ -180,7 +180,7 @@ public class PostsSearchContainer extends FrameLayout {
     }
 
     public void updateColors() {
-        emptyParentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        emptyParentView.setBackgroundColor(Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_windowBackgroundWhite)));
         emptyTitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         emptyUnderButtonTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         emptyTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
