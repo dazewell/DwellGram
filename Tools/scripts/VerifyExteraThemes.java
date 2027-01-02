@@ -61,8 +61,8 @@ public class VerifyExteraThemes {
             }
             values.remove("monetScheme");
             // ExteraMonet.mutedCounterTextKey() relies on this pair
-            if (!"secondaryContainer".equals(values.get("chats_unreadCounterMuted")) || !"onSecondaryContainer".equals(values.get("chat_serviceText"))) {
-                problems.add("chat_serviceText is not the text colour of chats_unreadCounterMuted");
+            if (!"secondaryContainer".equals(values.get("chats_unreadCounterMuted")) || !"onSecondaryContainer".equals(values.get("sharedMedia_linkPlaceholderText"))) {
+                problems.add("sharedMedia_linkPlaceholderText is not the text colour of chats_unreadCounterMuted");
             }
             values.forEach((key, value) -> {
                 if (!keys.contains(key)) {

@@ -4937,7 +4937,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 final int color = Theme.getColor(isCounterMuted()
                     ? Theme.key_chats_unreadCounterMuted : Theme.key_chats_unreadCounter, resourcesProvider);
                 if (gramTransferColor != color) {
-                    gramTransferDrawable.getDrawable(1).setColorFilter(new PorterDuffColorFilter(!com.dazewell.gram.exteratheme.ExteraMonet.paints(resourcesProvider) ? Color.WHITE : Theme.getColor(isCounterMuted() ? Theme.key_chat_serviceText : Theme.key_chats_unreadCounterText, resourcesProvider), PorterDuff.Mode.SRC_IN)); // NagramX: white is unreadable on Extera's pale badges
+                    gramTransferDrawable.getDrawable(1).setColorFilter(new PorterDuffColorFilter(!com.dazewell.gram.exteratheme.ExteraMonet.paints(resourcesProvider) ? Color.WHITE : Theme.getColor(isCounterMuted() ? Theme.key_sharedMedia_linkPlaceholderText : Theme.key_chats_unreadCounterText, resourcesProvider), PorterDuff.Mode.SRC_IN)); // NagramX: white is unreadable on Extera's pale badges
                     gramTransferDrawable.getDrawable(0).setColorFilter(new PorterDuffColorFilter(gramTransferColor = color, PorterDuff.Mode.SRC_IN));
                 }
                 final int top = countTop + (dp(BADGE_SIZE) - dp(28)) / 2;

@@ -207,10 +207,11 @@ public final class ExteraMonet {
 
     /**
      * A muted counter sits on secondaryContainer, where the normal counter's onPrimary text is unreadable. This key
-     * is onSecondaryContainer in all four themes; the verifier checks that.
+     * is onSecondaryContainer in all four themes; the verifier checks that. Not chat_serviceText, which has the same
+     * value: Theme.getColor() turns that one white over a wallpaper.
      */
     public static int mutedCounterTextKey(Theme.ResourcesProvider provider) {
-        return paints(provider) ? Theme.key_chat_serviceText : Theme.key_chats_unreadCounterText;
+        return paints(provider) ? Theme.key_sharedMedia_linkPlaceholderText : Theme.key_chats_unreadCounterText;
     }
 
     /** Text and icons upstream hardcodes as white on the accent, which is pale in the dark Extera themes. */
