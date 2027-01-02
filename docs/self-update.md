@@ -67,7 +67,8 @@ python Tools/scripts/update_notes.py <older-sha> <newer-sha>
   `.github/PULL_REQUEST_TEMPLATE.md`), one item per `###` heading, and sees nothing else of that
   PR. Kind, name and every path under *Where* are copied from the block, not written by the AI.
   The block is read when the build is posted, so it can still be corrected until then.
-  A PR without the block only logs a warning: the AI then works from the PR's whole text, its
+  If the AI skips a thing, the block's own first paragraph stands in. A PR whose commits carry
+  only internal tags (`#ci`, `#infra`…) is never read. A PR without the block only logs a warning: the AI then works from the PR's whole text, its
   commits, `FEATURES.md` and new `strings_nax.xml` labels, and a path they don't spell out is
   dropped.
 

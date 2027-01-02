@@ -105,6 +105,7 @@ class Source:
     kind: str = ""
     feature: str = ""
     where: list = field(default_factory=list)
+    changed: str = ""  # its first paragraph, for when the model leaves the thing out
 
 
 def no_hashtags(text: str) -> str:
@@ -159,43 +160,55 @@ def app_version(commit: str) -> str:
     return found.group(1) if found else ""
 
 
+def no_markup(text: str) -> str:
+    return " ".join(no_hashtags(re.sub(r"<[^>]+>|[`*]", "", text)).split())
+
+
 def users_block(body: str) -> str:
     """The PR description's "For users" section, empty if it has none or nobody filled it in."""
-    found = re.search(r"^## +For users[ \t]*\n(.*?)(?=^##? |^---[ \t]*$|\Z)", body, re.M | re.S | re.I)
+    found = re.search(r"^## +For users[ \t]*\n(.*?)(?=^##? |^---[ \t]*$(?!\s*^### )|\Z)", body, re.M | re.S | re.I)
     return found.group(1).strip() if found else ""
 
 
-def read_users_block(block: str, change=None) -> list:
-    """A source for each "### New: Name" in the block. None at all if it says "Nothing"."""
-    if re.fullmatch(r"nothing[\w ]*\.?", plain(block)):
+def read_users_block(block: str, change=None) -> list | None:
+    """A source for each "### New: Name" in the block, [] if it says "Nothing", None if it has neither."""
+    if re.match(r"(nothing|none|n/a)( user-visible| visible)?(\.|\n|$)", block, re.I):
         return []
     sources = []
     for part in re.split(r"^(?=### )", block, flags=re.M):
-        if not part.strip():
+        if not part.startswith("### "):
             continue
-        head = re.match(r"### +(New|Improved|Fixed): *(.+)", part, re.I)
-        where, listing = [], False
-        for line in part.splitlines():
-            label = re.match(r"\s*\*\*Where:?\*\*:?(.*)", line, re.I)
-            step = re.match(r"\s*[-*] +(.+)", line)
+        title, _, text = part.partition("\n")
+        head = re.match(r"(New|Improved|Fixed)\s*[:—–-]\s*(.+)", no_markup(title[4:]), re.I)
+        if not head:
+            print(f"::warning::no New, Improved or Fixed in a For users heading: {title}", file=sys.stderr)
+        where, prose, listing, labelled = [], [], False, False
+        for line in text.splitlines():
+            bullet = re.match(r"\s*(?:[-*•]|\d+[.)])\s+(.+)", line)
+            content = no_markup(bullet.group(1) if bullet else line)
+            label = re.match(r"Where(?: to find it)?:(.*)", content, re.I)
+            other = re.match(r"(What it is|How to use it):", content, re.I)
             if label:
-                listing, path = True, label.group(1)
-            elif listing and step:
-                path = step.group(1)
-            elif listing and where and re.match(r"\s+\S", line):  # a wrapped path
-                path = f"{where.pop()} {line}"
-            else:
-                listing = listing and not line.strip()
-                continue
-            path = " ".join(no_hashtags(re.sub(r"<[^>]+>|[`*]", "", path)).split())
-            if path:
-                where.append(path)
+                listing = labelled = True
+                content = label.group(1).strip()
+            elif other:
+                listing, labelled = False, True
+            elif listing and where and not bullet and re.match(r"\s+\S", line):  # a wrapped path
+                content = f"{where.pop()} {content}"
+            elif listing and content and not bullet and not re.search(r"→|->|›| > ", content):
+                listing = False
+            if listing:
+                where += [content] if content else []
+            elif not labelled:
+                prose.append(content)
+        if re.search(r"^\W*Where\b.*:", text, re.M | re.I) and not where:
+            print(f"::warning::no path read under Where: {title}", file=sys.stderr)
         sources.append(Source(
             "Written for users:\n" + part.strip()[:5000], change, True,
             head.group(1).lower() if head else "",
-            cut(no_hashtags(re.sub(r"[`*]", "", head.group(2)).strip()), MAX_FIELD["feature"]) if head else "",
-            where))
-    return sources
+            cut(head.group(2) if head else no_markup(title[4:]), MAX_FIELD["feature"]),
+            where, cut(" ".join("\n".join(prose).strip().split("\n\n")[0].split()), MAX_FIELD["changed"])))
+    return sources or None
 
 
 def describe(change, repo: str, token: str) -> list:
@@ -208,10 +221,11 @@ def describe(change, repo: str, token: str) -> list:
         except Exception as e:  # the title from git will do
             print(f"::warning::PR {change.number} not read: {e}", file=sys.stderr)
     body = re.sub(r"<!--.*?-->", "", body.replace("\r\n", "\n"), flags=re.S).strip()
-    if block := users_block(body):
-        return read_users_block(block, change)
+    block = read_users_block(users_block(body), change)
+    if block is not None:
+        return block
     if change.number:
-        print(f"::warning::PR {change.number} has no \"For users\" block, the AI gets its whole text", file=sys.stderr)
+        print(f"::warning::PR {change.number} has no usable \"For users\" block, the AI gets its whole text", file=sys.stderr)
     message = run_git("log", "-1", "--format=%b", change.commit)
     message = re.sub(r"^(Co-authored-by|Claude-Session): .*\n?", "", message, flags=re.M | re.I)
     parts = [f"Pull request: {title}", body[:5000], "Commits:\n" + message.strip()[:4000]]
@@ -277,6 +291,8 @@ def parse_items(answer: str, sources: list) -> list:
         number = raw.get("change")
         number = number if type(number) is int and 0 < number <= len(sources) else 0
         source = sources[number - 1] if number else Source("")
+        if not number and sources and all(s.for_users for s in sources):
+            continue  # nobody's: its source gets its own words below
         text["feature"] = source.feature or text["feature"]
         kind = source.kind or raw.get("kind")
         if kind not in list(KINDS) or not text["feature"] or not text["changed"]:
@@ -289,16 +305,18 @@ def parse_items(answer: str, sources: list) -> list:
         steps = [" ".join(s.split()) for s in steps if isinstance(s, str) and s.strip()]
         # The path as a whole, in the change it belongs to: "Settings → Chat" is a real screen's
         # name next to another's, and is also the tail of "N-Settings → Chat".
-        if steps and not source.for_users and not re.search(rf"(?<![\w-]){re.escape(plain(' → '.join(steps)))}(?![\w-])", plain(source.text)):
+        if steps and not source.where and not re.search(rf"(?<![\w-]){re.escape(plain(' → '.join(steps)))}(?![\w-])", plain(source.text)):
             print(f"::warning::dropped a path the sources don't have: {steps}", file=sys.stderr)
             steps = []
         if kind != "improved":
             text["about"] = ""
-        where = source.where if source.for_users else [no_hashtags(" → ".join(steps))] if steps else []
+        where = source.where or ([no_hashtags(" → ".join(steps))] if steps else [])
         items.append(Item(kind, where=where, change=number, **text))
     for number, source in enumerate(sources, 1):
         if source.for_users and number not in told:
-            print(f"::warning::the AI left out {source.feature or f'change {number}'}", file=sys.stderr)
+            print(f"::warning::the AI left out {source.feature}, the block's own words stand in", file=sys.stderr)
+            if source.changed:
+                items.append(Item(source.kind or "improved", source.feature, source.changed, where=source.where, change=number))
     return sorted(items, key=lambda item: list(KINDS).index(item.kind))
 
 
