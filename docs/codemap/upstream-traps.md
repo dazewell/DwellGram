@@ -3659,4 +3659,7 @@ gives the other person's last message. To learn whether the user ever wrote in a
 `:10985-10993`), so after an error `isLoadingDialogs` stays true and every later call returns at once. Code that pages
 through the list by `dialogsNeedReload` needs a way out that doesn't wait for the flag.
 
+`isDialogsEndReached(1)` can't be taken at its word either: a page of folder 0 holding 1 to 19 archived chats sets it
+(`MessagesController.java:12206-12207`), though the Archive's cache may not have been read. Read one cached page first.
+
 *(Established 2027-01-02, `#chat-cleanup`; read from the code.)*
