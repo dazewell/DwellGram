@@ -134,7 +134,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
         final float height = roundedSelectorHeight();
         final float r = Math.min(width, height) / 2f;
-        selectorPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), 0.18f));
+        selectorPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), com.dazewell.gram.exteratheme.ExteraMonet.tabSelectorAlpha(resourcesProvider)));
         canvas.drawRoundRect(x - width / 2f, (getHeight() - height) / 2f, x + width / 2f, (getHeight() + height) / 2f, r, r, selectorPaint);
     }
 
@@ -384,7 +384,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private void setSkipDrawSelector(boolean skipDrawSelector) {
         drawCustomSelector = skipDrawSelector;
         if (drawCustomSelector) {
-            selectorPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), roundedNavigation ? 0.18f : 0.09f));
+            selectorPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), roundedNavigation ? com.dazewell.gram.exteratheme.ExteraMonet.tabSelectorAlpha(resourcesProvider) : 0.09f));
         }
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);

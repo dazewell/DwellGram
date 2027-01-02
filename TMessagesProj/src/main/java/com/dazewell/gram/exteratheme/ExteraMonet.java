@@ -233,6 +233,11 @@ public final class ExteraMonet {
         }
     };
 
+    /** How strongly the selected tab is filled in the rounded bottom bar: exteraGram's is half as strong as ours. */
+    public static float tabSelectorAlpha(Theme.ResourcesProvider provider) {
+        return paints(provider) ? .09f : .18f;
+    }
+
     private static final class Role {
         private final int light;
         private final int dark;
