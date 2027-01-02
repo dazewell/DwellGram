@@ -236,7 +236,7 @@ and only with a `file:line` citation you actually checked.
 ### 9. The pull request
 
 Open it into `dev`, **not as a draft**, once it compiles or is about to be gated
-by CI. Non-draft keeps it in the normal review flow; it does not mean reviewed.
+by CI.
 
 Write the body to a file with your file-writing tool, never a shell string,
 then open the PR through the script that reads it back:
@@ -249,7 +249,9 @@ Every later body edit goes through the same script (`-Replace`, `-AppendFile`,
 `-HandoffFile`, `-BodyFile`), never `gh pr edit --body`, which collapses it to
 one line.
 
-The PR body states the exact gate command and its result.
+The PR body states the exact gate command and its result, and opens with the
+**`## For users`** block from `.github/PULL_REQUEST_TEMPLATE.md`. The `#rc` post
+retells only that. Grep for **every** way in, and recheck it before the merge.
 
 **Turn Auto-fix on the moment the PR exists**, on a tool that has it (the
 calls are in `CLAUDE.md`). It is how CI failures and review findings reach you.

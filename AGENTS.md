@@ -107,9 +107,8 @@ skipped gate passed.
   and `.githooks/pre-push` blocks pushing one.
 - PRs target `dev` and are **not drafts**. The outside review is
   CodeRabbit; the bug hunt and Codex are fallbacks. Budget and timing are in
-  `repo-branch-flow`. PR bodies are created
-  and edited only through
-  `.github/scripts/set-pr-body.ps1`, which reads them back.
+  `repo-branch-flow`. PR bodies start from `.github/PULL_REQUEST_TEMPLATE.md`
+  and are written only through `.github/scripts/set-pr-body.ps1`.
 - **Close every review point before handoff**: fix it, or reply explaining why
   not, then resolve the thread. Verify none remain unresolved.
 - User-visible change ⇒ its `FEATURES.md` entry ships in the same PR (70 words

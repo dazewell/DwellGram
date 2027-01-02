@@ -3,10 +3,11 @@
 A test build (#test) says what to test and nothing else: the PR, the commit, and the
 commits new since that branch's last build. No AI.
 
-A dev build (#rc) is for people who just use the app. The AI turns each landed PR (its
-description, commits, FEATURES.md entry before and after, and new setting labels) into
-what changed, what the feature is, and where to find it. The model only fills in fields;
-the layout is ours, and a menu path that its change's sources don't spell out is dropped.
+A dev build (#rc) is for people who just use the app. The AI retells the "For users" block
+of each landed PR (.github/PULL_REQUEST_TEMPLATE.md has its form) and sees nothing else of
+that PR. The model only fills in fields: the layout is ours, and the kind, the name and every
+menu path are copied from the block. A PR without the block is described from its whole text,
+commits, FEATURES.md entry and new setting labels, and only a path they spell out is kept.
 Without an answer from the model the post carries the same text as the update offer.
 
 A dev build's text is written twice: as a caption, and as the rich message that upload.py
@@ -45,15 +46,17 @@ KINDS = {"new": "✨", "improved": "🔧", "fixed": "🐛"}
 PROMPT = """\
 You write the post that tells people what is new in a build of DwellGram, an Android
 Telegram client. They use the app every day, they are not programmers, and they have not
-followed its development. Below are the changes in this build. For each one you get the pull
-request, its commits, the feature's entry in the feature list before and after, and the
-labels of settings or buttons it added.
+followed its development. Below are the changes in this build. A change marked "written for
+users" is its developer's finished account of one thing: give exactly one item for it, say the
+same in fewer words, and add nothing. For any other change you get the pull request, its
+commits, the feature's entry in the feature list before and after, and the labels of settings
+or buttons it added.
 
 Answer with JSON only, no code fence:
 {"items": [{"change": 1, "kind": "...", "feature": "...", "changed": "...", "about": "...", "where": ["..."], "how": "..."}]}
 
-One item per thing a person would notice. A change usually gives one item, two at most. At most
-6 items in all, the most interesting first. Leave out refactoring, tests, build work and
+For the other changes, one item per thing a person would notice. A change usually gives one
+item, two at most. At most 6 items from them in all, the most interesting first. Leave out refactoring, tests, build work and
 details nobody would notice. If nothing is noticeable, return {"items": []}.
 
 - change: the number of the change the item is about.
@@ -87,9 +90,22 @@ class Item:
     feature: str
     changed: str
     about: str = ""
-    where: list = field(default_factory=list)
+    where: list = field(default_factory=list)  # every way there, each as "Settings → Chats"
     how: str = ""
-    change: int = 0  # its change's number, counted from 1; 0 if the model named none
+    change: int = 0  # its source's number, counted from 1; 0 if the model named none
+
+
+@dataclass
+class Source:
+    """What the model is told about one change, or about one thing in a "For users" block."""
+    text: str
+    change: object = None
+    for_users: bool = False
+    # Taken from the block as they are, so the model can't get them wrong.
+    kind: str = ""
+    feature: str = ""
+    where: list = field(default_factory=list)
+    changed: str = ""  # its first paragraph, for when the model leaves the thing out
 
 
 def no_hashtags(text: str) -> str:
@@ -144,8 +160,59 @@ def app_version(commit: str) -> str:
     return found.group(1) if found else ""
 
 
-def describe(change, repo: str, token: str) -> str:
-    """Everything the model may use about one change."""
+def no_markup(text: str) -> str:
+    return " ".join(no_hashtags(re.sub(r"<[^>]+>|[`*]", "", text)).split())
+
+
+def users_block(body: str) -> str:
+    """The PR description's "For users" section, empty if it has none or nobody filled it in."""
+    found = re.search(r"^## +For users[ \t]*\n(.*?)(?=^##? |^---[ \t]*$(?!\s*^### )|\Z)", body, re.M | re.S | re.I)
+    return found.group(1).strip() if found else ""
+
+
+def read_users_block(block: str, change=None) -> list | None:
+    """A source for each "### New: Name" in the block, [] if it says "Nothing", None if it has neither."""
+    if re.match(r"(nothing|none|n/a)( user-visible| visible)?(\.|\n|$)", block, re.I):
+        return []
+    sources = []
+    for part in re.split(r"^(?=### )", block, flags=re.M):
+        if not part.startswith("### "):
+            continue
+        title, _, text = part.partition("\n")
+        head = re.match(r"(New|Improved|Fixed)\s*[:—–-]\s*(.+)", no_markup(title[4:]), re.I)
+        if not head:
+            print(f"::warning::no New, Improved or Fixed in a For users heading: {title}", file=sys.stderr)
+        where, prose, listing, labelled = [], [], False, False
+        for line in text.splitlines():
+            bullet = re.match(r"\s*(?:[-*•]|\d+[.)])\s+(.+)", line)
+            content = no_markup(bullet.group(1) if bullet else line)
+            label = re.match(r"Where(?: to find it)?:(.*)", content, re.I)
+            other = re.match(r"(What it is|How to use it):", content, re.I)
+            if label:
+                listing = labelled = True
+                content = label.group(1).strip()
+            elif other:
+                listing, labelled = False, True
+            elif listing and where and not bullet and re.match(r"\s+\S", line):  # a wrapped path
+                content = f"{where.pop()} {content}"
+            elif listing and where and content and not bullet and not re.search(r"→|->|›| > ", content):
+                listing = False
+            if listing:
+                where += [content] if content else []
+            elif not labelled:
+                prose.append(content)
+        if re.search(r"^\W*Where\b.*:", text, re.M | re.I) and not where:
+            print(f"::warning::no path read under Where: {title}", file=sys.stderr)
+        sources.append(Source(
+            "Written for users:\n" + part.strip()[:5000], change, True,
+            head.group(1).lower() if head else "",
+            cut(head.group(2) if head else no_markup(title[4:]), MAX_FIELD["feature"]),
+            where, cut(" ".join("\n".join(prose).strip().split("\n\n")[0].split()), MAX_FIELD["changed"])))
+    return sources or None
+
+
+def describe(change, repo: str, token: str) -> list:
+    """Everything the model may use about one change, as sources."""
     title, body = change.title, ""
     if change.number:
         try:
@@ -153,7 +220,12 @@ def describe(change, repo: str, token: str) -> str:
             title, body = pr.get("title") or title, pr.get("body") or ""
         except Exception as e:  # the title from git will do
             print(f"::warning::PR {change.number} not read: {e}", file=sys.stderr)
-    body = re.sub(r"<!--.*?-->", "", body, flags=re.S).strip()
+    body = re.sub(r"<!--.*?-->", "", body.replace("\r\n", "\n"), flags=re.S).strip()
+    block = read_users_block(users_block(body), change)
+    if block is not None:
+        return block
+    if change.number:
+        print(f"::warning::PR {change.number} has no usable \"For users\" block, the AI gets its whole text", file=sys.stderr)
     message = run_git("log", "-1", "--format=%b", change.commit)
     message = re.sub(r"^(Co-authored-by|Claude-Session): .*\n?", "", message, flags=re.M | re.I)
     parts = [f"Pull request: {title}", body[:5000], "Commits:\n" + message.strip()[:4000]]
@@ -171,7 +243,7 @@ def describe(change, repo: str, token: str) -> str:
     labels = re.findall(r"^\+.*?<string[^>]*>(.*?)</string>", diff, re.M)
     if labels:
         parts.append("New labels in the app:\n" + "\n".join(labels)[:2500])
-    return "\n\n".join(part for part in parts if part)
+    return [Source("\n\n".join(part for part in parts if part), change)]
 
 
 # --- the model
@@ -200,14 +272,14 @@ def plain(text: str) -> str:
 
 
 def parse_items(answer: str, sources: list) -> list:
-    """The model's JSON as items, `sources` being the changes in order. Raises ValueError when it isn't what we asked for."""
+    """The model's JSON as items, `sources` in the order it got them. Raises ValueError when it isn't what we asked for."""
     start, end = answer.find("{"), answer.rfind("}")
     if start < 0 or end < start:
         raise ValueError("no JSON in the answer")
     data = json.loads(answer[start:end + 1])
     if not isinstance(data, dict) or not isinstance(data.get("items"), list):
         raise ValueError("no items in the answer")
-    items = []
+    items, told = [], set()
     for raw in data["items"]:
         if not isinstance(raw, dict):
             continue
@@ -216,27 +288,40 @@ def parse_items(answer: str, sources: list) -> list:
             value = raw.get(name)
             value = re.sub(r"<[^>]+>|[`*]", "", value) if isinstance(value, str) else ""
             text[name] = cut(no_hashtags(" ".join(value.split())), limit)
-        kind = raw.get("kind")
-        if kind not in list(KINDS) or not text["feature"] or not text["changed"]:
-            continue
-        steps = raw.get("where") if isinstance(raw.get("where"), list) else []
-        steps = [" ".join(s.split()) for s in steps if isinstance(s, str) and s.strip()]
         number = raw.get("change")
         number = number if type(number) is int and 0 < number <= len(sources) else 0
-        source = sources[number - 1] if number else ""
+        source = sources[number - 1] if number else Source("")
+        if not number and sources and all(s.for_users for s in sources):
+            continue  # nobody's: its source gets its own words below
+        text["feature"] = source.feature or text["feature"]
+        kind = source.kind or raw.get("kind")
+        if kind not in list(KINDS) or not text["feature"] or not text["changed"]:
+            continue
+        if source.for_users:
+            if number in told:
+                continue
+            told.add(number)
+        steps = raw.get("where") if isinstance(raw.get("where"), list) else []
+        steps = [" ".join(s.split()) for s in steps if isinstance(s, str) and s.strip()]
         # The path as a whole, in the change it belongs to: "Settings → Chat" is a real screen's
         # name next to another's, and is also the tail of "N-Settings → Chat".
-        if steps and not re.search(rf"(?<![\w-]){re.escape(plain(' → '.join(steps)))}(?![\w-])", plain(source)):
+        if steps and not source.where and not re.search(rf"(?<![\w-]){re.escape(plain(' → '.join(steps)))}(?![\w-])", plain(source.text)):
             print(f"::warning::dropped a path the sources don't have: {steps}", file=sys.stderr)
             steps = []
         if kind != "improved":
             text["about"] = ""
-        items.append(Item(kind, where=[no_hashtags(s) for s in steps], change=number, **text))
+        where = source.where or ([no_hashtags(" → ".join(steps))] if steps else [])
+        items.append(Item(kind, where=where, change=number, **text))
+    for number, source in enumerate(sources, 1):
+        if source.for_users and number not in told:
+            print(f"::warning::the AI left out {source.feature}, the block's own words stand in", file=sys.stderr)
+            if source.changed:
+                items.append(Item(source.kind or "improved", source.feature, source.changed, where=source.where, change=number))
     return sorted(items, key=lambda item: list(KINDS).index(item.kind))
 
 
 def ask_for_items(sources: list) -> list | None:
-    prompt = "\n\n".join([PROMPT] + [f"=== Change {i} ===\n{text}" for i, text in enumerate(sources, 1)])
+    prompt = "\n\n".join([PROMPT] + [f"=== Change {i} ===\n{source.text}" for i, source in enumerate(sources, 1)])
     for attempt in range(2):
         try:
             return parse_items(ask_model(prompt), sources)
@@ -252,9 +337,9 @@ def render_item(item: Item, with_about: bool = True) -> str:
     notes = []
     if item.about and with_about:
         notes.append(f"<i>{escape(item.about)}</i>")
-    way = f"<b>{escape(' → '.join(item.where))}</b>" if item.where else ""
-    if way or item.how:
-        notes.append("👉 " + "\n".join(part for part in (way, escape(item.how)) if part))
+    ways = [f"<b>{escape(path)}</b>" for path in item.where]
+    if ways or item.how:
+        notes.append("👉 " + "\n".join(part for part in ("\n👉 ".join(ways), escape(item.how)) if part))
     if notes:
         lines.append("<blockquote>" + "\n".join(notes) + "</blockquote>")
     return "\n".join(lines)
@@ -288,11 +373,11 @@ def details(summary: str, body: str) -> str:
     return f"<details><summary>{summary}</summary>{body}</details>"
 
 
-def screenshots(item: Item, changes: list, repo: str) -> list:
+def screenshots(item: Item, sources: list, repo: str) -> list:
     """Links to the pictures that show what the item tells about."""
     if not item.change:
         return []
-    change = changes[item.change - 1]
+    change = sources[item.change - 1].change
     touched = [entry for entry in change.after if entry.slugs & set(change.slugs)]
     entry = next((e for e in touched if plain(e.title) == plain(item.feature)),
                  touched[0] if len(touched) == 1 else None)
@@ -308,8 +393,7 @@ def screenshots(item: Item, changes: list, repo: str) -> list:
 
 def rich_item(item: Item, images: list) -> str:
     blocks = [f"<h4>{KINDS[item.kind]} {escape(item.feature)}</h4>", f"<p>{escape(item.changed)}</p>"]
-    if item.where:
-        blocks.append(f"<p>👉 <b>{escape(' → '.join(item.where))}</b></p>")
+    blocks += [f"<p>👉 <b>{escape(path)}</b></p>" for path in item.where]
     if item.about:
         blocks.append(details("What is this feature?", f"<p>{escape(item.about)}</p>"))
     if item.how:
@@ -389,10 +473,9 @@ def write_post(build_type: str) -> tuple[str, str, str]:
     visible = visible_changes(changes)
     version = app_version(head)
     previous = app_version(f"{changes[0].commit}^1")
-    items = []
-    if visible:
-        token = os.environ.get("GITHUB_TOKEN", "")
-        items = ask_for_items([describe(change, repo, token) for change in visible])
+    token = os.environ.get("GITHUB_TOKEN", "")
+    sources = [source for change in visible for source in describe(change, repo, token)]
+    items = ask_for_items(sources) if sources else []
     summary = "\n".join(
         f"• <b>{escape(item.feature)}:</b> {escape(item.changed)}" for item in items or [])
     # An upstream sync is tagged as internal work, but a new Telegram is news to everyone.
@@ -414,7 +497,7 @@ def write_post(build_type: str) -> tuple[str, str, str]:
 
     blocks = [paragraphs(upgrade)] if upgrade else []
     for item in items or []:
-        blocks.append(rich_item(item, screenshots(item, visible, repo)))
+        blocks.append(rich_item(item, screenshots(item, sources, repo)))
     if not items and (visible or not upgrade):
         blocks.append(paragraphs(build_notes(changes)))
     titles = {change.number: change.title for change in visible}
