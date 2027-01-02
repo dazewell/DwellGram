@@ -40,8 +40,8 @@ landed since the last successful `dev` build:
 - anything else: the PR title, after the feature's name when a `#slug` has an
   entry. So PR titles should read well to a user.
 
-A build with a single visible change and no new `FEATURES.md` text shows the AI
-summary from the APK caption instead. With several changes the titles stay, since
+A build with a single visible change and no new `FEATURES.md` text shows the AI's
+account from the `#rc` post instead. With several changes the titles stay, since
 the model mostly describes the newest PR. They also stand in when there is no
 usable summary.
 
@@ -54,6 +54,21 @@ from a full clone:
 ```powershell
 python Tools/scripts/update_notes.py <older-sha> <newer-sha>
 ```
+
+## The post with the APKs
+
+`Tools/scripts/build_post.py` writes it before the upload. Both kinds end with their hashtag.
+
+- **`#test`** (a PR build, or any branch but `dev`): PR, commit hash, title, and the commits new since that branch's
+  last build. No AI.
+- **`#rc`** (a `dev` build): up to six items from the AI, each with what changed, a reminder of
+  what the feature is, and the path to its switch or button. It reads the PR descriptions,
+  commits, `FEATURES.md` before and after, and new `strings_nax.xml` labels, so a PR description
+  that says where the switch is makes a better post. A path that change's text doesn't spell
+  out step by step is dropped.
+
+With no usable AI answer the `#rc` post carries the update notes above. If the script fails,
+the APKs go out with the title and links only.
 
 ## What you need to do
 
