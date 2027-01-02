@@ -14228,6 +14228,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (hideBottomNavigationBar) {
                 com.dazewell.gram.eventschedule.MessageTriggersMenu.addTo(io, this);
             }
+            // NagramX: the junk this page clears away piles up in this very list
+            io.add(R.drawable.msg_clearcache, getString(R.string.ChatCleanup), () -> presentFragment(new com.dazewell.gram.chatcleanup.ChatCleanupActivity()));
             if (NekoConfig.showGhostInDrawer.Bool()) {
                 final String ghostModeText = NekoConfig.isGhostModeActive()
                         ? getString(R.string.DisableGhostMode)
