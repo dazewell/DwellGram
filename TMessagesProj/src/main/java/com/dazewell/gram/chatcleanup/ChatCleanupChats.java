@@ -19,6 +19,7 @@ import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -71,18 +72,20 @@ final class ChatCleanupChats {
 
     /**
      * Chats chosen for an action that runs a moment later. One that was answered, became a contact or was singled out in
-     * between is let go; one the user had written in all along was chosen in spite of that.
+     * between is let go; what was already so when it was chosen doesn't count.
      */
     static final class Choice {
         private final int account;
         private final List<Long> ids;
-        private final Set<Long> knownBefore = new HashSet<>();
+        private final Set<Long> contactsBefore = new HashSet<>();
+        private final Map<Long, Integer> wroteBefore = new HashMap<>();
 
         Choice(int account, List<Long> ids) {
             this.account = account;
             this.ids = ids;
             for (long id : ids) {
-                if (isKnown(id)) knownBefore.add(id);
+                if (isContactNow(id)) contactsBefore.add(id);
+                wroteBefore.put(id, lastWroteInMemory(account, id));
             }
         }
 
@@ -103,45 +106,54 @@ final class ChatCleanupChats {
             Set<Long> eligible = eligible(account).keySet();
             ArrayList<Long> holding = new ArrayList<>();
             for (long id : some) {
-                if (eligible.contains(id) && (knownBefore.contains(id) || !isKnown(id))) holding.add(id);
+                if (eligible.contains(id) && (contactsBefore.contains(id) || !isContactNow(id))
+                        && lastWroteInMemory(account, id) <= wroteBefore.get(id)) holding.add(id);
             }
             return holding;
         }
 
-        private boolean isKnown(long id) {
+        private boolean isContactNow(long id) {
             TLRPC.User user = MessagesController.getInstance(account).getUser(id);
-            return wroteInMemory(account, id) || user != null && isContact(account, user);
+            return user != null && isContact(account, user);
         }
     }
 
     /** Signs in memory that the user wrote there. The preference is the app's own mark for it, set for every loaded message. */
     static boolean wroteInMemory(int account, long dialogId) {
-        if (MediaDataController.getInstance(account).getDraft(dialogId, 0) != null) return true;
-        if (MessagesController.getNotificationsSettings(account).getBoolean("dialog_bar_replied" + dialogId, false)) return true;
-        ArrayList<MessageObject> last = MessagesController.getInstance(account).dialogMessage.get(dialogId);
-        if (last == null) return false;
-        for (MessageObject message : last) {
-            if (message != null && message.messageOwner != null && isOwn(message.messageOwner)) return true;
-        }
-        return false;
+        return lastWroteInMemory(account, dialogId) > 0;
     }
 
-    /** Which of these chats have a stored or a scheduled message of the user. Storage queue only. */
+    /** The date of the latest such sign, 1 for one without a date, or 0. */
+    private static int lastWroteInMemory(int account, long dialogId) {
+        int date = MessagesController.getNotificationsSettings(account).getBoolean("dialog_bar_replied" + dialogId, false) ? 1 : 0;
+        TLRPC.DraftMessage draft = MediaDataController.getInstance(account).getDraft(dialogId, 0);
+        if (draft != null) date = Math.max(1, draft.date);
+        ArrayList<MessageObject> last = MessagesController.getInstance(account).dialogMessage.get(dialogId);
+        if (last == null) return date;
+        for (MessageObject message : last) {
+            if (message != null && message.messageOwner != null && isOwn(message.messageOwner)) date = Math.max(date, Math.max(1, message.messageOwner.date));
+        }
+        return date;
+    }
+
+    /** Which of these chats have a stored or a scheduled message of the user; null if that can't be told. Storage queue only. */
     static Set<Long> wroteInDatabase(MessagesStorage storage, ArrayList<Long> dialogIds) {
         Set<Long> wrote = new HashSet<>();
         String ids = TextUtils.join(",", dialogIds);
-        collect(storage, "SELECT DISTINCT uid FROM messages_v2 WHERE uid IN (" + ids + ") AND out = 1", wrote);
-        collect(storage, "SELECT DISTINCT uid FROM scheduled_messages_v2 WHERE uid IN (" + ids + ")", wrote);
-        return wrote;
+        boolean read = collect(storage, "SELECT DISTINCT uid FROM messages_v2 WHERE uid IN (" + ids + ") AND out = 1", wrote)
+                && collect(storage, "SELECT DISTINCT uid FROM scheduled_messages_v2 WHERE uid IN (" + ids + ")", wrote);
+        return read ? wrote : null;
     }
 
-    private static void collect(MessagesStorage storage, String query, Set<Long> ids) {
+    private static boolean collect(MessagesStorage storage, String query, Set<Long> ids) {
         SQLiteCursor cursor = null;
         try {
             cursor = storage.getDatabase().queryFinalized(query);
             while (cursor.next()) ids.add(cursor.longValue(0));
+            return true;
         } catch (Exception e) {
             FileLog.e(e);
+            return false;
         } finally {
             if (cursor != null) cursor.dispose();
         }

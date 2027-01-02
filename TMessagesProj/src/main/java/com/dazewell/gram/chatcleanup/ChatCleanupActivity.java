@@ -385,7 +385,9 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
             selected.addAll(ids);
             refreshRows();
         }, () -> {
-            if (pendingArchive == commit) commitArchive();
+            if (pendingArchive != commit) return;
+            commitArchive();
+            refreshRows(); // the app says nothing when every one of them was let go
         }).show();
     }
 
@@ -457,7 +459,7 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
             ArrayList<Long> ids = blockable();
             ids.retainAll(people); // the same as in confirmDelete
             if (ids.isEmpty()) return;
-            ChatCleanupActions.block(currentAccount, new ChatCleanupChats.Choice(currentAccount, ids), report, delete);
+            ChatCleanupActions.block(currentAccount, new ChatCleanupChats.Choice(currentAccount, ids), report, delete, this::onBlockSkipped);
             if (delete) {
                 hideRows(ids);
             } else {
@@ -466,6 +468,10 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
             }
             BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_ban, formatPluralString("ChatCleanupBlocking", ids.size())).show();
         });
+    }
+
+    private void onBlockSkipped(long id) {
+        if (gone.remove(id) && !isFinished) refreshRows();
     }
 
     // --- views ---

@@ -163,6 +163,10 @@ final class ChatCleanupScan implements NotificationCenter.NotificationCenterDele
             Set<Long> wrote = ChatCleanupChats.wroteInDatabase(storage, unknown);
             AndroidUtilities.runOnUIThread(() -> {
                 if (phase != CHECK) return;
+                if (wrote == null) { // the history alone doesn't show a scheduled message
+                    finish();
+                    return;
+                }
                 for (long id : unknown) {
                     if (wrote.contains(id)) markWrote(id);
                     else queue.add(id);
