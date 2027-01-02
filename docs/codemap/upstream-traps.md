@@ -3642,3 +3642,21 @@ the fade for a real ellipsis at runtime, set `setScrollNonFitText` to the opposi
 scrolling you want, as `HeaderCollapse.setSettled` does.
 
 *(Established 2026-12-27, `#collapsing-header`; read from the code.)*
+
+## Searching a private chat by sender returns everyone's messages
+
+`messages.search` takes a `from_id` (`TLRPC.java:53018`), but the server is reported to ignore it in private chats:
+Telethon 1.46 drops it there and filters on its side (`telethon/client/messages.py:106`). So "find my messages, limit 1"
+gives the other person's last message. To learn whether the user ever wrote in a private chat, look for
+`dialog_bar_replied<id>` and `messages_v2.out` first, then read `messages.getHistory`; only the whole history
+(`TL_messages_messages`, not a slice) without auto-delete or a cleared history says no. `ChatCleanupScan` does this.
+
+*(Established 2027-01-02, `#chat-cleanup`; from Telethon's source, not probed on a device.)*
+
+## A failed page of the chat list blocks every later one
+
+`loadDialogs` sets `loadingDialogs` and its network callback handles only success (`MessagesController.java:10908`,
+`:10985-10993`), so after an error `isLoadingDialogs` stays true and every later call returns at once. Code that pages
+through the list by `dialogsNeedReload` needs a way out that doesn't wait for the flag.
+
+*(Established 2027-01-02, `#chat-cleanup`; read from the code.)*

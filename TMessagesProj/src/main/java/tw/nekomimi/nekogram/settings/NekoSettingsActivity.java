@@ -76,6 +76,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     private int chatRow;
     private int passcodeRow;
     private int specialChatsRow;
+    private int chatCleanupRow;
     private int experimentRow;
     private int categoriesEndRow;
 
@@ -101,6 +102,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             passcodeRow = -1;
         }
         specialChatsRow = addRow();
+        chatCleanupRow = addRow();
         experimentRow = addRow();
         categoriesEndRow = addRow();
 
@@ -355,6 +357,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             presentFragment(new NekoPasscodeSettingsActivity());
         } else if (position == specialChatsRow) {
             presentFragment(new com.dazewell.gram.specialchats.SpecialChatsActivity());
+        } else if (position == chatCleanupRow) {
+            presentFragment(new com.dazewell.gram.chatcleanup.ChatCleanupActivity());
         } else if (position == experimentRow) {
             presentFragment(new NekoExperimentalSettingsActivity());
         } else if (position == translatorRow) {
@@ -428,6 +432,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                                 activeProfile != null ? activeProfile.name : null, R.drawable.msg_permissions, true);
                     } else if (position == specialChatsRow) {
                         textCell.setTextAndIcon(getString(R.string.SpecialChats), R.drawable.msg_customize, true);
+                    } else if (position == chatCleanupRow) {
+                        textCell.setTextAndIcon(getString(R.string.ChatCleanup), R.drawable.msg_clearcache, true);
                     } else if (position == experimentRow) {
                         textCell.setTextAndIcon(getString(R.string.Experimental), R.drawable.msg_fave, true);
                     } else if (position == importSettingsRow) {
@@ -451,7 +457,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         public int getItemViewType(int position) {
             if (position == categoriesEndRow || position == nSettingsEndRow) {
                 return TYPE_SHADOW;
-            } else if (position == chatRow || position == generalRow || position == passcodeRow || position == specialChatsRow || position == experimentRow || position == translatorRow ||
+            } else if (position == chatRow || position == generalRow || position == passcodeRow || position == specialChatsRow || position == chatCleanupRow || position == experimentRow || position == translatorRow ||
                     position == importSettingsRow || position == exportSettingsRow || position == resetSettingsRow || position == appRestartRow ||
                     position == aboutRow) {
                 return TYPE_TEXT;

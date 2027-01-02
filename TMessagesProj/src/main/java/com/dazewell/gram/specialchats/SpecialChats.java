@@ -20,12 +20,12 @@ import java.util.TimeZone;
 import java.util.TreeSet;
 
 /** Which chats carry a per-chat setting of this app, and what to call each setting (#special-chats). Stores nothing itself. */
-final class SpecialChats {
+public final class SpecialChats {
 
     private SpecialChats() {}
 
     /** Every dialog any of the stores names. Some may turn out to have nothing in force, see {@link #describe}. */
-    static Set<Long> dialogs(int account) {
+    public static Set<Long> dialogs(int account) {
         Set<Long> ids = new TreeSet<>();
         ids.addAll(ChatLockController.dialogs(account));
         ids.addAll(HideNameController.dialogs(account));

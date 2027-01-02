@@ -102,6 +102,8 @@ Each chat's Notifications screen (open a chat → its name → Notifications) ha
 
 N-Settings → *Per-chat settings* lists this account's chats that have a password, a hidden name or last message, disguised notifications, a notification profile or a time zone, with what is set under each name. Tap one to open it, change its settings or open a person's online tracking. Chats that are only muted aren't listed. With an app passcode set, the page asks for it first.
 
+### Clean up chats <!-- #chat-cleanup -->
+
 ### Notification profile per chat <!-- #notification-profiles --> <!-- #notif-profile-muted -->
 
 Each chat has a **Notification profile**: **Loud** (Telegram's usual alerts, the default), **Passive** (shade only: no status-bar icon, lock screen, sound, vibration, popup or watch) or **Muted** (Telegram's own mute, on every device). Set it on the chat's Notifications screen or with the header bell, which replaces the title's mute icon: tap to cycle, long-press to pick. Not on forum topics.
