@@ -18,6 +18,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -89,8 +90,22 @@ final class ChatCleanupChats {
             return ids;
         }
 
+        /** For all of them at once; going through the chat list for each would hold up the screen. */
+        ArrayList<Long> stillHolding() {
+            return stillHolding(ids);
+        }
+
         boolean stillHolds(long id) {
-            return eligible(account).containsKey(id) && (knownBefore.contains(id) || !isKnown(id));
+            return !stillHolding(Collections.singletonList(id)).isEmpty();
+        }
+
+        private ArrayList<Long> stillHolding(List<Long> some) {
+            Set<Long> eligible = eligible(account).keySet();
+            ArrayList<Long> holding = new ArrayList<>();
+            for (long id : some) {
+                if (eligible.contains(id) && (knownBefore.contains(id) || !isKnown(id))) holding.add(id);
+            }
+            return holding;
         }
 
         private boolean isKnown(long id) {

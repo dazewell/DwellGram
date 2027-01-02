@@ -25,10 +25,7 @@ final class ChatCleanupActions {
     /** Muted too, or a chat would come back to the main list with its next message. */
     static void archiveAndMute(int account, ChatCleanupChats.Choice choice) {
         MessagesController controller = MessagesController.getInstance(account);
-        ArrayList<Long> dialogIds = new ArrayList<>();
-        for (long id : choice.ids()) {
-            if (choice.stillHolds(id)) dialogIds.add(id);
-        }
+        List<Long> dialogIds = choice.stillHolding();
         for (long id : dialogIds) {
             TLRPC.User user = controller.getUser(id);
             if (user != null && !user.deleted && !isMutedForGood(account, id)) {
