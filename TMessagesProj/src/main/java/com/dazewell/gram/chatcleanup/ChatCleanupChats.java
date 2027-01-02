@@ -51,7 +51,7 @@ final class ChatCleanupChats {
         for (TLRPC.Dialog dialog : controller.getAllDialogs()) {
             long id = dialog.id;
             if (dialog.pinned || !DialogObject.isUserDialog(id) || kept.contains(id)
-                    || UserObject.isReplyUser(id) || controller.isPromoDialog(id, false) || tracker.hasEntry(id)) continue;
+                    || UserObject.isReplyUser(id) || UserObject.isService(id) || controller.isPromoDialog(id, false) || tracker.hasEntry(id)) continue;
             TLRPC.User user = controller.getUser(id);
             // without the access hash the server refuses the whole request that names the chat
             if (user == null || user.access_hash == 0 || MessagesController.isSupportUser(user)) continue;
