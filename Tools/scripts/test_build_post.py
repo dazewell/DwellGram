@@ -15,34 +15,45 @@ LINKS = ['<a href="https://x/pull/1">PR #1</a>', '<a href="https://x/commit/a"><
 
 
 def answer(**fields):
-    item = {"kind": "improved", "feature": "Composer", "changed": "The counter moved.", "about": "The input field.",
+    item = {"change": 1, "kind": "improved", "feature": "Composer", "changed": "The counter moved.", "about": "The input field.",
             "where": ["Settings", "Chats"], "how": "On by default."}
     return json.dumps({"items": [item | fields]})
 
 
 class ParseTests(unittest.TestCase):
     def one(self, sources="Find it in `Settings` → Chats.", **fields):
-        return bp.parse_items(answer(**fields), sources)[0]
+        return bp.parse_items(answer(**fields), [sources])[0]
 
     def test_path_from_the_sources_is_kept(self):
         self.assertEqual(self.one().where, ["Settings", "Chats"])
 
     def test_invented_path_is_dropped_but_not_the_item(self):
-        for where in (["Settings", "Privacy"], ["Chat"], "Settings", None):
+        for where in (["Settings", "Privacy"], ["Chat"], ["Chats", "Settings"], "Settings", None):
             with self.subTest(where=where):
                 item = self.one(where=where)
                 self.assertEqual((item.where, item.changed), ([], "The counter moved."))
 
+    def test_path_must_be_whole_and_from_its_own_change(self):
+        where = ["Settings", "Chat"]
+        for sources in (["N-Settings → Chat", "Settings → Appearance"], ["Settings", "Settings → Chat"]):
+            with self.subTest(sources=sources):
+                self.assertEqual(bp.parse_items(answer(where=where), sources)[0].where, [])
+        for change in (0, 3, "1", None, True):
+            with self.subTest(change=change):
+                item = bp.parse_items(answer(where=where, change=change), ["Settings → Chat"])[0]
+                self.assertEqual(item.where, [])
+        self.assertEqual(self.one("under *Settings* > `Chat`.", where=where).where, where)
+
     def test_fenced_answer_is_read_and_prose_is_refused(self):
-        self.assertEqual(len(bp.parse_items(f"```json\n{answer()}\n```", "")), 1)
+        self.assertEqual(len(bp.parse_items(f"```json\n{answer()}\n```", [])), 1)
         for bad in ("Sorry, no.", "{}", '{"items": 1}', "{broken}"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
-                bp.parse_items(bad, "")
+                bp.parse_items(bad, [])
 
     def test_incomplete_or_unknown_items_are_skipped(self):
         for fields in ({"kind": "other"}, {"kind": ["new"]}, {"changed": ""}, {"feature": None}):
             with self.subTest(fields=fields):
-                self.assertEqual(bp.parse_items(answer(**fields), ""), [])
+                self.assertEqual(bp.parse_items(answer(**fields), []), [])
 
     def test_hashtags_and_markup_never_reach_the_post(self):
         item = self.one(changed="A <b>bold</b> `#updateOfficial` #rc move, see #12.")
@@ -142,6 +153,16 @@ class RepoTests(unittest.TestCase):
         post, summary, _ = self.post(self.commit("move the counter #composer"), last)
         self.assertIn("<b>Composer:</b> Move the counter", post)
         self.assertEqual(summary, "")
+
+    def test_a_branch_without_a_pr_is_never_the_everyday_build(self):
+        head = self.commit("try x #composer")
+        with mock.patch.dict(os.environ, {"BRANCH": "2027-01-01_x"}):
+            post, _, model = self.post(head, "")
+            bare = bp.bare_post("staging")
+        for text in (post, bare):
+            self.assertTrue(text.endswith("\n\n#test"))
+        self.assertIn("<b>Try x</b>", post)
+        model.assert_not_called()
 
     def test_upstream_sync_is_news_though_tagged_internal(self):
         last = self.git("rev-parse", "HEAD")

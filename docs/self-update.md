@@ -59,12 +59,13 @@ python Tools/scripts/update_notes.py <older-sha> <newer-sha>
 
 `Tools/scripts/build_post.py` writes it before the upload. Both kinds end with their hashtag.
 
-- **`#test`** (a PR build): PR, commit hash, title, and the commits new since that branch's
+- **`#test`** (a PR build, or any branch but `dev`): PR, commit hash, title, and the commits new since that branch's
   last build. No AI.
 - **`#rc`** (a `dev` build): up to six items from the AI, each with what changed, a reminder of
   what the feature is, and the path to its switch or button. It reads the PR descriptions,
   commits, `FEATURES.md` before and after, and new `strings_nax.xml` labels, so a PR description
-  that says where the switch is makes a better post. A path found in none of those is dropped.
+  that says where the switch is makes a better post. A path that change's text doesn't spell
+  out step by step is dropped.
 
 With no usable AI answer the `#rc` post carries the update notes above. If the script fails,
 the APKs go out with the title and links only.

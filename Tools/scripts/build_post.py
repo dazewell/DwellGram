@@ -6,7 +6,7 @@ commits new since that branch's last build. No AI.
 A dev build (#rc) is for people who just use the app. The AI turns each landed PR (its
 description, commits, FEATURES.md entry before and after, and new setting labels) into
 what changed, what the feature is, and where to find it. The model only fills in fields;
-the layout is ours, and a menu path that appears in none of its sources is dropped.
+the layout is ours, and a menu path that its change's sources don't spell out is dropped.
 Without an answer from the model the post carries the same text as the update offer.
 
 Usage: build_post.py <output file> [<AI summary file>]
@@ -22,7 +22,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from resolve_build import ResolveError, gh_get
+from resolve_build import gh_get
 from update_notes import (
     added_prose, build_notes, clean_title, find_entry, git, load_changes, visible_changes, visible_length)
 
@@ -45,12 +45,13 @@ request, its commits, the feature's entry in the feature list before and after, 
 labels of settings or buttons it added.
 
 Answer with JSON only, no code fence:
-{"items": [{"kind": "...", "feature": "...", "changed": "...", "about": "...", "where": ["..."], "how": "..."}]}
+{"items": [{"change": 1, "kind": "...", "feature": "...", "changed": "...", "about": "...", "where": ["..."], "how": "..."}]}
 
 One item per thing a person would notice. A change usually gives one item, two at most. At most
 6 items in all, the most interesting first. Leave out refactoring, tests, build work and
 details nobody would notice. If nothing is noticeable, return {"items": []}.
 
+- change: the number of the change the item is about.
 - kind: "new" for a feature the app did not have before, "improved" for a change to an existing
   one, "fixed" for a bug that is gone.
 - feature: its name, 1 to 5 words, as the feature list or the app calls it.
@@ -59,11 +60,13 @@ details nobody would notice. If nothing is noticeable, return {"items": []}.
   feature here, only the difference.
 - about: for "improved" only, one short sentence reminding what the feature is, for someone who
   never heard of it. Empty string otherwise.
-- where: the path to the switch, button or screen, one step per list item, each copied exactly as
-  written in the sources, for example ["Settings", "Chats", "Message menu"]. Empty list if the
+- where: the path to the switch, button or screen, one step per list item, copied exactly as that
+  change's sources write it, for example "N-Settings → Chat → Message Menu" is
+  ["N-Settings", "Chat", "Message Menu"]. Settings, N-Settings and Chat Settings are three
+  different screens, never swap them. Do not join, shorten or complete paths. Empty list if the
   sources do not say where it is, or if the person has nothing to open.
-- how: one short sentence on turning it on or using it, including whether it is on or off by
-  default when the sources say so. Do not repeat the path. Empty string if there is nothing to do.
+- how: one short sentence on turning it on or using it, naming the switch, and whether it is on or
+  off by default when the sources say so. Do not repeat the path. Empty string if there is nothing to do.
 
 Write plain, casual English, the way a developer tells friends about their app. No marketing
 words, no exclamation marks, no hashtags, no Markdown or HTML. No class, file or method names,
@@ -142,7 +145,7 @@ def describe(change, repo: str, token: str) -> str:
         try:
             pr = gh_get(f"https://api.github.com/repos/{repo}/pulls/{change.number}", token)
             title, body = pr.get("title") or title, pr.get("body") or ""
-        except ResolveError as e:
+        except Exception as e:  # the title from git will do
             print(f"::warning::PR {change.number} not read: {e}", file=sys.stderr)
     body = re.sub(r"<!--.*?-->", "", body, flags=re.S).strip()
     message = run_git("log", "-1", "--format=%b", change.commit)
@@ -185,19 +188,19 @@ def ask_model(prompt: str) -> str:
 
 
 def plain(text: str) -> str:
-    """For comparing a label with the sources: no case, markup or spacing."""
-    return " ".join(re.sub(r"[`*\"'“”‘’\\]", "", html.unescape(text)).casefold().split())
+    """For comparing a path with the sources: no case, markup or spacing, one kind of arrow."""
+    text = re.sub(r"\s*(?:→|->|›|(?<=\s)>(?=\s))\s*", " → ", html.unescape(text))
+    return " ".join(re.sub(r"[`*\"'“”‘’\\]", "", text).casefold().split())
 
 
-def parse_items(answer: str, sources: str) -> list:
-    """The model's JSON as items. Raises ValueError when it isn't what we asked for."""
+def parse_items(answer: str, sources: list) -> list:
+    """The model's JSON as items, `sources` being the changes in order. Raises ValueError when it isn't what we asked for."""
     start, end = answer.find("{"), answer.rfind("}")
     if start < 0 or end < start:
         raise ValueError("no JSON in the answer")
     data = json.loads(answer[start:end + 1])
     if not isinstance(data, dict) or not isinstance(data.get("items"), list):
         raise ValueError("no items in the answer")
-    known = plain(sources)
     items = []
     for raw in data["items"]:
         if not isinstance(raw, dict):
@@ -212,7 +215,11 @@ def parse_items(answer: str, sources: str) -> list:
             continue
         steps = raw.get("where") if isinstance(raw.get("where"), list) else []
         steps = [" ".join(s.split()) for s in steps if isinstance(s, str) and s.strip()]
-        if not all(re.search(rf"(?<!\w){re.escape(plain(s))}(?!\w)", known) for s in steps):
+        number = raw.get("change")
+        source = sources[number - 1] if type(number) is int and 0 < number <= len(sources) else ""
+        # The path as a whole, in the change it belongs to: "Settings → Chat" is a real screen's
+        # name next to another's, and is also the tail of "N-Settings → Chat".
+        if steps and not re.search(rf"(?<![\w-]){re.escape(plain(' → '.join(steps)))}(?![\w-])", plain(source)):
             print(f"::warning::dropped a path the sources don't have: {steps}", file=sys.stderr)
             steps = []
         if kind != "improved":
@@ -221,10 +228,11 @@ def parse_items(answer: str, sources: str) -> list:
     return sorted(items, key=lambda item: list(KINDS).index(item.kind))
 
 
-def ask_for_items(sources: str) -> list | None:
+def ask_for_items(sources: list) -> list | None:
+    prompt = "\n\n".join([PROMPT] + [f"=== Change {i} ===\n{text}" for i, text in enumerate(sources, 1)])
     for attempt in range(2):
         try:
-            return parse_items(ask_model(f"{PROMPT}\n\n{sources}"), sources)
+            return parse_items(ask_model(prompt), sources)
         except Exception as e:  # a cosmetic text must never cost anyone a build
             print(f"::warning::no usable AI answer (try {attempt + 1}): {e!r}", file=sys.stderr)
     return None
@@ -296,13 +304,19 @@ def pr_link(repo: str, number: str) -> str:
     return link(f"https://github.com/{repo}/pull/{number}", f"PR #{escape(number)}")
 
 
+def is_for_testers(build_type: str) -> bool:
+    # resolve_build.py also calls a build dispatched on a branch without a PR staging, but
+    # nobody has approved that code: only dev goes out as the build for everyday use.
+    return build_type == "test" or (os.environ.get("BRANCH") or "dev") != "dev"
+
+
 def bare_post(build_type: str) -> str:
     """What a build is posted with when its text could not be written: still findable."""
     repo = os.environ.get("REPO") or "dazewell/DwellGram"
     head = os.environ.get("COMMIT_ID") or "unknown"
     number = os.environ.get("PR_NUMBER") or ""
     links = ([pr_link(repo, number)] if number else []) + [commit_link(repo, head)]
-    if build_type == "test":
+    if is_for_testers(build_type):
         return test_post(os.environ.get("PR_TITLE") or "", [], False, links)
     return rc_post("", lambda room: "The list of changes is missing this time, the links have it.", links)
 
@@ -311,7 +325,7 @@ def write_post(build_type: str) -> tuple[str, str]:
     """The post, and the AI's text as a plain list for the update offer."""
     repo, head, last = os.environ["REPO"], os.environ["COMMIT_ID"], os.environ.get("LAST_SHA", "")
     number = os.environ.get("PR_NUMBER", "")
-    if build_type == "test":
+    if is_for_testers(build_type):
         commits, since_last = new_commits(last, head)
         links = ([pr_link(repo, number)] if number else []) + [commit_link(repo, head)]
         return test_post(os.environ.get("PR_TITLE") or commits[0], commits, since_last, links), ""
@@ -322,9 +336,8 @@ def write_post(build_type: str) -> tuple[str, str]:
     previous = app_version(f"{changes[0].commit}^1")
     items = []
     if visible:
-        sources = "\n\n".join(f"=== Change {i} ===\n{describe(change, repo, os.environ.get('GITHUB_TOKEN', ''))}"
-                              for i, change in enumerate(visible, 1))
-        items = ask_for_items(sources)
+        token = os.environ.get("GITHUB_TOKEN", "")
+        items = ask_for_items([describe(change, repo, token) for change in visible])
     summary = "\n".join(
         f"• <b>{escape(item.feature)}:</b> {escape(item.changed)}" for item in items or [])
     # An upstream sync is tagged as internal work, but a new Telegram is news to everyone.

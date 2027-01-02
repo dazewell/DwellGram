@@ -334,6 +334,7 @@ def get_client(bot_token: str):
         api_hash=api_hash,
         bot_token=bot_token,
         sleep_threshold=SLEEP_THRESHOLD,
+        parse_mode=ParseMode.HTML,
     )
 
 async def main():

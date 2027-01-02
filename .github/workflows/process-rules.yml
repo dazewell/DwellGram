@@ -79,9 +79,10 @@ jobs:
           # in a stray letter-bearing hashtag and demand a FEATURES.md entry.
           missing=0
           slugs=$(git log --no-merges --format=%B "$BASE_SHA".."$HEAD_SHA" | grep -oE '(^|[^A-Za-z0-9_])#([a-z][a-z0-9-]*|[0-9][a-z0-9-]*[a-z][a-z0-9-]*)' | while IFS= read -r match; do printf '%s\n' "${match##*#}"; done | sort -u)
+          # rc is a Telegram post's tag that a message may mention, not a change's own.
           for slug in $slugs; do
             case "$slug" in
-              ci|docs|build|chore|infra|deps|test|release|slug|tag|chatlock) continue ;;
+              ci|docs|build|chore|infra|deps|test|release|slug|tag|chatlock|rc) continue ;;
               *-fix) continue ;;
             esac
             if ! grep -q "<!-- #$slug -->" FEATURES.md; then

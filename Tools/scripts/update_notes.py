@@ -17,7 +17,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 # Tags that never describe something a user sees (AGENTS.md, process-rules.yml).
-INTERNAL_TAGS = {"ci", "docs", "build", "chore", "infra", "deps", "test", "release", "slug", "tag"}
+INTERNAL_TAGS = {"ci", "docs", "build", "chore", "infra", "deps", "test", "release", "slug", "tag", "rc"}
 
 # Telegram caps a message at 4096 UTF-16 units of visible text; stay clear of it.
 MAX_LENGTH = 4000

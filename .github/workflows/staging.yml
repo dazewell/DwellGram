@@ -83,7 +83,6 @@ jobs:
       build_type: ${{ steps.classify.outputs.build_type }}
       pr_number: ${{ steps.classify.outputs.pr_number }}
       pr_title: ${{ steps.classify.outputs.pr_title }}
-      pr_body: ${{ steps.classify.outputs.pr_body }}
       unlabel_pr_number: ${{ steps.classify.outputs.unlabel_pr_number }}
       lookup_outcome: ${{ steps.classify.outputs.lookup_outcome }}
       build_timestamp: ${{ steps.stamp.outputs.build_timestamp }}
@@ -307,6 +306,8 @@ jobs:
           python-version: 3.12
       - name: Find the last build
         id: prepare
+        continue-on-error: true
+        timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
@@ -325,8 +326,7 @@ jobs:
           # Commits only; git fetches the few file versions it needs later. Without
           # --no-recurse-submodules it looks for submodule changes, one tree download per commit.
           git fetch --no-recurse-submodules --filter=tree:0 --unshallow origin \
-            "$HEAD_SHA" +refs/heads/dev:refs/remotes/origin/dev \
-            || echo "::warning::no history; the post will be a bare one."
+            "$HEAD_SHA" +refs/heads/dev:refs/remotes/origin/dev
       # A test post lists the commits to test, a dev post is the AI's account of what changed
       # for people; build_post.py has the rules. AI_ENDPOINT (variable) and AI_API_KEY (secret)
       # point it at any OpenAI-compatible provider. Any failure leaves the file absent, and
@@ -340,6 +340,7 @@ jobs:
           AI_MODEL: ${{ vars.AI_MODEL }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
           BUILD_TYPE: ${{ needs.resolve.outputs.build_type }}
+          BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
           COMMIT_ID: ${{ github.event.pull_request.head.sha || github.sha }}
           LAST_SHA: ${{ steps.prepare.outputs.last_sha }}
           REPO: ${{ github.repository }}
@@ -382,19 +383,16 @@ jobs:
           PR_TITLE: ${{ needs.resolve.outputs.pr_title }}
         run: |
           set -e
-          # A pull_request run is checked out at the merge ref, so fetch the real
-          # PR head to read its commit message; a push is already at that commit.
+          # A pull_request run has the merge ref in github.sha, so take the real PR head.
           # build_type comes from resolver outputs, not raw event_name.
           if [ "$EVENT_NAME" = "pull_request" ]; then
             SHA="$PR_HEAD_SHA"
             export BRANCH="$PR_HEAD_REF"
-            git cat-file -e "$SHA" 2>/dev/null || git fetch --depth=1 origin "$SHA"
           else
             SHA="$PUSH_SHA"
             export BRANCH="$PUSH_BRANCH"
           fi
           export COMMIT_ID="$SHA"
-          export COMMIT_MESSAGE=$(git log -1 --pretty=%B "$SHA")
           # Send both package variants as one Telegram album.
           python -m pip install -r Tools/scripts/requirements.txt
           export ARTIFACTS_PATH="artifacts"
