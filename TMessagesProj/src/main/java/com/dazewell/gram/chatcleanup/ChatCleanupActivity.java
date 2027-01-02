@@ -327,8 +327,12 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         mainButton.setText(getString(inArchive ? R.string.Delete : R.string.ChatCleanupArchive), false);
         mainButton.setCount(count, animated);
         mainButton.setEnabled(count > 0);
-        removeButton.setEnabled(count > 0);
-        removeButton.setAlpha(count > 0 ? 1f : 0.5f);
+        // the main button deletes in the Archive, so the other one only blocks there
+        removeButton.setImageResource(inArchive ? R.drawable.msg_block : R.drawable.msg_delete);
+        removeButton.setContentDescription(getString(inArchive ? R.string.BlockUser : R.string.ChatCleanupRemove));
+        boolean canRemove = inArchive ? countSelected(ChatCleanupRules.DELETED) < count : count > 0;
+        removeButton.setEnabled(canRemove);
+        removeButton.setAlpha(canRemove ? 1f : 0.5f);
         int visibility = rows.isEmpty() ? View.GONE : View.VISIBLE;
         if (bottom.getVisibility() != visibility) {
             bottom.setVisibility(visibility);
@@ -516,13 +520,14 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
 
         removeButton = new ImageView(context);
         removeButton.setScaleType(ImageView.ScaleType.CENTER);
-        removeButton.setImageResource(R.drawable.msg_delete);
-        removeButton.setContentDescription(getString(R.string.ChatCleanupRemove));
         ThemeBind.colorFilter(removeButton, Theme.key_text_RedBold, getResourceProvider(), PorterDuff.Mode.SRC_IN);
         ThemeBind.selectorBackground(removeButton,
                 Theme.createSimpleSelectorRoundRectDrawable(dp(24), getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_listSelector)),
                 ThemeBind.of(Theme.key_windowBackgroundWhite), ThemeBind.of(Theme.key_listSelector), getResourceProvider());
-        removeButton.setOnClickListener(v -> showRemoveMenu());
+        removeButton.setOnClickListener(v -> {
+            if (inArchive) confirmBlock();
+            else showRemoveMenu();
+        });
 
         // the bottom button of ChannelColorActivity, with a second one beside it
         boolean rtl = LocaleController.isRTL;
