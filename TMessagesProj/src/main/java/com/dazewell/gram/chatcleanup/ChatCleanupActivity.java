@@ -90,6 +90,7 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
     private boolean inArchive;
     private int countMain;
     private int countArchive;
+    private boolean archiveUnchecked;
     private final Set<Long> selected = new HashSet<>();
     /** Dealt with here, though the app may still hold the chat for a moment. */
     private final Set<Long> gone = new HashSet<>();
@@ -173,6 +174,7 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         if (!scan.isDone()) return;
         rows.clear();
         unchecked = countMain = countArchive = 0;
+        archiveUnchecked = false;
         Set<Long> listed = new HashSet<>();
         for (Map.Entry<Long, TLRPC.User> chat : ChatCleanupChats.eligible(currentAccount).entrySet()) {
             long id = chat.getKey();
@@ -186,7 +188,10 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
             int wrote = scan.wrote(id);
             int group = ChatCleanupChats.group(currentAccount, chat.getValue(), wrote);
             if (group == ChatCleanupRules.NONE) {
-                if (archived == inArchive && wrote == ChatCleanupRules.UNKNOWN && ChatCleanupChats.group(currentAccount, chat.getValue(), ChatCleanupRules.NEVER_WROTE) != ChatCleanupRules.NONE) unchecked++;
+                if (wrote == ChatCleanupRules.UNKNOWN && ChatCleanupChats.group(currentAccount, chat.getValue(), ChatCleanupRules.NEVER_WROTE) != ChatCleanupRules.NONE) {
+                    if (archived == inArchive) unchecked++;
+                    archiveUnchecked |= archived;
+                }
                 continue;
             }
             listed.add(id);
@@ -266,7 +271,7 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
             }
             return;
         }
-        if (inArchive || countArchive > 0) {
+        if (inArchive || countArchive > 0 || archiveUnchecked) {
             items.add(UItem.asRadio(RADIO_MAIN, getString(R.string.ChatCleanupMainList), String.valueOf(countMain)).setChecked(!inArchive));
             items.add(UItem.asRadio(RADIO_ARCHIVE, getString(R.string.ChatCleanupInArchive), String.valueOf(countArchive)).setChecked(inArchive));
             items.add(UItem.asShadow(null));
@@ -450,6 +455,7 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         TLRPC.User only = people.size() == 1 ? getMessagesController().getUser(people.get(0)) : null;
         AlertsCreator.createBlockDialogAlert(this, people.size(), true, only, (report, delete) -> {
             ArrayList<Long> ids = blockable();
+            ids.retainAll(people); // the same as in confirmDelete
             if (ids.isEmpty()) return;
             ChatCleanupActions.block(currentAccount, new ChatCleanupChats.Choice(currentAccount, ids), report, delete);
             if (delete) {

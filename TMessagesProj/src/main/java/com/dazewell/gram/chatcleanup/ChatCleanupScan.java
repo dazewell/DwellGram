@@ -42,6 +42,7 @@ final class ChatCleanupScan implements NotificationCenter.NotificationCenterDele
     private int phase = LIST;
     private int running;
     private int total;
+    private boolean archiveStarted;
     private boolean listCut;
     private boolean contactsKnown;
 
@@ -120,6 +121,11 @@ final class ChatCleanupScan implements NotificationCenter.NotificationCenterDele
             // stays set for good, which only skip() gets past.
             if (controller.isLoadingDialogs(folder)) return;
             boolean fromCache = !controller.isDialogsEndReached(folder);
+            if (folder == 1 && !archiveStarted) {
+                // a page of the main list with a few archived chats marks the Archive as read to its end, which it may not be
+                archiveStarted = true;
+                fromCache = true;
+            }
             if (fromCache || !controller.isServerDialogsEndReached(folder)) {
                 controller.loadDialogs(folder, -1, 100, fromCache);
                 return;
