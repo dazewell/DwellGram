@@ -37,7 +37,6 @@ AI_TIMEOUT = 120
 # An answer longer than this is cut at a word, so one change can't push the others out.
 MAX_FIELD = {"feature": 60, "about": 180, "changed": 320, "how": 160}
 MAX_PR_LINKS = 4
-MAX_SCREENSHOTS = 3
 # upload.py puts the APKs here.
 FILES = "<tg-files/>"
 
@@ -289,8 +288,8 @@ def details(summary: str, body: str) -> str:
     return f"<details><summary>{summary}</summary>{body}</details>"
 
 
-def screenshots(item: Item, changes: list) -> list:
-    """Repository paths of the pictures that show what the item tells about."""
+def screenshots(item: Item, changes: list, repo: str) -> list:
+    """Links to the pictures that show what the item tells about."""
     if not item.change:
         return []
     change = changes[item.change - 1]
@@ -302,8 +301,9 @@ def screenshots(item: Item, changes: list) -> list:
     # A picture older than an improvement shows the feature as it was before it.
     old = find_entry(change.before, entry)
     seen = old.images if old and item.kind != "new" else ()
-    return [image for image in entry.images
-            if image not in seen and run_git("ls-tree", change.commit, "--", image)][:MAX_SCREENSHOTS]
+    # At the change's own commit: a later one may have moved the file.
+    return [f"https://raw.githubusercontent.com/{repo}/{change.commit}/{image}" for image in entry.images
+            if image not in seen and run_git("ls-tree", change.commit, "--", image)]
 
 
 def rich_item(item: Item, images: list) -> str:
@@ -414,8 +414,7 @@ def write_post(build_type: str) -> tuple[str, str, str]:
 
     blocks = [paragraphs(upgrade)] if upgrade else []
     for item in items or []:
-        urls = [f"https://raw.githubusercontent.com/{repo}/{head}/{image}" for image in screenshots(item, visible)]
-        blocks.append(rich_item(item, urls))
+        blocks.append(rich_item(item, screenshots(item, visible, repo)))
     if not items and (visible or not upgrade):
         blocks.append(paragraphs(build_notes(changes)))
     titles = {change.number: change.title for change in visible}

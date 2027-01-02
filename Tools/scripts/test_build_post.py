@@ -181,6 +181,9 @@ class RepoTests(unittest.TestCase):
         self.post(later, head, answer(where=[]))
         self.assertEqual(self.rich.count("<img"), 1)
         self.assertIn("docs/b.png", self.rich)
+        os.remove("docs/b.png")
+        self.post(self.commit("three #infra"), head, answer(where=[]))
+        self.assertIn(f"/{later}/docs/b.png", self.rich)
         self.post(later, head, answer(where=[], change=None))
         self.assertNotIn("<img", self.rich)
 
