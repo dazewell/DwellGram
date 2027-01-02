@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: 3.12
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           AI_ENDPOINT: ${{ vars.AI_ENDPOINT }}
