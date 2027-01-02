@@ -20,6 +20,7 @@ import org.telegram.tgnet.TLRPC;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -59,9 +60,43 @@ final class ChatCleanupChats {
 
     static int group(int account, TLRPC.User user, int wrote) {
         // not UserObject.isDeleted, which also calls a user that isn't loaded deleted
-        boolean contact = UserObject.isContact(user) || ContactsController.getInstance(account).isContact(user.id);
         boolean spam = MessagesController.getInstance(account).isDialogSpam(user.id);
-        return ChatCleanupRules.group(user.deleted, contact, spam, user.bot, wrote);
+        return ChatCleanupRules.group(user.deleted, isContact(account, user), spam, user.bot, wrote);
+    }
+
+    private static boolean isContact(int account, TLRPC.User user) {
+        return UserObject.isContact(user) || ContactsController.getInstance(account).isContact(user.id);
+    }
+
+    /**
+     * Chats chosen for an action that runs a moment later. One that was answered, became a contact or was singled out in
+     * between is let go; one the user had written in all along was chosen in spite of that.
+     */
+    static final class Choice {
+        private final int account;
+        private final List<Long> ids;
+        private final Set<Long> knownBefore = new HashSet<>();
+
+        Choice(int account, List<Long> ids) {
+            this.account = account;
+            this.ids = ids;
+            for (long id : ids) {
+                if (isKnown(id)) knownBefore.add(id);
+            }
+        }
+
+        List<Long> ids() {
+            return ids;
+        }
+
+        boolean stillHolds(long id) {
+            return eligible(account).containsKey(id) && (knownBefore.contains(id) || !isKnown(id));
+        }
+
+        private boolean isKnown(long id) {
+            TLRPC.User user = MessagesController.getInstance(account).getUser(id);
+            return wroteInMemory(account, id) || user != null && isContact(account, user);
+        }
     }
 
     /** Signs in memory that the user wrote there. The preference is the app's own mark for it, set for every loaded message. */

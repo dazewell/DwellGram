@@ -23,8 +23,12 @@ final class ChatCleanupActions {
     private ChatCleanupActions() {}
 
     /** Muted too, or a chat would come back to the main list with its next message. */
-    static void archiveAndMute(int account, List<Long> dialogIds) {
+    static void archiveAndMute(int account, ChatCleanupChats.Choice choice) {
         MessagesController controller = MessagesController.getInstance(account);
+        ArrayList<Long> dialogIds = new ArrayList<>();
+        for (long id : choice.ids()) {
+            if (choice.stillHolds(id)) dialogIds.add(id);
+        }
         for (long id : dialogIds) {
             TLRPC.User user = controller.getUser(id);
             if (user != null && !user.deleted && !isMutedForGood(account, id)) {
@@ -55,13 +59,15 @@ final class ChatCleanupActions {
         }
     }
 
-    static void block(int account, List<Long> dialogIds, boolean report, boolean delete) {
+    static void block(int account, ChatCleanupChats.Choice choice, boolean report, boolean delete) {
         long owner = UserConfig.getInstance(account).getClientUserId();
-        for (int i = 0; i < dialogIds.size(); i++) {
-            long id = dialogIds.get(i);
+        for (int i = 0; i < choice.ids().size(); i++) {
+            long id = choice.ids().get(i);
             AndroidUtilities.runOnUIThread(() -> {
                 // logged out meanwhile, or someone else in the same slot
                 if (UserConfig.getInstance(account).getClientUserId() != owner) return;
+                // the last of a few hundred chats waits a minute or more, and its deletion can't be taken back
+                if (!choice.stillHolds(id)) return;
                 MessagesController controller = MessagesController.getInstance(account);
                 if (report) controller.reportSpam(id, controller.getUser(id), null, null, false);
                 if (delete) deleteOne(account, id);

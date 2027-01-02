@@ -97,6 +97,7 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
     private FrameLayout bottom;
     private ButtonWithCounterView archiveButton;
     private ImageView removeButton;
+    private ItemOptions menu;
 
     private final Runnable refresh = this::refreshRows;
     private final Runnable offerSkip = () -> {
@@ -138,6 +139,8 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         commitArchive();
         if (pendingBulletin != null) pendingBulletin.hide(false, 0);
         pendingBulletin = null;
+        if (menu != null) menu.dismiss(); // a popup window of its own, which would stay on top
+        menu = null;
     }
 
     @Override
@@ -178,7 +181,7 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
                 continue;
             }
             listed.add(id);
-            if (!selectionMade && ChatCleanupRules.selectedAtFirst(group, wrote)) selected.add(id);
+            if (!selectionMade && scan.areContactsKnown() && ChatCleanupRules.selectedAtFirst(group, wrote)) selected.add(id);
             TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(id);
             int date = dialog == null ? 0 : dialog.last_message_date;
             rows.add(new Row(chat.getValue(), group, date, status(id, date)));
@@ -326,10 +329,8 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         ArrayList<Long> ids = selection();
         if (ids.isEmpty()) return;
         commitArchive(); // the previous one, whose bar this one's replaces
-        Runnable commit = () -> {
-            ids.retainAll(ChatCleanupChats.eligible(currentAccount).keySet());
-            ChatCleanupActions.archiveAndMute(currentAccount, ids);
-        };
+        ChatCleanupChats.Choice choice = new ChatCleanupChats.Choice(currentAccount, ids);
+        Runnable commit = () -> ChatCleanupActions.archiveAndMute(currentAccount, choice);
         hideRows(ids);
         if (!BulletinFactory.canShowBulletin(this)) {
             commit.run();
@@ -366,6 +367,7 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         options.add(R.drawable.msg_delete, formatString(R.string.ChatCleanupDelete, all), true, this::confirmDelete);
         int people = blockable().size();
         if (people > 0) options.add(R.drawable.msg_block, formatString(R.string.ChatCleanupBlock, people), true, this::confirmBlock);
+        menu = options;
         options.show();
     }
 
@@ -410,8 +412,15 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
         TLRPC.User only = people.size() == 1 ? getMessagesController().getUser(people.get(0)) : null;
         AlertsCreator.createBlockDialogAlert(this, people.size(), true, only, (report, delete) -> {
             ArrayList<Long> ids = blockable();
-            if (delete) hideRows(ids);
-            ChatCleanupActions.block(currentAccount, ids, report, delete);
+            if (ids.isEmpty()) return;
+            ChatCleanupActions.block(currentAccount, new ChatCleanupChats.Choice(currentAccount, ids), report, delete);
+            if (delete) {
+                hideRows(ids);
+            } else {
+                selected.removeAll(new HashSet<>(ids));
+                updateList(true);
+            }
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_ban, formatPluralString("ChatCleanupBlocking", ids.size())).show();
         });
     }
 

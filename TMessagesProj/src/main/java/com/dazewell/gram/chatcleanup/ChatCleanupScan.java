@@ -42,6 +42,7 @@ final class ChatCleanupScan implements NotificationCenter.NotificationCenterDele
     private int running;
     private int total;
     private boolean listCut;
+    private boolean contactsKnown;
 
     ChatCleanupScan(int account, int guid, Runnable onChange) {
         this.account = account;
@@ -65,7 +66,8 @@ final class ChatCleanupScan implements NotificationCenter.NotificationCenterDele
     /** Goes on with what is there so far: a list cut short, or chats left unchecked. */
     void skip() {
         if (phase == LIST) {
-            listCut = true;
+            MessagesController controller = MessagesController.getInstance(account);
+            listCut = !controller.isDialogsEndReached(0) || !controller.isServerDialogsEndReached(0);
             check();
         } else if (phase == CHECK) {
             finish();
@@ -78,6 +80,11 @@ final class ChatCleanupScan implements NotificationCenter.NotificationCenterDele
 
     boolean isListCut() {
         return listCut;
+    }
+
+    /** False when the user didn't wait for the contacts, so that one of them could pass for a stranger. */
+    boolean areContactsKnown() {
+        return contactsKnown;
     }
 
     /** How many chats had to be asked for; 0 while that isn't known yet. */
@@ -105,8 +112,7 @@ final class ChatCleanupScan implements NotificationCenter.NotificationCenterDele
 
     private void loadList() {
         if (phase != LIST) return;
-        // until then a contact could pass for a stranger
-        if (!ContactsController.getInstance(account).contactsLoaded) return;
+        if (!contactsReady()) return;
         MessagesController controller = MessagesController.getInstance(account);
         // loadDialogs itself posts dialogsNeedReload, so this also ends the recursion. After a failed page the flag stays
         // set for good, which only skip() gets past.
@@ -119,8 +125,15 @@ final class ChatCleanupScan implements NotificationCenter.NotificationCenterDele
         }
     }
 
+    private boolean contactsReady() {
+        ContactsController contacts = ContactsController.getInstance(account);
+        // the first flag can stay unset while the app asks about importing the phone book, the second also follows an empty cache
+        return contacts.contactsLoaded || contacts.doneLoadingContacts && !contacts.contacts.isEmpty();
+    }
+
     private void check() {
         phase = CHECK;
+        contactsKnown = contactsReady();
         removeObservers();
         ArrayList<Long> unknown = new ArrayList<>();
         for (Map.Entry<Long, TLRPC.User> chat : ChatCleanupChats.eligible(account).entrySet()) {

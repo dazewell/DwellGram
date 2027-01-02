@@ -135,6 +135,8 @@
     <string name="ChatCleanupRemove">Delete or block</string>
     <string name="ChatCleanupDelete">Delete (%1$d)</string>
     <string name="ChatCleanupBlock">Block (%1$d)</string>
+    <string name="ChatCleanupBlocking_one">Blocking %1$d chat</string>
+    <string name="ChatCleanupBlocking_other">Blocking %1$d chats</string>
     <string name="ChatCleanupDeleteTitle_one">Delete %1$d chat?</string>
     <string name="ChatCleanupDeleteTitle_other">Delete %1$d chats?</string>
     <string name="ChatCleanupDeleteInfo">All their messages are deleted for you, not for the other side. This can\'t be undone.</string>
