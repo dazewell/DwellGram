@@ -536,7 +536,7 @@ public class FeedAdCell extends View implements ItemOptions.ScrimView {
         if (ad == null) return;
         float p = progress;
         int accent = color(Theme.key_windowBackgroundWhiteBlueText);
-        int white = color(Theme.key_windowBackgroundWhite);
+        int white = color(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_windowBackgroundWhite)); // NagramX: Extera Dark's lists sit on its page tone
         int black = color(Theme.key_windowBackgroundWhiteBlackText);
 
         boolean card = style.design == NewsAds.DESIGN_CARD;

@@ -50,7 +50,7 @@ This README covers the highlights. The full list, with what each one does, is in
 <img src="docs/images/video-watching.png" alt="Two views of DwellGram's video message playback: the player panel under the chat title with its mute, loop, and speed controls, and captions burned into video playback matching the transcription bubble below it.">
 </p>
 
-**Appearance:** Stock Telegram gives you light, dark, and not much else. Extera Light and Extera Dark restyle the whole app rather than just an accent colour. A separate pattern option tints your chat wallpaper with your phone's live Material You accent colour instead of a fixed image. The Extera look is [exteraGram](https://github.com/exteraSquad/exteraGram)'s, by exteraSquad — only its palettes were rebuilt here, reverse-engineered rather than copied.
+**Appearance:** Stock Telegram gives you light, dark, and not much else. Extera Light and Extera Dark restyle the whole app rather than just an accent colour. A separate pattern option tints your chat wallpaper with your phone's live Material You accent colour instead of a fixed image. The Extera themes are [exteraGram](https://github.com/exteraSquad/exteraGram)'s own Monet themes, by exteraSquad, copied from its published source.
 
 <p align="center">
 <img src="docs/images/appearance.png" alt="Two views of DwellGram's Extera themes: the same staged chat rendered in Extera Light and in Extera Dark, each showing the composer's restyled message field and button row.">
@@ -159,7 +159,7 @@ GPLv3 — see [LICENSE](LICENSE). Telegram for Android is GPL-2.0-or-later; this
 - [AyuGram](https://github.com/AyuGram/AyuGram4A)
 - [Cherrygram](https://github.com/arsLan4k1390/Cherrygram)
 - [Dr4iv3rNope](https://github.com/Dr4iv3rNope/NotSoAndroidAyuGram)
-- [exteraGram](https://github.com/exteraSquad/exteraGram) — the Extera Light and Dark look, by exteraSquad; its palettes were reverse-engineered here rather than copied
+- [exteraGram](https://github.com/exteraSquad/exteraGram) by exteraSquad — Extera Light and Extera Dark are its Monet Light and Monet Dark themes, and the code that reads them is ported from it. Used under GPL-3.0-or-later with [additional terms](docs/licenses/exteraGram-ADDITIONAL_TERMS.md)
 - [Nagram](https://github.com/NextAlone/Nagram)
 - [NagramX](https://github.com/risin42/NagramX)
 - [Nekogram](https://github.com/Nekogram/Nekogram)

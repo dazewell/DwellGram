@@ -10,6 +10,7 @@ def appClasses = [
         "$gram/chatsmenu/ScrollCut.java",
         "$gram/composer/ComposerListEditing.java",
         "$gram/composer/HistoryHold.java",
+        "$gram/exteratheme/ExteraToken.java",
         "$gram/headercollapse/HeaderCollapseMath.java",
         "$gram/hidename/HideNameText.java",
         "$gram/messageimage/MessageImageText.java",

@@ -346,6 +346,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     @Override
+    public int getThemedColor(int key) {
+        return super.getThemedColor(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(key)); // NagramX: Extera Dark's lists sit on its page tone, not its card tone
+    }
+
+    @Override
     public View createView(Context context) {
         // A rebuild (clearViews) brings a new action bar with the search closed: so is the state.
         searching = searchResultsVisible = false;
@@ -405,7 +410,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             });
             return WindowInsetsCompat.CONSUMED;
         });
-        ThemeBind.backgroundColor(root, Theme.key_windowBackgroundWhite, getResourceProvider());
+        ThemeBind.backgroundColor(root, Theme.key_windowBackgroundWhite, com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(getResourceProvider())); // NagramX: Extera Dark's lists sit on its page tone
         fragmentView = root;
         if (LaunchActivity.instance != null) {
             LaunchActivity.instance.getRootAnimatedInsetsListener().subscribeToWindowInsetsAnimation(this);
@@ -540,7 +545,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         BlurredBackgroundDrawableViewFactory factory = whiteIslandFactory();
         saveInterestsPill = new ProfileActivity.Button2(context);
         BlurredBackgroundDrawable background = factory.create(saveInterestsPill,
-                new BlurredBackgroundColorProviderThemed(resourceProvider, Theme.key_windowBackgroundWhite));
+                new BlurredBackgroundColorProviderThemed(com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(resourceProvider), Theme.key_windowBackgroundWhite)); // NagramX: Extera Dark's lists sit on its page tone
         background.setPadding(dp(8));
         background.setRadius(dp(22));
         saveInterestsPill.setBackground(background);
@@ -3901,7 +3906,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             .setBackgroundColor((r, isDark) -> {
                 final boolean liquid = org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
                 final float alpha = isDark ? (liquid ? .85f : .76f) : (liquid ? .90f : .85f);
-                final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
+                final int colorBg = Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_windowBackgroundWhite), r); // NagramX: Extera Dark's lists sit on its page tone
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTopPanel, r);
                 return BlurredBackgroundProviderImpl.solveSrcColor(colorBg, colorTarget, alpha);
             })
@@ -4324,7 +4329,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // [NEWS-NEW-POSTS] a white glass island around the accent pill with a white label
         ProfileActivity.Button2 pill = new NewPostsPill(context);
         BlurredBackgroundDrawable background = whiteIslandFactory().create(pill,
-                new BlurredBackgroundColorProviderThemed(resourceProvider, Theme.key_windowBackgroundWhite));
+                new BlurredBackgroundColorProviderThemed(com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(resourceProvider), Theme.key_windowBackgroundWhite)); // NagramX: Extera Dark's lists sit on its page tone
         background.setPadding(dp(8));
         background.setRadius(dp(22));
         pill.setBackground(background);

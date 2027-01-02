@@ -3940,14 +3940,14 @@ public class Theme {
             themes.add(themeInfo);
             themesDict.put("Monet AMOLED", themeInfo);
 
-            // NagramX: reproduces exteraGram's Monet role-mapping (flat neutral1 surfaces,
-            // saturated outgoing bubble) as a second dynamic palette alongside the trio above.
+            // NagramX: exteraGram's Monet Light and Monet Dark, copied from its source, as a second
+            // dynamic palette alongside the trio above. https://github.com/exteraSquad/exteraGram
             themeInfo = new ThemeInfo();
             themeInfo.name = "Extera Light";
             themeInfo.assetName = "monet_extera_light.attheme";
-            themeInfo.previewBackgroundColor = MonetHelper.getColor("n1_0");
-            themeInfo.previewInColor = MonetHelper.getColor("n1_50");
-            themeInfo.previewOutColor = MonetHelper.getColor("a1_600");
+            themeInfo.previewBackgroundColor = com.dazewell.gram.exteratheme.ExteraMonet.getColor("surfaceContainer", false);
+            themeInfo.previewInColor = com.dazewell.gram.exteratheme.ExteraMonet.getColor("surfaceBright", false);
+            themeInfo.previewOutColor = com.dazewell.gram.exteratheme.ExteraMonet.getColor("primaryContainer(t=88)", false);
             themeInfo.sortIndex = 9;
             themeInfo.monetKind = ThemeInfo.MONET_LIGHT;
             themeInfo.monetFamily = ThemeInfo.MONET_FAMILY_EXTERA;
@@ -3958,9 +3958,9 @@ public class Theme {
             themeInfo = new ThemeInfo();
             themeInfo.name = "Extera Dark";
             themeInfo.assetName = "monet_extera_dark.attheme";
-            themeInfo.previewBackgroundColor = MonetHelper.getColor("n1_900");
-            themeInfo.previewInColor = MonetHelper.getColor("n1_800");
-            themeInfo.previewOutColor = MonetHelper.getColor("a1_200");
+            themeInfo.previewBackgroundColor = com.dazewell.gram.exteratheme.ExteraMonet.getColor("surfaceContainer", true);
+            themeInfo.previewInColor = com.dazewell.gram.exteratheme.ExteraMonet.getColor("surfaceContainerHighest", true);
+            themeInfo.previewOutColor = com.dazewell.gram.exteratheme.ExteraMonet.getColor("primaryContainer", true);
             themeInfo.sortIndex = 10;
             themeInfo.monetKind = ThemeInfo.MONET_DARK;
             themeInfo.monetFamily = ThemeInfo.MONET_FAMILY_EXTERA;
@@ -3972,9 +3972,9 @@ public class Theme {
             themeInfo = new ThemeInfo();
             themeInfo.name = "Gboard Light";
             themeInfo.assetName = "monet_gboard_light.attheme";
-            themeInfo.previewBackgroundColor = MonetHelper.getColor("n1_0");
-            themeInfo.previewInColor = MonetHelper.getColor("n1_50");
-            themeInfo.previewOutColor = MonetHelper.getColor("a1_600");
+            themeInfo.previewBackgroundColor = com.dazewell.gram.exteratheme.ExteraMonet.getColor("mWhite", false);
+            themeInfo.previewInColor = com.dazewell.gram.exteratheme.ExteraMonet.getColor("surfaceContainer", false);
+            themeInfo.previewOutColor = com.dazewell.gram.exteratheme.ExteraMonet.getColor("primaryContainer(t=88)", false);
             themeInfo.sortIndex = 11;
             themeInfo.monetKind = ThemeInfo.MONET_LIGHT;
             themeInfo.monetFamily = ThemeInfo.MONET_FAMILY_EXTERA;
@@ -3985,9 +3985,9 @@ public class Theme {
             themeInfo = new ThemeInfo();
             themeInfo.name = "Gboard Dark";
             themeInfo.assetName = "monet_gboard_dark.attheme";
-            themeInfo.previewBackgroundColor = MonetHelper.getColor("n1_900");
-            themeInfo.previewInColor = MonetHelper.getColor("n1_800");
-            themeInfo.previewOutColor = MonetHelper.getColor("a1_200");
+            themeInfo.previewBackgroundColor = com.dazewell.gram.exteratheme.ExteraMonet.getColor("surfaceContainer", true);
+            themeInfo.previewInColor = com.dazewell.gram.exteratheme.ExteraMonet.getColor("surfaceContainerHighest", true);
+            themeInfo.previewOutColor = com.dazewell.gram.exteratheme.ExteraMonet.getColor("primaryContainer", true);
             themeInfo.sortIndex = 12;
             themeInfo.monetKind = ThemeInfo.MONET_DARK;
             themeInfo.monetFamily = ThemeInfo.MONET_FAMILY_EXTERA;
@@ -7530,6 +7530,7 @@ public class Theme {
             int read;
             boolean finished = false;
             int wallpaperFileOffset = -1;
+            com.dazewell.gram.exteratheme.ExteraMonet extera = null; // NagramX: set by a file's monetScheme line, which only exteraGram's themes have
             while ((read = stream.read(bytes)) != -1) {
                 int previousPosition = currentPosition;
                 int start = 0;
@@ -7545,12 +7546,16 @@ public class Theme {
                             wallpaperFileOffset = currentPosition + len;
                             finished = true;
                             break;
+                        } else if (extera == null && (extera = com.dazewell.gram.exteratheme.ExteraMonet.fromSchemeLine(line)) != null) {
+                            // NagramX: the line only picks the reader for the ones after it
                         } else {
                             if ((idx = line.indexOf('=')) != -1) {
                                 String key = line.substring(0, idx);
                                 String param = line.substring(idx + 1).trim();
                                 int value;
-                                if (param.length() > 0 && param.charAt(0) == '#') {
+                                if (extera != null) {
+                                    value = extera.read(key, param);
+                                } else if (param.length() > 0 && param.charAt(0) == '#') {
                                     try {
                                         value = Color.parseColor(param);
                                     } catch (Exception ignore) {
@@ -7579,6 +7584,7 @@ public class Theme {
                     break;
                 }
             }
+            if (extera != null) extera.resolveReferences(stringMap);
             stringMap.put(key_wallpaperFileOffset, wallpaperFileOffset);
         } catch (Throwable e) {
             FileLog.e(e);

@@ -13,6 +13,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
+import com.dazewell.gram.exteratheme.ExteraMonet;
+
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
@@ -287,7 +289,7 @@ public final class ChatTimeZoneRenderer {
         Paint bg = pillBgPaint();
         bg.setColor(Theme.getColor(Theme.key_chats_unreadCounterMuted, rp));
         canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, bg);
-        p.setColor(Theme.getColor(Theme.key_chats_unreadCounterText, rp));
+        p.setColor(Theme.getColor(ExteraMonet.mutedCounterTextKey(rp), rp));
         // Center the (possibly narrower) text within the fixed pill box.
         canvas.drawText(text, leftPx + padH + (textW - actualW) / 2f, textBaselinePx, p);
         return pillW + dp(6);

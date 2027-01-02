@@ -1724,7 +1724,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 hasColorById = false;
                 if (AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_actionBarDefault)) > .8f) {
                     if (NaConfig.INSTANCE.getDisableAvatarBlur().Bool()) {
-                        if (Theme.getActiveTheme().isMonet()) {
+                        if (Theme.getActiveTheme().isMonet() && !Theme.getActiveTheme().isExteraFamily()) { // NagramX: Extera's keyboard button is a surface tone, too faint here
                             emojiColor = getThemedColor(Theme.key_chat_botKeyboardButtonBackground);
                             btnColor = Theme.multAlpha(getThemedColor(Theme.key_chat_botKeyboardButtonBackground), .15f * 3);
                         } else {

@@ -525,7 +525,7 @@ If multiple providers are configured, the Retry option on a transcription become
 
 ### Extera themes <!-- #extera-themes -->
 
-Extera Light and Extera Dark bring [exteraGram](https://github.com/exteraSquad/exteraGram)'s look to DwellGram. The design is exteraSquad's. Only the palettes were rebuilt here — reverse-engineered rather than copied, and shipped as Monet-token theme assets — so the look, and the credit for it, stay theirs.
+Extera Light and Extera Dark are [exteraGram](https://github.com/exteraSquad/exteraGram)'s Monet Light and Monet Dark themes, colored from your wallpaper. They are exteraSquad's work, copied from the source they published, and the credit is theirs. Pick them under Chat Settings; Android 12 and newer.
 
 <img height="260" alt="chat rendered in the Extera Light theme" src="docs/images/features/extera-light.png" />
 <img height="260" alt="the same chat rendered in the Extera Dark theme" src="docs/images/features/extera-dark.png" />

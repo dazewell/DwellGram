@@ -514,7 +514,9 @@ public abstract class RightSlidingDialogContainer extends FrameLayout {
             if (actionModePaint == null) {
                 actionModePaint = new Paint();
             }
-            actionModePaint.setColor(Theme.getColor(Theme.key_actionBarActionModeDefault));
+            // NagramX: with only the search field open this continues the chat list's header, which Extera Dark paints in the page tone
+            final boolean searchOnly = com.dazewell.gram.exteratheme.ExteraMonet.paints(null) && (currentActionBarView.getActionMode() == null || currentActionBarView.getActionMode().getAlpha() <= 0);
+            actionModePaint.setColor(Theme.getColor(searchOnly ? com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_windowBackgroundWhite) : Theme.key_actionBarActionModeDefault));
             if (alpha == 1) {
                 canvas.save();
             } else {

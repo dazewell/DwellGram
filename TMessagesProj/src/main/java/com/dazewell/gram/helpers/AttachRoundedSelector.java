@@ -21,7 +21,7 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
  * buttons with no {@code ViewPagerFixed} behind it (unlike the real bottom nav or Statistics, which
  * reuse {@code MainTabsLayout}/{@code ViewPagerFixed} directly), so there is nothing to literally
  * reuse for the geometry side. What this mirrors instead: the same highlight look
- * {@code MainTabsLayout.drawRoundedSelector()} draws (18% {@code key_glass_tabSelected}, a stadium),
+ * {@code MainTabsLayout.drawRoundedSelector()} draws ({@code key_glass_tabSelected} at the same strength, a stadium),
  * and the same slide {@code MainTabsActivity.updateRoundedSelector()} drives - 540ms,
  * {@code CubicBezierInterpolator.EASE_OUT_QUINT}, the exact duration and easing
  * {@code ViewPagerFixed.scrollToPosition()} uses for the real nav's tap-driven page change.
@@ -128,7 +128,7 @@ public class AttachRoundedSelector {
         final float alpha = MathUtils.clamp(target.getAlpha(), 0, 1);
         final float scale = MathUtils.clamp(locator.attachScaleOf(target), 0, 1);
 
-        paint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), 0.18f * alpha));
+        paint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), com.dazewell.gram.exteratheme.ExteraMonet.tabSelectorAlpha(resourcesProvider) * alpha));
         rect.set(centerX - width / 2f, target.getY(), centerX + width / 2f, target.getY() + height);
 
         canvas.save();

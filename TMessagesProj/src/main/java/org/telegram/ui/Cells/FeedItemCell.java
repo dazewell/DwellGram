@@ -1170,7 +1170,7 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
                 if (shimmer == null || shimmerColor != color) {
                     shimmerColor = color;
                     // a lighter band runs through the gray text, toward the background
-                    final int light = ColorUtils.blendARGB(color, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), .75f);
+                    final int light = ColorUtils.blendARGB(color, Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_windowBackgroundWhite), resourcesProvider), .75f); // NagramX: Extera Dark's lists sit on its page tone
                     shimmer = new android.graphics.LinearGradient(0, 0, 1, 0, new int[] {color, light, color}, null, android.graphics.Shader.TileMode.CLAMP);
                 }
                 final float w = Math.max(1, getWidth()), band = dp(48);
@@ -1900,7 +1900,7 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
         canvas.restore();
         canvas.save();
         canvas.translate(rtl ? -offset : offset, 0);
-        swipePaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+        swipePaint.setColor(Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_windowBackgroundWhite), resourcesProvider)); // NagramX: Extera Dark's lists sit on its page tone
         canvas.drawRect(0, 0, width, height, swipePaint);
         super.dispatchDraw(canvas);
         drawGhosts(canvas);

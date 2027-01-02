@@ -142,6 +142,10 @@ public final class InterfaceStyleSolidHeader {
     }
 
     public static int chatListColor(int key, int themedColor) {
+        final int listKey = com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(key);
+        if (listKey != key) {
+            return Theme.getColor(listKey);
+        }
         return chatListTopBarClassic() ? lookup(CHAT_LIST, key, themedColor) : themedColor;
     }
 

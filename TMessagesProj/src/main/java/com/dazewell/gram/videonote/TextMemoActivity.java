@@ -52,6 +52,8 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import com.dazewell.gram.exteratheme.ExteraMonet;
+
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -1227,7 +1229,7 @@ public class TextMemoActivity extends Activity {
         if (UserConfig.getInstance(account).getCurrentUser() == null) {
             subtitle.setVisibility(status.online ? View.VISIBLE : View.GONE); // the title already says "Text memo"
         }
-        unreadView.setColors(Theme.key_chats_unreadCounterText, status.muted ? Theme.key_chats_unreadCounterMuted : Theme.key_chats_unreadCounter);
+        unreadView.setColors(status.muted ? ExteraMonet.mutedCounterTextKey(null) : Theme.key_chats_unreadCounterText, status.muted ? Theme.key_chats_unreadCounterMuted : Theme.key_chats_unreadCounter);
         if (status.unread > 99) {
             unreadView.counterDrawable.setText("99+", true);
         } else if (status.unread > 0) {

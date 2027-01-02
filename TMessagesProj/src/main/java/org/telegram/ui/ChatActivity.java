@@ -49247,6 +49247,12 @@ public class ChatActivity extends BaseFragment implements
             return currentColors != null && currentColors.size() > 0 ? isDark : Theme.isCurrentThemeDark();
         }
 
+        // NagramX: a chat with its own theme is not drawn in Monet colours
+        @Override
+        public boolean isMonet() {
+            return (currentColors == null || currentColors.size() == 0) && Theme.isCurrentThemeMonet();
+        }
+
         @Override
         public boolean isCompactMode() {
             return ChatActivity.this.isCompactMode();

@@ -27,7 +27,7 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
                 final float alpha = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(currentAccount, r) ? xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha() : 1f;
-                final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
+                final int colorBg = Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_windowBackgroundWhite, r), r);
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTabs, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })
@@ -45,7 +45,7 @@ public class BlurredBackgroundProviderImpl {
     public static BlurredBackgroundProvider mainTabsBottomNavigation(int currentAccount, Theme.ResourcesProvider resourcesProvider) {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
-                final int color = Theme.getColor(Theme.key_windowBackgroundWhite, r);
+                final int color = Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_windowBackgroundWhite, r), r);
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(currentAccount, r)) {
                     return Theme.multAlpha(color, xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha());
                 }
@@ -141,13 +141,13 @@ public class BlurredBackgroundProviderImpl {
             .setBackgroundColor((r, isDark) -> {
                 if (com.dazewell.gram.helpers.InterfaceStyleController.isMaterialDesign3()) {
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(currentAccount, resourcesProvider)) {
-                        return Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefault, r), xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha());
+                        return Theme.multAlpha(Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_actionBarDefault), r), xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha());
                     }
-                    return ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_actionBarDefault, r), 255);
+                    return ColorUtils.setAlphaComponent(Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_actionBarDefault), r), 255);
                 }
                 // NagramX: folders and search must stop frosting with blur off, just like the composer.
                 final float alpha = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && checkBlurEnabled(currentAccount, r) ? xyz.nextalone.nagram.NaConfig.interfaceStyleBlurAlpha() : 1f;
-                final int colorBg = Theme.getColor(Theme.key_windowBackgroundWhite, r);
+                final int colorBg = Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_windowBackgroundWhite, r), r);
                 final int colorTarget = Theme.getColor(Theme.key_glass_targetMainTopPanel, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })

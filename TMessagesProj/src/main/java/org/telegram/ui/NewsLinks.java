@@ -257,7 +257,7 @@ public class NewsLinks {
 
     private void show(ScrimOptions dialog, ItemOptions options, LinkSpanDrawable.LinksTextView view, CharacterStyle span, CharSequence replaceText) {
         dialog.setItemOptions(options);
-        dialog.setScrim(view, span, replaceText, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+        dialog.setScrim(view, span, replaceText, Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(Theme.key_windowBackgroundWhite), resourcesProvider)); // NagramX: Extera Dark's lists sit on its page tone
         fragment.showDialog(dialog);
     }
 

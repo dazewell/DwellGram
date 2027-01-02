@@ -33,14 +33,15 @@ public class StatusBadgeComponent {
     }
 
     public Drawable updateDrawable(TLRPC.User user, TLRPC.Chat chat, int colorFilter, boolean animated) {
+        // NagramX: VerifiedBadge, because a plain CombinedDrawable loses the shared check's theme colour here
         if (chat != null && chat.verified) {
-            statusDrawable.set(verifiedDrawable = (verifiedDrawable == null ? new CombinedDrawable(Theme.dialogs_verifiedDrawable, Theme.dialogs_verifiedCheckDrawable) : verifiedDrawable), animated);
+            statusDrawable.set(verifiedDrawable = (verifiedDrawable == null ? com.dazewell.gram.helpers.VerifiedBadge.create() : verifiedDrawable), animated);
             statusDrawable.setColor(null);
         } else if (chat != null && DialogObject.getEmojiStatusDocumentId(chat.emoji_status) != 0) {
             statusDrawable.set(DialogObject.getEmojiStatusDocumentId(chat.emoji_status), animated);
             statusDrawable.setColor(colorFilter);
         } else if (user != null && user.verified) {
-            statusDrawable.set(verifiedDrawable = (verifiedDrawable == null ? new CombinedDrawable(Theme.dialogs_verifiedDrawable, Theme.dialogs_verifiedCheckDrawable) : verifiedDrawable), animated);
+            statusDrawable.set(verifiedDrawable = (verifiedDrawable == null ? com.dazewell.gram.helpers.VerifiedBadge.create() : verifiedDrawable), animated);
             statusDrawable.setColor(null);
         } else if (user != null && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0) {
             statusDrawable.set(DialogObject.getEmojiStatusDocumentId(user.emoji_status), animated);

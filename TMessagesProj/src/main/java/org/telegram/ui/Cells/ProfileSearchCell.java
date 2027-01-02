@@ -816,7 +816,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             statusDrawable.set((Drawable) null, animated);
             statusDrawable.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
         } else if (allowEmojiStatus && verified) {
-            statusDrawable.set(new CombinedDrawable(Theme.dialogs_verifiedDrawable, Theme.dialogs_verifiedCheckDrawable, 0, 0), animated);
+            statusDrawable.set(com.dazewell.gram.helpers.VerifiedBadge.create(), animated); // NagramX: a plain CombinedDrawable loses the shared check's theme colour
             statusDrawable.setColor(null);
         } else if (allowEmojiStatus && user != null && !savedMessages && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0) {
             statusDrawable.set(DialogObject.getEmojiStatusDocumentId(user.emoji_status), animated);
@@ -1076,11 +1076,14 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
         if (countLayout != null) {
             final int x = countLeft - dp(5.5f);
             rect.set(x, countTop, x + countWidth + dp(11), countTop + dp(23));
-            canvas.drawRoundRect(rect, 11.5f * AndroidUtilities.density, 11.5f * AndroidUtilities.density, MessagesController.getInstance(currentAccount).isDialogMuted(dialog_id, 0) ? Theme.dialogs_countGrayPaint : Theme.dialogs_countPaint);
+            final boolean countMuted = MessagesController.getInstance(currentAccount).isDialogMuted(dialog_id, 0);
+            canvas.drawRoundRect(rect, 11.5f * AndroidUtilities.density, 11.5f * AndroidUtilities.density, countMuted ? Theme.dialogs_countGrayPaint : Theme.dialogs_countPaint);
+            if (countMuted) Theme.dialogs_countTextPaint.setColor(Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.mutedCounterTextKey(resourcesProvider), resourcesProvider)); // NagramX: the normal text is unreadable on Extera's muted counter; the shared paint is set back below
             canvas.save();
             canvas.translate(countLeft, countTop + dp(4));
             countLayout.draw(canvas);
             canvas.restore();
+            if (countMuted) Theme.dialogs_countTextPaint.setColor(Theme.getColor(Theme.key_chats_unreadCounterText));
         }
 
         if (actionLayout != null) {

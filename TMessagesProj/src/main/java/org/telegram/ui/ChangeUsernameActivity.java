@@ -941,11 +941,15 @@ public class ChangeUsernameActivity extends BaseFragment {
                 ContextCompat.getDrawable(context, R.drawable.msg_link_1).mutate(),
                 ContextCompat.getDrawable(context, R.drawable.msg_link_2).mutate()
             };
-            linkDrawables[0].setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.MULTIPLY));
-            linkDrawables[1].setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.MULTIPLY));
 
             linkBackgroundActive.setColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
             linkBackgroundInactive.setColor(Theme.getColor(Theme.key_chats_unreadCounterMuted, resourcesProvider));
+            updateLinkIcons();
+        }
+
+        private void updateLinkIcons() {
+            linkDrawables[0].setColorFilter(new PorterDuffColorFilter(com.dazewell.gram.exteratheme.ExteraMonet.onAccentColor(), PorterDuff.Mode.MULTIPLY)); // NagramX: white is unreadable on Extera's pale circles
+            linkDrawables[1].setColorFilter(new PorterDuffColorFilter(com.dazewell.gram.exteratheme.ExteraMonet.paints(resourcesProvider) ? Theme.getColor(Theme.key_sharedMedia_linkPlaceholderText, resourcesProvider) : Color.WHITE, PorterDuff.Mode.MULTIPLY));
         }
 
         public float loadingFloat;
@@ -1078,6 +1082,7 @@ public class ChangeUsernameActivity extends BaseFragment {
             try {
                 linkBackgroundActive.setColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider));
                 linkBackgroundInactive.setColor(Theme.getColor(Theme.key_chats_unreadCounterMuted, resourcesProvider));
+                updateLinkIcons();
                 if ((activeViewTextColorAnimator == null || !activeViewTextColorAnimator.isRunning()) && loadingDrawable != null && activeView != null) {
                     final int color = ColorUtils.blendARGB(
                         Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider),

@@ -373,6 +373,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     @Override
+    public int getThemedColor(int key) {
+        return super.getThemedColor(com.dazewell.gram.exteratheme.ExteraMonet.chatListKey(key)); // NagramX: Extera Dark's lists sit on its page tone, not its card tone
+    }
+
+    @Override
     public View createView(Context context) {
         super.createView(context);
         Bulletin.addDelegate(contentView, getBulletinDelegate());

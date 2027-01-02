@@ -83,6 +83,11 @@ public class UpdateLayout extends IUpdateLayout {
         updateTextView = new AnimatedTextView(activity, true, true, true) {
             @Override
             protected void onDraw(Canvas canvas) {
+                // NagramX: the panel's background follows the theme, and white is unreadable on Extera Dark's pale accent
+                final int textColor = com.dazewell.gram.exteratheme.ExteraMonet.onAccentColor();
+                final int backgroundColor = Theme.getColor(Theme.getActiveTheme().isMonetNight() ? Theme.key_featuredStickers_unread : Theme.key_featuredStickers_addButton);
+                updateSizeTextView.setTextColor(Theme.multAlpha(textColor, .8f));
+                updateLayoutIcon.setColors(textColor, textColor, backgroundColor, backgroundColor);
                 updateSizeTextView.setBounds(0, 0, getMeasuredWidth() - dp(20), getMeasuredHeight());
                 updateSizeTextView.draw(canvas);
 
@@ -101,7 +106,7 @@ public class UpdateLayout extends IUpdateLayout {
         };
         updateTextView.setTextSize(dp(15));
         updateTextView.setTypeface(AndroidUtilities.bold());
-        updateTextView.setTextColor(0xffffffff);
+        org.telegram.ui.ActionBar.ThemeBind.textColor(updateTextView, Theme.key_featuredStickers_buttonText, com.dazewell.gram.exteratheme.ExteraMonet.ON_ACCENT);
         updateTextView.setGravity(Gravity.CENTER);
         updateLayout.addView(updateTextView, LayoutHelper.createFrameMatchParent());
         updateTextView.setText(LocaleController.getString(R.string.AppUpdateBeta), false);

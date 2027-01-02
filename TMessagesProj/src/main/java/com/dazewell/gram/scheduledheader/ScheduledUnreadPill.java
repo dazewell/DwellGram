@@ -7,6 +7,7 @@ import android.graphics.drawable.ShapeDrawable;
 import android.view.View;
 import android.widget.TextView;
 
+import com.dazewell.gram.exteratheme.ExteraMonet;
 import com.dazewell.gram.hidelastmessage.HideLastMessagePreview;
 
 import org.telegram.messenger.LocaleController;
@@ -111,12 +112,13 @@ public final class ScheduledUnreadPill {
         // setContentDescription already ignores an equal value.
         pill.setContentDescription(unread > 0 ? LocaleController.formatPluralString("NewMessages", unread) : LocaleController.getString(R.string.UnreadMessages));
         Theme.ResourcesProvider resources = fragment.getResourceProvider();
-        int bg = Theme.getColor(controller.isDialogMuted(dialogId, topicId) ? Theme.key_chats_unreadCounterMuted : Theme.key_chats_unreadCounter, resources);
+        boolean muted = controller.isDialogMuted(dialogId, topicId);
+        int bg = Theme.getColor(muted ? Theme.key_chats_unreadCounterMuted : Theme.key_chats_unreadCounter, resources);
         Drawable current = pill.getBackground();
         if (!(current instanceof ShapeDrawable) || ((ShapeDrawable) current).getPaint().getColor() != bg) {
             pill.setBackground(Theme.createRoundRectDrawable(dp(9), bg));
         }
-        int fg = Theme.getColor(Theme.key_chats_unreadCounterText, resources);
+        int fg = Theme.getColor(muted ? ExteraMonet.mutedCounterTextKey(resources) : Theme.key_chats_unreadCounterText, resources);
         if (pill.getCurrentTextColor() != fg) pill.setTextColor(fg);
         return true;
     }

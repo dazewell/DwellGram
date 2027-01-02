@@ -22370,7 +22370,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (currentMessageObject != null && currentMessageObject.sendPreview) {
                 alpha *= effectDrawable == null ? 0f : effectDrawable.isNotEmpty();
             }
-            paint.setAlpha((int) (oldAlpha * timeAlpha * alpha * .6f));
+            paint.setAlpha((int) (oldAlpha * timeAlpha * alpha * (com.dazewell.gram.exteratheme.ExteraMonet.paints(resourcesProvider) ? 1f : .6f))); // NagramX: exteraGram draws its time pill at full strength
 
             int r;
             if (widgetTimeOver()) {
