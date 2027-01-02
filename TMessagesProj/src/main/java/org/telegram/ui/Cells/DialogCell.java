@@ -4865,12 +4865,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         rect.set(x, countTop, x + mentionWidth + dp(BADGE_TEXT_PADDING * 2), countTop + dp(BADGE_SIZE));
                         Paint paint = drawCounterMuted && folderId != 0 ? Theme.dialogs_countGrayPaint : Theme.dialogs_countPaint;
                         canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, paint);
+                        if (paint == Theme.dialogs_countGrayPaint) Theme.dialogs_countTextPaint2.setColor(Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.mutedCounterTextKey(resourcesProvider), resourcesProvider)); // NagramX: the shared paint is set back below
                         Theme.dialogs_countTextPaint2.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
 
                         canvas.save();
                         canvas.translate(mentionLeft + dp(BADGE_TEXT_PADDING), countTop + dp(4));
                         mentionLayout.draw(canvas);
                         canvas.restore();
+                        if (paint == Theme.dialogs_countGrayPaint) Theme.dialogs_countTextPaint2.setColor(Theme.getColor(Theme.key_chats_unreadCounterText));
                     } else {
                         final Drawable drawable = Theme.dialogs_mentionDrawable;
 
@@ -4935,6 +4937,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 final int color = Theme.getColor(isCounterMuted()
                     ? Theme.key_chats_unreadCounterMuted : Theme.key_chats_unreadCounter, resourcesProvider);
                 if (gramTransferColor != color) {
+                    gramTransferDrawable.getDrawable(1).setColorFilter(new PorterDuffColorFilter(!com.dazewell.gram.exteratheme.ExteraMonet.paints(resourcesProvider) ? Color.WHITE : Theme.getColor(isCounterMuted() ? Theme.key_chat_serviceText : Theme.key_chats_unreadCounterText, resourcesProvider), PorterDuff.Mode.SRC_IN)); // NagramX: white is unreadable on Extera's pale badges
                     gramTransferDrawable.getDrawable(0).setColorFilter(new PorterDuffColorFilter(gramTransferColor = color, PorterDuff.Mode.SRC_IN));
                 }
                 final int top = countTop + (dp(BADGE_SIZE) - dp(28)) / 2;
@@ -5301,7 +5304,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     public boolean drawAvatarOverlays(Canvas canvas) {
         boolean needInvalidate = false, stars = false;
-        com.dazewell.gram.statustrack.StatusTrackBadge.draw(canvas, currentAccount, user, LocaleController.isRTL ? storyParams.originalAvatarRect.right - dp(6) : storyParams.originalAvatarRect.left + dp(6), storyParams.originalAvatarRect.top + dp(8), 1f - rightFragmentOpenedProgress, resourcesProvider); // NagramX: #status-track eye, top corner opposite the online dot, which nothing else uses
+        com.dazewell.gram.statustrack.StatusTrackBadge.draw(canvas, currentAccount, user, LocaleController.isRTL ? storyParams.originalAvatarRect.right - dp(6) : storyParams.originalAvatarRect.left + dp(6), storyParams.originalAvatarRect.top + dp(8), 1f - rightFragmentOpenedProgress, listBackgroundKey(), resourcesProvider); // NagramX: #status-track eye, top corner opposite the online dot, which nothing else uses
         if (chat != null && (chat.flags2 & 2048) != 0) {
             stars = true;
             float bottom =  avatarImage.getImageY2();
@@ -5610,6 +5613,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 restoreCountTextPaint = true;
             } else {
                 paint = drawCounterMuted || currentDialogFolderId != 0 ? Theme.dialogs_countGrayPaint : Theme.dialogs_countPaint;
+                if (paint == Theme.dialogs_countGrayPaint) { // NagramX: Extera's muted counter needs its own text colour
+                    Theme.dialogs_countTextPaint2.setColor(Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.mutedCounterTextKey(resourcesProvider), resourcesProvider));
+                    restoreCountTextPaint = true;
+                }
             }
 
             if (countOldLayout == null || unreadCount == 0) {

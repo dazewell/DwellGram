@@ -199,6 +199,33 @@ public final class ExteraMonet {
         return base != null ? base : CHAT_LIST_COLORS;
     }
 
+    /** False in a chat that has its own theme: its colours are not Extera's even while Extera is active. */
+    public static boolean paints(Theme.ResourcesProvider provider) {
+        final Theme.ThemeInfo theme = Theme.getActiveTheme();
+        return theme != null && theme.isExteraFamily() && (provider == null || provider.isMonet());
+    }
+
+    /**
+     * A muted counter sits on secondaryContainer, where the normal counter's onPrimary text is unreadable. This key
+     * is onSecondaryContainer in all four themes; the verifier checks that.
+     */
+    public static int mutedCounterTextKey(Theme.ResourcesProvider provider) {
+        return paints(provider) ? Theme.key_chat_serviceText : Theme.key_chats_unreadCounterText;
+    }
+
+    /** Text and icons upstream hardcodes as white on the accent, which is pale in the dark Extera themes. */
+    public static int onAccentColor() {
+        return paints(null) ? Theme.getColor(Theme.key_featuredStickers_buttonText) : Color.WHITE;
+    }
+
+    /** {@link #onAccentColor()} for ThemeBind, whatever key it is bound to. Static for the same reason as above. */
+    public static final Theme.ResourcesProvider ON_ACCENT = new Theme.ResourcesProvider() {
+        @Override
+        public int getColor(int key) {
+            return onAccentColor();
+        }
+    };
+
     private static final class Role {
         private final int light;
         private final int dark;

@@ -1251,6 +1251,7 @@ public class TopicsTabsView extends FrameLayout implements NotificationCenter.No
                         canvas.scale(counterScale, counterScale, cx, cy);
                         AndroidUtilities.rectTmp.set(cx - w / 2f, cy - r, cx + w / 2f, cy + r);
                         canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, backgroundPaint.setByKey(counterBackgroundColorKey, counterAlpha));
+                        counterText.setTextColor(Theme.getColor(counterBackgroundColorKey == Theme.key_chats_unreadCounterMuted ? com.dazewell.gram.exteratheme.ExteraMonet.mutedCounterTextKey(resourcesProvider) : Theme.key_chats_unreadCounterText, resourcesProvider)); // NagramX: Extera's muted counter needs its own text colour
                         counterText.setBounds(AndroidUtilities.rectTmp);
                         counterText.setAlpha((int) (0xFF * counterAlpha));
                         counterText.draw(canvas);
@@ -1783,7 +1784,8 @@ public class TopicsTabsView extends FrameLayout implements NotificationCenter.No
                         // canvas.translate(0, -dp(1));
                         counterText.setBounds(AndroidUtilities.rectTmp);
                         counterText.setAlpha((int) (0xFF * counterAlpha));
-                        counterText.setTextColor(Theme.getColor(Theme.key_chats_unreadCounterText, resourcesProvider));
+                        final int counterTextColor = Theme.getColor(Theme.key_chats_unreadCounterText, resourcesProvider);
+                        counterText.setTextColor(counterBackgroundColorKey != Theme.key_chats_unreadCounterMuted ? counterTextColor : ColorUtils.blendARGB(Theme.getColor(com.dazewell.gram.exteratheme.ExteraMonet.mutedCounterTextKey(resourcesProvider), resourcesProvider), counterTextColor, selectT)); // NagramX: follows the background's own blend
                         counterText.draw(canvas);
                         canvas.restore();
                     }

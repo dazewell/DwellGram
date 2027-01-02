@@ -33,8 +33,8 @@ public final class StatusTrackBadge {
         return c != null && c.isTracking(user.id);
     }
 
-    /** Draws centred on (cx, cy) when the person is tracked. */
-    public static void draw(Canvas canvas, int account, TLRPC.User user, float cx, float cy, float scale, Theme.ResourcesProvider rp) {
+    /** Draws centred on (cx, cy) when the person is tracked; backgroundKey is what the row is painted with. */
+    public static void draw(Canvas canvas, int account, TLRPC.User user, float cx, float cy, float scale, int backgroundKey, Theme.ResourcesProvider rp) {
         if (scale <= 0 || !shows(account, user)) return;
         if (eye == null) {
             eye = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.msg_views).mutate();
@@ -46,7 +46,7 @@ public final class StatusTrackBadge {
             eyeColor = accent;
             eye.setColorFilter(new PorterDuffColorFilter(accent, PorterDuff.Mode.SRC_IN));
         }
-        paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite, rp));
+        paint.setColor(Theme.getColor(backgroundKey, rp));
         canvas.drawCircle(cx, cy, dp(8.5f) * scale, paint);
         // the eye is wider than tall (17x12); keep its proportions or it reads as a ring
         float w = dp(10.5f) * scale;

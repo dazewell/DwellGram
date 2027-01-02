@@ -180,7 +180,7 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
                     super.onDraw(canvas);
                 }
                 // NagramX: #status-track eye, the same corner as in the chat list; drawn inside the view, which clips
-                com.dazewell.gram.statustrack.StatusTrackBadge.draw(canvas, currentAccount, currentObject instanceof TLRPC.User ? (TLRPC.User) currentObject : null, LocaleController.isRTL ? getMeasuredWidth() - dp(8.5f) : dp(8.5f), dp(8.5f), 1f, resourcesProvider);
+                com.dazewell.gram.statustrack.StatusTrackBadge.draw(canvas, currentAccount, currentObject instanceof TLRPC.User ? (TLRPC.User) currentObject : null, LocaleController.isRTL ? getMeasuredWidth() - dp(8.5f) : dp(8.5f), dp(8.5f), 1f, Theme.key_windowBackgroundWhite, resourcesProvider);
             }
 
             @Override

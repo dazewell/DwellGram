@@ -7,10 +7,11 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+
+import com.dazewell.gram.exteratheme.ExteraMonet;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -20,6 +21,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
 
@@ -80,7 +82,7 @@ public final class UpdateSnooze {
     public static void addDismissButton(FrameLayout panel, Activity activity) {
         ImageView close = new ImageView(activity);
         close.setImageResource(R.drawable.ic_close_white);
-        close.setColorFilter(new PorterDuffColorFilter(0xffffffff, PorterDuff.Mode.SRC_IN));
+        ThemeBind.colorFilter(close, Theme.key_featuredStickers_buttonText, ExteraMonet.ON_ACCENT, PorterDuff.Mode.SRC_IN);
         close.setScaleType(ImageView.ScaleType.CENTER);
         close.setBackground(Theme.createSelectorDrawable(0x40ffffff, Theme.RIPPLE_MASK_CIRCLE_20DP));
         close.setContentDescription(getString(R.string.UpdateSnoozeTitleNax));

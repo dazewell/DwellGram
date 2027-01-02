@@ -475,6 +475,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         cameraImageView = new ImageView(context);
         cameraImageView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         cameraImageView.setImageResource(R.drawable.filled_premium_camera);
+        ThemeBind.colorFilter(cameraImageView, Theme.key_featuredStickers_buttonText, com.dazewell.gram.exteratheme.ExteraMonet.ON_ACCENT, PorterDuff.Mode.SRC_IN); // NagramX: white is unreadable on Extera Dark's pale accent
         cameraBackground.addView(cameraImageView, LayoutHelper.createFrame(22, 22, Gravity.CENTER));
         cameraButton.addView(cameraBackground, LayoutHelper.createFrame(30, 30));
         // over the avatar, so it scales and hides with it; its touches go to the place of the avatar in the list

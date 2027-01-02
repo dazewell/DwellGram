@@ -683,7 +683,8 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
         linkIcon = ContextCompat.getDrawable(context, R.drawable.msg_link_1);
         linkIconRevoked = ContextCompat.getDrawable(context, R.drawable.msg_link_2);
         linkIconRevenue = ContextCompat.getDrawable(context, R.drawable.large_income);
-        linkIcon.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.MULTIPLY));
+        linkIcon.setColorFilter(new PorterDuffColorFilter(com.dazewell.gram.exteratheme.ExteraMonet.onAccentColor(), PorterDuff.Mode.MULTIPLY)); // NagramX: white is unreadable on Extera's pale circles
+        if (com.dazewell.gram.exteratheme.ExteraMonet.paints(null)) linkIconRevoked.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_chat_serviceText), PorterDuff.Mode.SRC_IN));
         updateRows(true);
 
         timeDif = getConnectionsManager().getCurrentTime() - (System.currentTimeMillis() / 1000L);
