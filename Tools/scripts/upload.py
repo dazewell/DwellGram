@@ -3,8 +3,10 @@ import os
 import re
 import time
 import contextlib
-from asyncio import sleep, wait_for
+from asyncio import sleep, to_thread, wait_for
 import html
+import urllib.error
+import urllib.request
 from pathlib import Path
 from sys import argv
 
@@ -13,7 +15,7 @@ from pyrogram.enums import ParseMode
 from pyrogram.errors import FloodPremiumWait, FloodWait
 from pyrogram.types import InputMediaDocument
 
-from build_post import CAPTION_LIMIT, bare_post
+from build_post import CAPTION_LIMIT, FILES, bare_post
 from update_notes import visible_length
 
 api_id = os.environ.get("APP_ID")
@@ -83,6 +85,58 @@ def get_document() -> list["InputMediaDocument"]:
     documents[-1].caption = get_caption()
     return documents
 
+def call_bot_api(token: str, method: str, **params):
+    # Pyrogram doesn't know rich messages, so these few calls go over HTTP.
+    request = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/{method}",
+        data=json.dumps(params).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                return json.load(response)["result"]
+        except urllib.error.HTTPError as e:
+            try:
+                answer = json.loads(e.read())
+            except ValueError:
+                answer = {}
+            wait = (answer.get("parameters") or {}).get("retry_after")
+            if not wait or wait > MAX_FLOOD_WAIT or attempt == 2:
+                raise RuntimeError(f"{method}: {answer.get('description') or e.code}") from None
+            print(f"flood wait {wait}s, sleeping", flush=True)
+            time.sleep(wait + 1)
+
+def get_file_id(token: str, chat_id: int, message_id: int) -> str:
+    # A bot learns a file's id only from a message it is given, so the post is forwarded
+    # onto itself for a moment.
+    copy = call_bot_api(token, "forwardMessage", chat_id=chat_id, from_chat_id=chat_id,
+                        message_id=message_id, disable_notification=True)
+    call_bot_api(token, "deleteMessage", chat_id=chat_id, message_id=copy["message_id"])
+    return copy["document"]["file_id"]
+
+def send_rich_post(token: str, target: str, album_chat: int, album_ids: list) -> bool:
+    # One message with the text and both APKs in it. False when it did not go out.
+    try:
+        text = Path(os.environ["RICH_FILE"]).read_text(encoding="utf-8").strip()
+        if FILES not in text:
+            return False
+        media = [{"id": f"apk{mid}", "media": {"type": "document", "media": get_file_id(token, album_chat, mid)}}
+                 for mid in album_ids]
+        files = "".join(f'<tg-document src="tg://document?id={m["id"]}"></tg-document>' for m in media)
+        text = text.replace(FILES, files)
+        # Telegram fetches the screenshots itself and refuses the whole post if it can't.
+        plain = re.sub(r"<details><summary>Screenshots?</summary>.*?</details>", "", text, flags=re.S)
+        for version in dict.fromkeys((text, plain)):
+            try:
+                call_bot_api(token, "sendRichMessage", chat_id=target, rich_message={"html": version, "media": media})
+                return True
+            except RuntimeError as e:
+                print(f"::warning::rich post refused: {e}", flush=True)
+    except Exception as e:
+        print(f"::warning::rich post not sent: {e!r}", flush=True)
+    return False
+
 def get_metadata():
     commit_id = "<code>" + (os.environ.get("COMMIT_ID") or "unknown")[:7] + "</code>"
     commit_message = "<code>" + html.escape(os.environ.get("COMMIT_MESSAGE") or "unknown") + "</code>"
@@ -125,6 +179,12 @@ async def send_to_channel(client: "Client", cid: str):
         media = documents,
     )
     return sent, documents[-1].caption or ""
+
+@retry
+async def copy_album(client: "Client", cid: str, from_chat: int, message_id: int, captions: list):
+    with contextlib.suppress(ValueError):
+        cid = int(cid)
+    return await client.copy_media_group(cid, from_chat, message_id, captions=captions)
 
 @retry
 async def send_metadata(client: "Client", cid: str):
@@ -218,10 +278,29 @@ async def send_update_notes(client: "Client", chat_id: int) -> int | None:
         print(f"::warning::update notes not posted, using the APK caption: {e!r}", flush=True)
         return None
 
-async def publish_update(client: "Client", sent, caption: str = "") -> None:
+def is_update() -> bool:
     # Only staging builds of dev become updates. A PR test build is never offered, and
     # neither is a dispatch on a feature branch, which resolve_build also calls staging.
-    if build_type != "staging" or os.environ.get("BRANCH") != "dev":
+    return build_type == "staging" and os.environ.get("BRANCH") == "dev"
+
+async def deliver(client: "Client", token: str, target: str):
+    # A dev build's album goes to the update channel, where the app looks for the APKs, and
+    # the target gets one rich post with the same files. If anything stops that, the target
+    # gets the album with its caption, like every other build.
+    album_chat = get_update_chat_id()
+    if is_update() and album_chat is not None and str(album_chat) != target and os.environ.get("RICH_FILE"):
+        try:
+            sent, caption = await send_to_channel(client, album_chat)
+        except Exception as e:
+            print(f"::warning::the update channel did not take the album: {e!r}", flush=True)
+        else:
+            if not await to_thread(send_rich_post, token, target, album_chat, [m.id for m in sent]):
+                await copy_album(client, target, album_chat, sent[0].id, [""] * (len(sent) - 1) + [caption])
+            return sent, caption
+    return await send_to_channel(client, target)
+
+async def publish_update(client: "Client", sent, caption: str = "") -> None:
+    if not is_update():
         return
     chat_id = get_update_chat_id()
     if chat_id is None:
@@ -342,7 +421,7 @@ async def main():
     chat_id = argv[2]
     client = get_client(bot_token)
     await client.start()
-    sent, caption = await send_to_channel(client, chat_id)
+    sent, caption = await deliver(client, bot_token, chat_id)
     await publish_update(client, sent, caption)
     if metadata_chat_id:
         await send_metadata(client, metadata_chat_id)

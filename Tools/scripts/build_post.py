@@ -9,7 +9,10 @@ what changed, what the feature is, and where to find it. The model only fills in
 the layout is ours, and a menu path that its change's sources don't spell out is dropped.
 Without an answer from the model the post carries the same text as the update offer.
 
-Usage: build_post.py <output file> [<AI summary file>]
+A dev build's text is written twice: as a caption, and as the rich message that upload.py
+sends with the APKs inside. The caption is what goes out if Telegram refuses that one.
+
+Usage: build_post.py <caption file> [<AI summary file> [<rich message file>]]
 Everything else comes from the environment, see staging.yml.
 """
 import html
@@ -34,6 +37,9 @@ AI_TIMEOUT = 120
 # An answer longer than this is cut at a word, so one change can't push the others out.
 MAX_FIELD = {"feature": 60, "about": 180, "changed": 320, "how": 160}
 MAX_PR_LINKS = 4
+MAX_SCREENSHOTS = 3
+# upload.py puts the APKs here.
+FILES = "<tg-files/>"
 
 KINDS = {"new": "✨", "improved": "🔧", "fixed": "🐛"}
 
@@ -84,6 +90,7 @@ class Item:
     about: str = ""
     where: list = field(default_factory=list)
     how: str = ""
+    change: int = 0  # its change's number, counted from 1; 0 if the model named none
 
 
 def no_hashtags(text: str) -> str:
@@ -216,7 +223,8 @@ def parse_items(answer: str, sources: list) -> list:
         steps = raw.get("where") if isinstance(raw.get("where"), list) else []
         steps = [" ".join(s.split()) for s in steps if isinstance(s, str) and s.strip()]
         number = raw.get("change")
-        source = sources[number - 1] if type(number) is int and 0 < number <= len(sources) else ""
+        number = number if type(number) is int and 0 < number <= len(sources) else 0
+        source = sources[number - 1] if number else ""
         # The path as a whole, in the change it belongs to: "Settings → Chat" is a real screen's
         # name next to another's, and is also the tail of "N-Settings → Chat".
         if steps and not re.search(rf"(?<![\w-]){re.escape(plain(' → '.join(steps)))}(?![\w-])", plain(source)):
@@ -224,7 +232,7 @@ def parse_items(answer: str, sources: list) -> list:
             steps = []
         if kind != "improved":
             text["about"] = ""
-        items.append(Item(kind, where=[no_hashtags(s) for s in steps], **text))
+        items.append(Item(kind, where=[no_hashtags(s) for s in steps], change=number, **text))
     return sorted(items, key=lambda item: list(KINDS).index(item.kind))
 
 
@@ -277,6 +285,53 @@ def rc_post(version: str, body, links: list) -> str:
     return f"{head}\n\n{body(room)}\n\n{tail}"
 
 
+def details(summary: str, body: str) -> str:
+    return f"<details><summary>{summary}</summary>{body}</details>"
+
+
+def screenshots(item: Item, changes: list) -> list:
+    """Repository paths of the pictures that show what the item tells about."""
+    if not item.change:
+        return []
+    change = changes[item.change - 1]
+    touched = [entry for entry in change.after if entry.slugs & set(change.slugs)]
+    entry = next((e for e in touched if plain(e.title) == plain(item.feature)),
+                 touched[0] if len(touched) == 1 else None)
+    if entry is None:
+        return []
+    # A picture older than an improvement shows the feature as it was before it.
+    old = find_entry(change.before, entry)
+    seen = old.images if old and item.kind != "new" else ()
+    return [image for image in entry.images
+            if image not in seen and run_git("ls-tree", change.commit, "--", image)][:MAX_SCREENSHOTS]
+
+
+def rich_item(item: Item, images: list) -> str:
+    blocks = [f"<h4>{KINDS[item.kind]} {escape(item.feature)}</h4>", f"<p>{escape(item.changed)}</p>"]
+    if item.where:
+        blocks.append(f"<p>👉 <b>{escape(' → '.join(item.where))}</b></p>")
+    if item.about:
+        blocks.append(details("What is this feature?", f"<p>{escape(item.about)}</p>"))
+    if item.how:
+        blocks.append(details("How to use it", f"<p>{escape(item.how)}</p>"))
+    if images:
+        blocks.append(details("Screenshots" if len(images) > 1 else "Screenshot",
+                              "".join(f'<img src="{html.escape(url)}"/>' for url in images)))
+    return "\n".join(blocks)
+
+
+def rich_post(version: str, blocks: list, links: list) -> str:
+    """The same news as a rich message: sections that fold, and the APKs inside."""
+    listed = "".join(f"<li>{text}</li>" for text in links)
+    return "\n".join([
+        f"<h2>🚀 DwellGram{' ' + escape(version) if version else ''}</h2>", *blocks,
+        FILES, details("🔗 For the curious", f"<ul>{listed}</ul>"), "<footer>#rc</footer>"])
+
+
+def paragraphs(text: str) -> str:
+    return "\n".join(f"<p>{line}</p>" for line in text.split("\n") if line.strip())
+
+
 def test_post(title: str, commits: list, since_last: bool, links: list) -> str:
     head = f"🧪 <b>Test build</b> · {' · '.join(links)}\n\n<b>{escape(cut(no_hashtags(clean_title(title)), 160))}</b>"
     tail = "<i>Unfinished work that may break. For everyday use, take the newest 🚀 build.</i>\n\n#test"
@@ -321,14 +376,14 @@ def bare_post(build_type: str) -> str:
     return rc_post("", lambda room: "The list of changes is missing this time, the links have it.", links)
 
 
-def write_post(build_type: str) -> tuple[str, str]:
-    """The post, and the AI's text as a plain list for the update offer."""
+def write_post(build_type: str) -> tuple[str, str, str]:
+    """The caption, the AI's text as a plain list for the update offer, and the rich message."""
     repo, head, last = os.environ["REPO"], os.environ["COMMIT_ID"], os.environ.get("LAST_SHA", "")
     number = os.environ.get("PR_NUMBER", "")
     if is_for_testers(build_type):
         commits, since_last = new_commits(last, head)
         links = ([pr_link(repo, number)] if number else []) + [commit_link(repo, head)]
-        return test_post(os.environ.get("PR_TITLE") or commits[0], commits, since_last, links), ""
+        return test_post(os.environ.get("PR_TITLE") or commits[0], commits, since_last, links), "", ""
 
     changes = load_changes(last, head)
     visible = visible_changes(changes)
@@ -356,11 +411,22 @@ def write_post(build_type: str) -> tuple[str, str]:
     links = [pr_link(repo, n) for n in numbers[:MAX_PR_LINKS]] + [commit_link(repo, head)]
     if len(changes) > 1:
         links.append(link(f"https://github.com/{repo}/compare/{changes[0].commit}%5E...{head}", "all changes"))
-    return rc_post(version, body, links), summary
+
+    blocks = [paragraphs(upgrade)] if upgrade else []
+    for item in items or []:
+        urls = [f"https://raw.githubusercontent.com/{repo}/{head}/{image}" for image in screenshots(item, visible)]
+        blocks.append(rich_item(item, urls))
+    if not items and (visible or not upgrade):
+        blocks.append(paragraphs(build_notes(changes)))
+    titles = {change.number: change.title for change in visible}
+    listed = [f"{pr_link(repo, n)}: {escape(no_hashtags(titles[n]))}" for n in numbers]
+    return rc_post(version, body, links), summary, rich_post(version, blocks, listed + links[len(numbers[:MAX_PR_LINKS]):])
 
 
 if __name__ == "__main__":
-    post, ai_summary = write_post(os.environ["BUILD_TYPE"])
+    post, ai_summary, rich = write_post(os.environ["BUILD_TYPE"])
     Path(sys.argv[1]).write_text(post, encoding="utf-8")
     if len(sys.argv) > 2:
         Path(sys.argv[2]).write_text(ai_summary, encoding="utf-8")
+    if len(sys.argv) > 3:
+        Path(sys.argv[3]).write_text(rich, encoding="utf-8")

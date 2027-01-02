@@ -347,8 +347,8 @@ jobs:
           PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
           PR_TITLE: ${{ needs.resolve.outputs.pr_title }}
         run: |
-          python Tools/scripts/build_post.py "$RUNNER_TEMP/post.html" "$RUNNER_TEMP/summary.html"
-          cat "$RUNNER_TEMP/post.html"
+          python Tools/scripts/build_post.py "$RUNNER_TEMP/post.html" "$RUNNER_TEMP/summary.html" "$RUNNER_TEMP/rich.html"
+          cat "$RUNNER_TEMP/post.html" "$RUNNER_TEMP/rich.html"
       # What the app's update offer shows (#self-update): the FEATURES.md text behind the
       # changes since the last build. Only a staging build of dev is ever offered. Any
       # failure leaves the file absent and the offer falls back to the APK caption.
@@ -379,6 +379,7 @@ jobs:
           UPDATE_NOTES_FILE: ${{ runner.temp }}/update-notes.html
           BUILD_TYPE: ${{ needs.resolve.outputs.build_type }}
           POST_FILE: ${{ runner.temp }}/post.html
+          RICH_FILE: ${{ runner.temp }}/rich.html
           PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
           PR_TITLE: ${{ needs.resolve.outputs.pr_title }}
         run: |
