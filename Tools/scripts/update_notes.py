@@ -36,6 +36,7 @@ class Entry:
     title: str
     slugs: frozenset
     prose: str
+    images: tuple = ()
 
 
 @dataclass
@@ -63,7 +64,8 @@ def parse_features(text: str) -> list:
             continue
         heading, _, body = block.partition("\n")
         title = re.sub(r"<!--.*?-->", "", heading[4:]).strip()
-        entries.append(Entry(title, frozenset(MARKER.findall(heading)), clean_prose(body)))
+        entries.append(Entry(title, frozenset(MARKER.findall(heading)), clean_prose(body),
+                             tuple(re.findall(r'<img\b[^>]*\bsrc="([^"]+)"', body))))
     return entries
 
 

@@ -10,10 +10,12 @@ It now reads a channel you own, and only staging builds are posted to it.
    `BuildConfig` together with a per-package tag: `updateOfficial` for
    `org.telegram.messenger.beta`, `updateUnofficial` for `nekox.messenger`. Both
    legs now share one build timestamp from the `resolve` job.
-2. **Publish.** `Tools/scripts/upload.py` sends the APK album to
-   `HELPER_BOT_TARGET` as before. For a **staging** build of `dev` only (a push, or a dispatch on `dev`;
-   never a `build-apk` test build or a dispatch on another branch) it then:
-   - copies the album, caption included, into the update channel, unless that is the same chat;
+2. **Publish.** `Tools/scripts/upload.py` sends a test build's APK album to
+   `HELPER_BOT_TARGET`. For a **staging** build of `dev` only (a push, or a dispatch on `dev`;
+   never a `build-apk` test build or a dispatch on another branch) it:
+   - sends the album, caption included, to the update channel;
+   - sends `HELPER_BOT_TARGET` one rich message with the same two files inside. If Telegram
+     refuses it, or the two chats are the same one, that chat gets the album instead;
    - posts the update notes as their own message (see below);
    - posts one message per package:
      `#updateOfficial {"version":"13.1.1-abc1234","version_code":1266,"build_timestamp":…,"message":<notes msg id>,"document":{"arm64-v8a":<APK msg id>}}`.
@@ -66,6 +68,10 @@ python Tools/scripts/update_notes.py <older-sha> <newer-sha>
   commits, `FEATURES.md` before and after, and new `strings_nax.xml` labels, so a PR description
   that says where the switch is makes a better post. A path that change's text doesn't spell
   out step by step is dropped.
+
+The `#rc` post is a rich message: sections that fold, a new feature's screenshots from its
+`FEATURES.md` entry, and both APKs. Telegram apps from before June 2026 and the web view of the
+channel don't show its text. The caption version of the same text goes with the album.
 
 With no usable AI answer the `#rc` post carries the update notes above. If the script fails,
 the APKs go out with the title and links only.

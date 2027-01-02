@@ -131,7 +131,8 @@ class RepoTests(unittest.TestCase):
         env = {"REPO": "o/r", "COMMIT_ID": head, "LAST_SHA": last, "BUILD_TYPE": "staging"}
         model = mock.Mock(side_effect=[reply] if reply else ValueError("down"))
         with mock.patch.dict(os.environ, env), mock.patch.object(bp, "ask_model", model):
-            return *bp.write_post("staging"), model
+            caption, summary, self.rich = bp.write_post("staging")
+            return caption, summary, model
 
     def test_commits_since_the_last_build_or_the_whole_branch(self):
         first, second = self.commit("add x #composer"), self.commit("fix x #composer")
@@ -153,6 +154,38 @@ class RepoTests(unittest.TestCase):
         post, summary, _ = self.post(self.commit("move the counter #composer"), last)
         self.assertIn("<b>Composer:</b> Move the counter", post)
         self.assertEqual(summary, "")
+        self.assertIn("<p>• <b>Composer:</b> Move the counter</p>", self.rich)
+
+    def test_rich_post_has_the_files_links_and_tag(self):
+        last = self.git("rev-parse", "HEAD")
+        head = self.commit("move <it> #composer (#12)")
+        self.post(head, last, answer(where=[]))
+        for part in ("<h4>🔧 Composer</h4>\n<p>The counter moved.</p>", "What is this feature?", "How to use it",
+                     '/pull/12">PR #12</a>: Move &lt;it&gt;</li>', head[:7]):
+            self.assertIn(part, self.rich)
+        self.assertEqual(self.rich.count(bp.FILES), 1)
+        self.assertTrue(self.rich.endswith("<footer>#rc</footer>"))
+
+    def test_screenshots_are_of_the_feature_as_it_is_now(self):
+        last = self.git("rev-parse", "HEAD")
+        image = '<img src="{}.png" />\n'.format
+        os.makedirs("docs")
+        for name in ("docs/a", "docs/b"):
+            open(f"{name}.png", "w").close()
+        entry = "### Composer <!-- #composer -->\n\nA field.\n" + image("docs/a")
+        head = self.commit("one #composer", features=entry + image("docs/missing"))
+        self.post(head, last, answer(where=[]))
+        self.assertEqual(self.rich.count("<img"), 1)
+        self.assertIn(f"https://raw.githubusercontent.com/o/r/{head}/docs/a.png", self.rich)
+        later = self.commit("two #composer", features=entry + image("docs/b"))
+        self.post(later, head, answer(where=[]))
+        self.assertEqual(self.rich.count("<img"), 1)
+        self.assertIn("docs/b.png", self.rich)
+        os.remove("docs/b.png")
+        self.post(self.commit("three #infra"), head, answer(where=[]))
+        self.assertIn(f"/{later}/docs/b.png", self.rich)
+        self.post(later, head, answer(where=[], change=None))
+        self.assertNotIn("<img", self.rich)
 
     def test_a_branch_without_a_pr_is_never_the_everyday_build(self):
         head = self.commit("try x #composer")
