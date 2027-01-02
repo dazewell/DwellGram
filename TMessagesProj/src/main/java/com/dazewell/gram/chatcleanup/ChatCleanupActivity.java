@@ -45,6 +45,7 @@ import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -459,7 +460,11 @@ public class ChatCleanupActivity extends UniversalFragment implements Notificati
             ArrayList<Long> ids = blockable();
             ids.retainAll(people); // the same as in confirmDelete
             if (ids.isEmpty()) return;
-            ChatCleanupActions.block(currentAccount, new ChatCleanupChats.Choice(currentAccount, ids), report, delete, this::onBlockSkipped);
+            WeakReference<ChatCleanupActivity> page = new WeakReference<>(this); // the blocks go on without it
+            ChatCleanupActions.block(currentAccount, new ChatCleanupChats.Choice(currentAccount, ids), report, delete, id -> {
+                ChatCleanupActivity shown = page.get();
+                if (shown != null) shown.onBlockSkipped(id);
+            });
             if (delete) {
                 hideRows(ids);
             } else {

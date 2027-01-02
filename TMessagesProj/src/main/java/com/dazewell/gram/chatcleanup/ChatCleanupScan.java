@@ -206,6 +206,8 @@ final class ChatCleanupScan implements NotificationCenter.NotificationCenterDele
                 TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
                 boolean own = false;
                 gaps |= dialog == null || dialog.ttl_period != 0;
+                // nothing at all: the chat was cleared, and the mark of that is kept only on the phone that did it
+                gaps |= offsetId == 0 && page.messages.isEmpty();
                 for (TLRPC.Message message : page.messages) {
                     own |= ChatCleanupChats.isOwn(message);
                     gaps |= ChatCleanupChats.leavesGaps(message);
