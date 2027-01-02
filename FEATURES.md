@@ -104,7 +104,7 @@ N-Settings → *Per-chat settings* lists this account's chats that have a passwo
 
 ### Clean up chats <!-- #chat-cleanup -->
 
-The chat list's ⋮ menu or N-Settings → *Clean up chats* lists private chats that are likely junk: deleted accounts, strangers you never wrote to, chats Telegram marked as spam, and bots. Switch between the main list and the Archive at the top. The ones you never wrote in start selected, except bots. Archive and mute them from the main list, delete them, or block and report them. Deleting only clears your side.
+The chat list's ⋮ menu or N-Settings → *Clean up chats* lists private chats that are likely junk: deleted accounts, strangers you never wrote to, chats Telegram marked as spam, and bots. Switch between the main list and the Archive. The ones you never wrote in start selected, except bots. Archive and mute them from the main list, delete them, or block and report them. Deleting only clears your side.
 
 ### Notification profile per chat <!-- #notification-profiles --> <!-- #notif-profile-muted -->
 
