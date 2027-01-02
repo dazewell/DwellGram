@@ -416,9 +416,9 @@ manifest contact mimeTypes, `res/xml`, `resValue`, `BuildConfig.APPLICATION_ID`;
 client per `package_name`. Docs/`.github`/`staging.yml`-only dev pushes do not
 publish; verify pipeline changes by dispatch. Labelled PR builds have no
 paths-ignore. Both workflows use `github.head_ref || github.ref_name`
-concurrency with `cancel-in-progress`; unrelated labels get a suffix. Upload
-captions include GitHub Models summary via `GITHUB_TOKEN` (`models: read`,
-optional `AI_MODEL`), trimmed for Telegram's 1024-char cap.
+concurrency with `cancel-in-progress`; unrelated labels get a suffix. `build_post.py`
+writes the caption: `#test` lists commits, `#rc` is the AI's account
+(`AI_ENDPOINT`, `AI_MODEL`, `AI_API_KEY`).
 
 Phone sync: GitHub mobile or bot POST to
 `/repos/<owner>/<repo>/actions/workflows/sync-upstream.yml/dispatches` with

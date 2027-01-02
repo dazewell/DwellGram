@@ -3,7 +3,7 @@
 Turns the changes landed between two dev commits into Telegram HTML: the FEATURES.md
 entry of a new feature, only the added or reworded sentences of an extended one, and a one-line
 title for a change its entry doesn't mention. A build with one such change and no
-FEATURES.md text shows the AI summary from staging.yml, if there is one. See docs/self-update.md.
+FEATURES.md text shows the AI summary from build_post.py, if there is one. See docs/self-update.md.
 
 Usage: update_notes.py <base sha, may be empty> <head sha>
 The AI summary, if any, comes in the AI_SUMMARY environment variable.
@@ -45,6 +45,8 @@ class Change:
     slugs: list
     before: list
     after: list
+    commit: str = ""
+    number: str = ""  # the PR's, when the subject carries one
 
 
 def clean_prose(body: str) -> str:
@@ -101,6 +103,12 @@ def clean_title(message: str) -> str:
     return title[:1].upper() + title[1:]
 
 
+def pr_number(message: str) -> str:
+    subject = message.split("\n")[0].strip()
+    found = re.search(r"\(#(\d+)\)$", subject) or re.match(r"Merge pull request #(\d+) ", subject)
+    return found.group(1) if found else ""
+
+
 def to_html(markdown: str) -> str:
     # Code spans are cut out first, so a * inside one isn't read as emphasis.
     parts = re.split(r"`([^`\n]+)`", markdown)
@@ -139,10 +147,14 @@ def clean_summary(summary: str) -> str:
     return text if "•" in text and visible_length(text) <= MAX_LENGTH else ""
 
 
+def visible_changes(changes: list) -> list:
+    return [c for c in changes if not c.slugs or not set(c.slugs) <= INTERNAL_TAGS]
+
+
 def build_notes(changes: list, limit: int = MAX_LENGTH, summary: str = "") -> str:
     """`changes` run oldest to newest. `summary` is the AI's account of the newest one."""
     described, bullets = [], []
-    visible = [c for c in changes if not c.slugs or not set(c.slugs) <= INTERNAL_TAGS]
+    visible = visible_changes(changes)
     for change in visible:
         # The slug a change uses most is the feature it is about.
         ranked = [slug for slug, _ in Counter(change.slugs).most_common() if slug not in INTERNAL_TAGS]
@@ -241,7 +253,8 @@ def load_changes(base: str, head: str) -> list:
         # A squash lists its commits in the body; a merge keeps them on its second parent.
         body = message + git("log", "--no-merges", "--format=%B", f"{commit}^1..{commit}")
         changes.append(Change(clean_title(message), TAG.findall(body),
-                              features_at(f"{commit}^1"), features_at(commit)))
+                              features_at(f"{commit}^1"), features_at(commit),
+                              commit, pr_number(message)))
     return changes
 
 

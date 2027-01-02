@@ -57,7 +57,6 @@ concurrency:
 permissions:
   contents: read
   actions: read
-  models: read
 
 jobs:
   # Resolve once, up front, for every build-producing event. Rules:
@@ -293,7 +292,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-      models: read
+      # build_post.py reads the description of every PR that landed since the last build.
+      pull-requests: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -305,188 +305,49 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: 3.12
-      - name: Prepare commit summary
+      - name: Find the last build
         id: prepare
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          AI_ENDPOINT: ${{ vars.AI_ENDPOINT }}
-          AI_API_KEY: ${{ secrets.AI_API_KEY }}
-          EVENT_NAME: ${{ github.event_name }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          PR_TITLE: ${{ needs.resolve.outputs.pr_title }}
-          RES_PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
-          RES_PR_TITLE: ${{ needs.resolve.outputs.pr_title }}
-          RES_PR_BODY: ${{ needs.resolve.outputs.pr_body }}
+          BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           REPO: ${{ github.repository }}
-          PUSH_SHA: ${{ github.sha }}
-          PUSH_BRANCH: ${{ github.ref_name }}
         run: |
-          set -e
-
-          if ! command -v jq >/dev/null 2>&1; then
-            sudo apt-get update -y
-            sudo apt-get install -y jq
-          fi
-
-          # Resolve event context: pull_request events don't populate head_commit,
-          # and github.sha/ref_name point at the synthetic merge, so derive the
-          # real branch/sha/message from the PR payload instead.
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            BRANCH="$PR_HEAD_REF"
-            HEAD_SHA="$PR_HEAD_SHA"
-            HEAD_MSG="$PR_TITLE"
-          else
-            BRANCH="$PUSH_BRANCH"
-            HEAD_SHA="$PUSH_SHA"
-            HEAD_MSG=$(git log -1 --pretty=%B HEAD)
-          fi
-          echo "event=$EVENT_NAME branch=$BRANCH head=$HEAD_SHA"
-
-          # Emit a GITHUB_OUTPUT entry the multiline-safe way (a title or an AI
-          # summary can contain characters that would break a plain key=value
-          # line). The delimiter includes a random suffix, not just the key
-          # name, so a value that happens to contain a line like
-          # "OUTEOF_ai_summary" on its own can't truncate/corrupt the output.
-          write_output() {
-            local delim="OUTEOF_${1}_${RANDOM}${RANDOM}"
-            {
-              echo "$1<<$delim"
-              printf '%s\n' "$2"
-              echo "$delim"
-            } >> "$GITHUB_OUTPUT"
-          }
-
-          # PR context is resolved once by the resolve job so classification,
-          # caption metadata, and cleanup targeting stay in lockstep.
-          echo "resolved PR: number=${RES_PR_NUMBER:-<none>} title=${RES_PR_TITLE:-<none>}"
-          write_output pr_number "$RES_PR_NUMBER"
-          write_output pr_title "$RES_PR_TITLE"
-
-          # Plenty for model context; keeps a long description from blowing up
-          # the request. Only feeds the prompt below, never the Telegram caption.
-          RES_PR_BODY="${RES_PR_BODY:0:4000}"
-
           # status takes a conclusion too. There is no separate conclusion parameter, and
           # status=completed also matched cancelled runs, whose changes then went missing.
-          LAST_SHA=$(curl -s -H "Accept: application/vnd.github+json" \
+          LAST_SHA=$(curl -sG -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer $GITHUB_TOKEN" \
-            "https://api.github.com/repos/$REPO/actions/workflows/staging.yml/runs?status=success&branch=$BRANCH&per_page=1" \
+            --data-urlencode "branch=$BRANCH" -d status=success -d per_page=1 \
+            "https://api.github.com/repos/$REPO/actions/workflows/staging.yml/runs" \
             | jq -r 'if type == "object" then (.workflow_runs[0].head_sha // empty) else empty end') || true
           echo "last successful build: ${LAST_SHA:-<none>}"
-          write_output last_sha "$LAST_SHA"
-
-          COMMIT_TEXT=""
-          TOTAL_COMMITS=0
-          if [ -n "$LAST_SHA" ] && [ "$LAST_SHA" != "$HEAD_SHA" ]; then
-            COMPARE=$(curl -s -H "Accept: application/vnd.github+json" \
-              -H "Authorization: Bearer $GITHUB_TOKEN" \
-              "https://api.github.com/repos/$REPO/compare/$LAST_SHA...$HEAD_SHA") || COMPARE=""
-            # Same reasoning as the associated-PRs lookup above: a network
-            # blip or a well-formed error object (e.g. the rebased-branch
-            # 404 this endpoint returns when LAST_SHA is no longer
-            # reachable) must degrade to "no comparison data", not abort
-            # the step under set -e. ".commits" is null on an error object,
-            # and null[] raises a jq runtime error, not just a parse one --
-            # so this needs a type guard, not only "|| true".
-            TOTAL_COMMITS=$(echo "$COMPARE" | jq -r 'if type == "object" then (.total_commits // 0) else 0 end') || true
-            [[ "$TOTAL_COMMITS" =~ ^[0-9]+$ ]] || TOTAL_COMMITS=0
-            COMMIT_TEXT=$(echo "$COMPARE" | jq -r 'if (.commits | type) == "array" then ([.commits[].commit.message] | join("\n\n")) else empty end') || true
-          fi
-          [ -n "$COMMIT_TEXT" ] || COMMIT_TEXT="$HEAD_MSG"
-          echo "commits since last build: $TOTAL_COMMITS"
-
-          if [ -z "$COMMIT_TEXT" ]; then
-            echo "no commit text available; skipping AI summary."
-            write_output ai_summary ""
-            exit 0
-          fi
-
-          MODEL_ID="${{ vars.AI_MODEL }}"
-          [ -n "$MODEL_ID" ] || MODEL_ID="openai/gpt-4.1"
-          echo "model: $MODEL_ID"
-
-          # GitHub Models was retired (this endpoint now returns HTTP 410 --
-          # every recent staging run has hit it, so the summary below is
-          # currently always empty; that's a ::warning:: only, by design --
-          # a cosmetic summary must never block the APK upload). Set the
-          # "AI_ENDPOINT" repo variable and "AI_API_KEY" repo secret to point
-          # this at a live OpenAI-compatible provider (Azure AI Foundry,
-          # OpenAI, OpenRouter, ...) to revive it; both fall back to the
-          # (dead) GitHub Models endpoint/token below when unset, so this is
-          # a no-op until someone sets them.
-          MODEL_ENDPOINT="$AI_ENDPOINT"
-          [ -n "$MODEL_ENDPOINT" ] || MODEL_ENDPOINT="https://models.github.ai/inference/chat/completions"
-          MODEL_KEY="$AI_API_KEY"
-          [ -n "$MODEL_KEY" ] || MODEL_KEY="$GITHUB_TOKEN"
-
-          PROMPT=$(cat << 'EOP'
-          Summarize this app update for the person about to install the build, using Telegram HTML formatting (not Markdown).
-          You are given the pull request title and description (the primary source, stating what the change is for) followed by
-          its commit messages (secondary — use them only to identify which part of the app was touched, not as the thing to summarize).
-          - Ground the summary in what the pull request description says changed for the user. Do not paraphrase commit subjects
-            one-for-one, and do not surface internal refactoring or low-level implementation detail unless it changes behavior.
-          - If no pull request context is given below, fall back to summarizing the commit messages the same way.
-          - Output strictly valid HTML supported by Telegram (e.g., <b>, <i>, <u>, <s>, <code>, <pre>, <a href="...">, <blockquote>).
-          - Do NOT use Markdown, code fences, or backticks. No triple backticks.
-          - Telegram does NOT support <br>; use a real line break (an actual newline character) for every new line. Never emit <br>.
-          - Group by type with HTML headers: <b>✨ Features</b>, <b>🐛 Fixes</b>, <b>♻️ Refactors</b>, <b>⚠️ Breaking Changes</b>, <b>🧹 Others</b>.
-            Omit a header entirely when it has no items.
-          - Put exactly one blank line (one empty line) between each header section.
-          - Under each header, put each item on its own line separated by a newline and start each item with • (bullet), keep each item one line, max 20 total items across all sections.
-          - Escape any &, <, > characters as &amp;, &lt;, &gt;.
-          - Aggressively ignore trivial commits (merge commits, formatting, chore/version bumps, bump-deps, docs-only) when they don't map to a described user-facing change.
-          EOP
-          )
-          if [ -n "$RES_PR_TITLE" ]; then
-            CONTEXT=$(printf 'Pull request title: %s\n\nPull request description:\n%s\n\nCommit messages (secondary context):\n%s' \
-              "$RES_PR_TITLE" "${RES_PR_BODY:-(no description provided)}" "$COMMIT_TEXT")
-          else
-            CONTEXT=$(printf 'No pull request found. Commit messages:\n%s' "$COMMIT_TEXT")
-          fi
-          # printf so the prompt and context are joined by a real newline
-          # (a double-quoted "\n" stays a literal backslash-n and confuses the model).
-          CONTENT=$(printf '%s\n\n%s' "$PROMPT" "$CONTEXT")
-          PAYLOAD=$(jq -n --arg content "$CONTENT" --arg model "$MODEL_ID" '{messages:[{role:"user",content:$content}],model:$model}')
-
-          BODY=$(mktemp)
-          # curl -s only suppresses the progress meter, not a non-zero exit on
-          # a transport failure (DNS, refused connection, timeout) -- and
-          # under `set -e` that would abort this whole step, which must never
-          # happen for a cosmetic summary. Fall back to HTTP_CODE="000" (curl's
-          # own convention for "no response") so the block below still runs
-          # and degrades to an empty-summary warning instead of failing the job.
-          HTTP_CODE=$(curl -s -o "$BODY" -w "%{http_code}" "$MODEL_ENDPOINT" \
-             -H "Content-Type: application/json" \
-             -H "Authorization: Bearer $MODEL_KEY" \
-             -d "$PAYLOAD") || HTTP_CODE="000"
-          echo "::group::GitHub Models response (HTTP $HTTP_CODE)"
-          cat "$BODY"; echo
-          echo "::endgroup::"
-
-          # Same reasoning for jq: an empty/non-JSON body (possible on a
-          # transport failure, or a provider that doesn't reply with the
-          # expected shape) must degrade to an empty summary, not abort the step.
-          SUMMARY=$(jq -r '.choices[0].message.content // empty' < "$BODY" 2>/dev/null) || SUMMARY=""
-          if [ -z "$SUMMARY" ]; then
-            ERROR_MSG=$(jq -r '.error.message // "no content in response"' < "$BODY" 2>/dev/null) || ERROR_MSG="no content in response"
-            echo "::warning::AI summary empty (HTTP $HTTP_CODE): $ERROR_MSG"
-          fi
-
-          # The bare summary, for the update notes.
-          write_output summary "$SUMMARY"
-
-          if [ -n "$LAST_SHA" ] && [ "$LAST_SHA" != "$HEAD_SHA" ]; then
-            DIFF_URL="https://github.com/$REPO/compare/$LAST_SHA...$HEAD_SHA"
-          else
-            DIFF_URL="https://github.com/$REPO/commit/$HEAD_SHA"
-          fi
-
-          # Literal \n sequences are converted to real newlines by upload.py.
-          COMBINED=""
-          [ -n "$SUMMARY" ] && COMBINED="Changes since last build:\n\n$SUMMARY\n\n"
-          COMBINED="$COMBINED<a href=\"$DIFF_URL\"><b>Full changes</b></a>"
-          write_output ai_summary "$COMBINED"
+          echo "last_sha=$LAST_SHA" >> "$GITHUB_OUTPUT"
+          # Commits only; git fetches the few file versions it needs later. Without
+          # --no-recurse-submodules it looks for submodule changes, one tree download per commit.
+          git fetch --no-recurse-submodules --filter=tree:0 --unshallow origin \
+            "$HEAD_SHA" +refs/heads/dev:refs/remotes/origin/dev \
+            || echo "::warning::no history; the post will be a bare one."
+      # A test post lists the commits to test, a dev post is the AI's account of what changed
+      # for people; build_post.py has the rules. AI_ENDPOINT (variable) and AI_API_KEY (secret)
+      # point it at any OpenAI-compatible provider. Any failure leaves the file absent, and
+      # upload.py then sends a bare post: a text must never block the APK upload.
+      - name: Write the post
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AI_ENDPOINT: ${{ vars.AI_ENDPOINT }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          BUILD_TYPE: ${{ needs.resolve.outputs.build_type }}
+          COMMIT_ID: ${{ github.event.pull_request.head.sha || github.sha }}
+          LAST_SHA: ${{ steps.prepare.outputs.last_sha }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
+          PR_TITLE: ${{ needs.resolve.outputs.pr_title }}
+        run: |
+          python Tools/scripts/build_post.py "$RUNNER_TEMP/post.html" "$RUNNER_TEMP/summary.html"
+          cat "$RUNNER_TEMP/post.html"
       # What the app's update offer shows (#self-update): the FEATURES.md text behind the
       # changes since the last build. Only a staging build of dev is ever offered. Any
       # failure leaves the file absent and the offer falls back to the APK caption.
@@ -496,12 +357,9 @@ jobs:
         timeout-minutes: 2
         env:
           LAST_SHA: ${{ steps.prepare.outputs.last_sha }}
-          AI_SUMMARY: ${{ steps.prepare.outputs.summary }}
           HEAD_SHA: ${{ github.sha }}
         run: |
-          # Commits only; git fetches the few FEATURES.md versions it needs later. Without
-          # --no-recurse-submodules it looks for submodule changes, one tree download per commit.
-          git fetch --no-recurse-submodules --filter=tree:0 --unshallow origin "$HEAD_SHA"
+          export AI_SUMMARY="$(cat "$RUNNER_TEMP/summary.html" 2>/dev/null || true)"
           python Tools/scripts/update_notes.py "$LAST_SHA" "$HEAD_SHA" > "$RUNNER_TEMP/notes.tmp"
           mv "$RUNNER_TEMP/notes.tmp" "$RUNNER_TEMP/update-notes.html"
           cat "$RUNNER_TEMP/update-notes.html"
@@ -513,16 +371,15 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
           REPO: ${{ github.repository }}
-          SERVER_URL: ${{ github.server_url }}
           PUSH_SHA: ${{ github.sha }}
           PUSH_BRANCH: ${{ github.ref_name }}
           BUILD_TIMESTAMP: ${{ needs.resolve.outputs.build_timestamp }}
           UPDATE_CHANNEL_ID: ${{ vars.UPDATE_CHANNEL_ID }}
           UPDATE_NOTES_FILE: ${{ runner.temp }}/update-notes.html
           BUILD_TYPE: ${{ needs.resolve.outputs.build_type }}
-          AI_SUMMARY: ${{ steps.prepare.outputs.ai_summary }}
-          PR_NUMBER: ${{ steps.prepare.outputs.pr_number }}
-          PR_TITLE: ${{ steps.prepare.outputs.pr_title }}
+          POST_FILE: ${{ runner.temp }}/post.html
+          PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
+          PR_TITLE: ${{ needs.resolve.outputs.pr_title }}
         run: |
           set -e
           # A pull_request run is checked out at the merge ref, so fetch the real
@@ -531,22 +388,13 @@ jobs:
           if [ "$EVENT_NAME" = "pull_request" ]; then
             SHA="$PR_HEAD_SHA"
             export BRANCH="$PR_HEAD_REF"
-            git fetch --depth=1 origin "$SHA"
+            git cat-file -e "$SHA" 2>/dev/null || git fetch --depth=1 origin "$SHA"
           else
             SHA="$PUSH_SHA"
             export BRANCH="$PUSH_BRANCH"
           fi
           export COMMIT_ID="$SHA"
-          export COMMIT_URL="$SERVER_URL/$REPO/commit/$SHA"
           export COMMIT_MESSAGE=$(git log -1 --pretty=%B "$SHA")
-          # No BRANCH_URL here: a branch name can legally contain characters
-          # (#, ?, spaces) that aren't safe unencoded in a URL path, and
-          # bash has no built-in path-preserving percent-encoding. upload.py
-          # builds this URL itself from BRANCH so the encoding happens
-          # exactly once, in one place.
-          if [ -n "$PR_NUMBER" ]; then
-            export PR_URL="$SERVER_URL/$REPO/pull/$PR_NUMBER"
-          fi
           # Send both package variants as one Telegram album.
           python -m pip install -r Tools/scripts/requirements.txt
           export ARTIFACTS_PATH="artifacts"
