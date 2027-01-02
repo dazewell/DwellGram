@@ -816,7 +816,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             statusDrawable.set((Drawable) null, animated);
             statusDrawable.setColor(Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider));
         } else if (allowEmojiStatus && verified) {
-            statusDrawable.set(new CombinedDrawable(Theme.dialogs_verifiedDrawable, Theme.dialogs_verifiedCheckDrawable, 0, 0), animated);
+            statusDrawable.set(com.dazewell.gram.helpers.VerifiedBadge.create(), animated); // NagramX: a plain CombinedDrawable loses the shared check's theme colour
             statusDrawable.setColor(null);
         } else if (allowEmojiStatus && user != null && !savedMessages && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0) {
             statusDrawable.set(DialogObject.getEmojiStatusDocumentId(user.emoji_status), animated);

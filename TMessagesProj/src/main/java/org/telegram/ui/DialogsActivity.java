@@ -4241,6 +4241,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         ContentView contentView = new ContentView(context);
         fragmentView = contentView;
+        ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundWhite, com.dazewell.gram.exteratheme.ExteraMonet.chatListColors(getResourceProvider())); // NagramX: set here, or the hosting pager fills in Extera Dark's card tone
 
         final PointF tmpPoint = new PointF();
         iBlur3Capture = (canvas, position) -> {

@@ -249,6 +249,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
                 canvas.drawRoundRect(tmpRectF, rInner, rInner, paintCounterBackground);
                 counter.setBounds(tmpRectF);
+                counter.setTextColor(com.dazewell.gram.exteratheme.ExteraMonet.paints(null) ? Theme.getColor(Theme.key_glass_targetMainTabs) : Color.WHITE); // NagramX: white is unreadable on Extera Dark's pale accent
                 counter.draw(canvas);
             }
             canvas.restore();
