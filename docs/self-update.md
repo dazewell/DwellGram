@@ -63,11 +63,13 @@ python Tools/scripts/update_notes.py <older-sha> <newer-sha>
 
 - **`#test`** (a PR build, or any branch but `dev`): PR, commit hash, title, and the commits new since that branch's
   last build. No AI.
-- **`#rc`** (a `dev` build): up to six items from the AI, each with what changed, a reminder of
-  what the feature is, and the path to its switch or button. It reads the PR descriptions,
-  commits, `FEATURES.md` before and after, and new `strings_nax.xml` labels, so a PR description
-  that says where the switch is makes a better post. A path that change's text doesn't spell
-  out step by step is dropped.
+- **`#rc`** (a `dev` build): the AI retells the **For users** block of each landed PR (form:
+  `.github/PULL_REQUEST_TEMPLATE.md`), one item per `###` heading, and sees nothing else of that
+  PR. Kind, name and every path under *Where* are copied from the block, not written by the AI.
+  The block is read when the build is posted, so it can still be corrected until then.
+  A PR without the block only logs a warning: the AI then works from the PR's whole text, its
+  commits, `FEATURES.md` and new `strings_nax.xml` labels, and a path they don't spell out is
+  dropped.
 
 The `#rc` post is a rich message: sections that fold, a new feature's screenshots from its
 `FEATURES.md` entry, and both APKs. Telegram apps from before June 2026 and the web view of the

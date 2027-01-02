@@ -22,10 +22,10 @@ def answer(**fields):
 
 class ParseTests(unittest.TestCase):
     def one(self, sources="Find it in `Settings` → Chats.", **fields):
-        return bp.parse_items(answer(**fields), [sources])[0]
+        return bp.parse_items(answer(**fields), [bp.Source(sources)])[0]
 
     def test_path_from_the_sources_is_kept(self):
-        self.assertEqual(self.one().where, ["Settings", "Chats"])
+        self.assertEqual(self.one().where, ["Settings → Chats"])
 
     def test_invented_path_is_dropped_but_not_the_item(self):
         for where in (["Settings", "Privacy"], ["Chat"], ["Chats", "Settings"], "Settings", None):
@@ -37,12 +37,12 @@ class ParseTests(unittest.TestCase):
         where = ["Settings", "Chat"]
         for sources in (["N-Settings → Chat", "Settings → Appearance"], ["Settings", "Settings → Chat"]):
             with self.subTest(sources=sources):
-                self.assertEqual(bp.parse_items(answer(where=where), sources)[0].where, [])
+                self.assertEqual(bp.parse_items(answer(where=where), [bp.Source(s) for s in sources])[0].where, [])
         for change in (0, 3, "1", None, True):
             with self.subTest(change=change):
-                item = bp.parse_items(answer(where=where, change=change), ["Settings → Chat"])[0]
+                item = bp.parse_items(answer(where=where, change=change), [bp.Source("Settings → Chat")])[0]
                 self.assertEqual(item.where, [])
-        self.assertEqual(self.one("under *Settings* > `Chat`.", where=where).where, where)
+        self.assertEqual(self.one("under *Settings* > `Chat`.", where=where).where, ["Settings → Chat"])
 
     def test_fenced_answer_is_read_and_prose_is_refused(self):
         self.assertEqual(len(bp.parse_items(f"```json\n{answer()}\n```", [])), 1)
@@ -63,15 +63,74 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(self.one(kind="new").about, "")
 
 
+BLOCK = """Requested by someone.
+
+## For users
+
+### New: Clean up chats
+
+Lists chats that are *likely* junk.
+
+**Where:**
+- Chat list → ⋮ → **Clean up chats**
+- N-Settings → `Clean up chats`
+
+**How to use it:**
+- Tap a row to select it.
+
+### Fixed: Counter
+It no longer covers the text.
+
+## How it works
+
+- Chat list → Nowhere
+"""
+
+
+class UsersBlockTests(unittest.TestCase):
+    def sources(self, body=BLOCK):
+        return bp.read_users_block(bp.users_block(body))
+
+    def test_block_is_split_into_things_with_all_their_paths(self):
+        first, second = self.sources()
+        self.assertEqual((first.kind, first.feature, first.where), (
+            "new", "Clean up chats", ["Chat list → ⋮ → Clean up chats", "N-Settings → Clean up chats"]))
+        self.assertEqual((second.kind, second.feature, second.where), ("fixed", "Counter", []))
+        self.assertNotIn("Nowhere", first.text + second.text)
+        self.assertEqual(self.sources("## For users\n### New: X\nY.\n**Where:** A → B\n")[0].where, ["A → B"])
+        wrapped = "## For users\n### New: X\nWhere it was: top.\n**Where**:\n- A →\n  B\n- C\nDone: yes.\n- D"
+        self.assertEqual(self.sources(wrapped)[0].where, ["A → B", "C"])
+
+    def test_model_cannot_change_kind_name_or_paths(self):
+        reply = json.loads(answer(where=["N-Settings"], kind="improved", feature="Cleaner"))["items"]
+        items = bp.parse_items(json.dumps({"items": reply * 2}), self.sources())
+        self.assertEqual([(i.kind, i.feature, len(i.where), i.about) for i in items], [("new", "Clean up chats", 2, "")])
+
+    def test_nothing_missing_and_unfilled_are_told_apart(self):
+        self.assertEqual(bp.users_block("## For users\n\n## How it works\nx"), "")
+        self.assertEqual(bp.users_block("## What it does\nx"), "")
+        self.assertEqual(self.sources("## For users\n\nNothing.\n\n---\nfooter"), [])
+        for text in ("The header is calmer.", "Nothing moves now: the header is calmer."):
+            self.assertEqual(len(self.sources("## For users\n" + text)), 1)
+
+    def test_the_template_as_it_comes_counts_as_unfilled(self):
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+        with open(os.path.join(root, ".github", "PULL_REQUEST_TEMPLATE.md"), encoding="utf-8") as f:
+            template = f.read()
+        self.assertEqual(bp.users_block(bp.re.sub(r"<!--.*?-->", "", template, flags=bp.re.S)), "")
+        example = bp.re.search(r"^### New.*?(?=^-->)", template, bp.re.M | bp.re.S).group(0)
+        self.assertEqual(len(bp.read_users_block(example)[0].where), 2)
+
+
 class LayoutTests(unittest.TestCase):
     def rc(self, items):
         return bp.rc_post("13.4.6", lambda room: bp.render_items(items, room), LINKS)
 
     def test_item_shows_change_feature_and_way(self):
-        item = bp.Item("improved", "A & B", "It <moved>.", "A field.", ["Settings", "Chats"], "Off by default.")
+        item = bp.Item("improved", "A & B", "It <moved>.", "A field.", ["Settings → Chats", "⋮ → Chats"], "Off by default.")
         self.assertEqual(bp.render_item(item), (
             "🔧 <b>A &amp; B</b>\nIt &lt;moved&gt;.\n<blockquote><i>A field.</i>\n"
-            "👉 <b>Settings → Chats</b>\nOff by default.</blockquote>"))
+            "👉 <b>Settings → Chats</b>\n👉 <b>⋮ → Chats</b>\nOff by default.</blockquote>"))
         self.assertNotIn("blockquote", bp.render_item(bp.Item("fixed", "A", "B.")))
 
     def test_long_posts_drop_reminders_then_items_and_keep_the_tag(self):
@@ -148,6 +207,19 @@ class RepoTests(unittest.TestCase):
         self.assertIn("🔧 <b>Composer</b>\nThe counter moved.", post)
         self.assertEqual(summary, "• <b>Composer:</b> The counter moved.")
         self.assertIn("Feature list entry, unchanged: Composer\nA field.", model.call_args.args[0])
+
+    def test_a_users_block_is_all_the_model_gets(self):
+        last = self.git("rev-parse", "HEAD")
+        head = self.commit("clean up #composer (#12)")
+        with mock.patch.object(bp, "gh_get", return_value={"title": "T", "body": BLOCK.replace("\n", "\r\n")}):
+            post, _, model = self.post(head, last, answer())
+            self.assertIn("👉 <b>Chat list → ⋮ → Clean up chats</b>\n👉 <b>N-Settings → Clean up chats</b>", post)
+            prompt = model.call_args.args[0]
+        self.assertIn("=== Change 2 ===\nWritten for users:\n### Fixed: Counter", prompt)
+        for other in ("Nowhere", "Feature list entry, unchanged", "Requested by"):
+            self.assertNotIn(other, prompt)
+        with mock.patch.object(bp, "gh_get", return_value={"title": "T", "body": "## For users\nNothing."}):
+            self.post(head, last, answer())[2].assert_not_called()
 
     def test_without_the_model_the_title_stands_in(self):
         last = self.git("rev-parse", "HEAD")

@@ -417,7 +417,7 @@ client per `package_name`. Docs/`.github`/`staging.yml`-only dev pushes do not
 publish; verify pipeline changes by dispatch. Labelled PR builds have no
 paths-ignore. Both workflows use `github.head_ref || github.ref_name`
 concurrency with `cancel-in-progress`; unrelated labels get a suffix. `build_post.py`
-writes the caption: `#test` lists commits, `#rc` is the AI's account
+writes the caption: `#test` lists commits, `#rc` retells `## For users`
 (`AI_ENDPOINT`, `AI_MODEL`, `AI_API_KEY`).
 
 Phone sync: GitHub mobile or bot POST to
