@@ -1,0 +1,31 @@
+name: Post preview (temporary)
+on:
+  pull_request:
+    branches: [dev]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Print posts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AI_ENDPOINT: ${{ vars.AI_ENDPOINT }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          BUILD_TYPE: staging
+          REPO: ${{ github.repository }}
+        run: |
+          git fetch -q --no-recurse-submodules --filter=tree:0 --unshallow origin "${{ github.event.pull_request.head.sha }}" +refs/heads/dev:refs/remotes/origin/dev
+          # one build each: 814, 813, 812, 806, 801; then three PRs in one build
+          for pair in 29a5fc3:0fa599e cc61340:29a5fc3 d008c2c:cc61340 a9e41ad~0:ad328c2 d008c2c:0fa599e; do
+            LAST_SHA=$(git rev-parse "${pair%%:*}") COMMIT_ID=$(git rev-parse "${pair##*:}") \
+              python Tools/scripts/build_post.py "$RUNNER_TEMP/p" "$RUNNER_TEMP/s" || true
+            echo "##### $pair"; cat "$RUNNER_TEMP/p"; echo; echo "--- offer"; cat "$RUNNER_TEMP/s"; echo
+          done
